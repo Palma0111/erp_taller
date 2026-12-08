@@ -30,12 +30,12 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
 | Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
 
-> **Aviso:** la API todavía no tiene autenticación de usuarios. Úsala solo en un entorno local o de desarrollo hasta que entre ese módulo.
+> **Aviso:** la API ya exige sesión, pero la pantalla de inicio de sesión del frontend todavía no existe (llega en la tarea S2-T4). Mientras tanto, la interfaz responde «No autenticado».
 
 ### Qué se puede hacer hoy
 
 - **Clientes** (`/clientes`):
-  - ver el listado paginado;
+  - ver el listado paginado y buscar por nombre o teléfono;
   - registrar, editar y eliminar clientes;
   - un cliente con vehículos registrados no se puede eliminar.
 - **Detalle de cliente** (`/clientes/:id`): ver sus datos de contacto y sus vehículos, y registrarle un vehículo nuevo.
@@ -77,14 +77,35 @@ cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
 php artisan db:seed         # opcional: 10 clientes y sus vehículos de ejemplo
+php artisan users:create    # crea el primer usuario; pide la contraseña
 php artisan serve           # http://localhost:8000
 ```
 
 Comprobaciones rápidas:
 
 - `http://localhost:8000` muestra la página de bienvenida.
-- `GET http://localhost:8000/api/clients` responde el listado de clientes en JSON.
-- `GET http://localhost:8000/api/user` sin token responde `401` en JSON.
+- `GET http://localhost:8000/api/clients` sin sesión responde `401` en JSON.
+- `GET http://localhost:8000/api/auth/me` sin sesión responde `401` en JSON.
+
+### Usuarios y sesión
+
+No hay usuarios de ejemplo ni contraseñas en el repositorio. Crea cada usuario desde la terminal:
+
+```bash
+php artisan users:create
+```
+
+El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres.
+
+La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
+- El frontend y la API deben abrirse con el mismo host: `localhost` en ambos. Si uno usa `localhost` y el otro `127.0.0.1`, la cookie no se comparte.
+- `backend/.env` define el origen del frontend:
+
+| Variable                   | Ejemplo                  | Uso                                              |
+|----------------------------|--------------------------|--------------------------------------------------|
+| `FRONTEND_URL`             | `http://localhost:5173`  | Único origen que CORS deja llamar a la API       |
+| `SANCTUM_STATEFUL_DOMAINS` | `localhost:5173`         | Orígenes que reciben la cookie de sesión         |
+| `SESSION_DOMAIN`           | `null`                   | Vacío en local; en producción, el dominio común  |
 
 Pruebas:
 
@@ -126,11 +147,14 @@ Las pruebas viven junto al código que prueban, en carpetas `__tests__` con arch
 
 ## API
 
-Todas las rutas cuelgan de `/api`, reciben y responden JSON, y se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
+Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
 
 | Método   | Ruta                           | Descripción                                   |
 |----------|--------------------------------|-----------------------------------------------|
-| `GET`    | `/clients`                     | Listado paginado de clientes                  |
+| `POST`   | `/auth/login`                  | Iniciar sesión con `email` y `password`; máximo 5 intentos por minuto |
+| `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
+| `GET`    | `/auth/me`                     | Usuario de la sesión                          |
+| `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
 | `PUT`    | `/clients/{id}`                | Reemplazar los datos de un cliente            |
@@ -160,10 +184,14 @@ Códigos HTTP que usa la API:
 |--------|------------------------------------------------------------|
 | `200`  | Respuesta correcta                                         |
 | `201`  | Recurso creado                                             |
-| `204`  | Recurso eliminado                                          |
+| `204`  | Recurso eliminado o sesión cerrada                         |
+| `400`  | Login fuera del frontend, sin cookie de sesión (`SESSION_UNAVAILABLE`) |
+| `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
+| `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
 | `404`  | Recurso no encontrado                                      |
 | `409`  | Conflicto, como una placa repetida o un cliente con vehículos |
-| `422`  | Datos inválidos                                            |
+| `422`  | Datos inválidos, o correo o contraseña incorrectos (`INVALID_CREDENTIALS`) |
+| `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura
 
@@ -178,8 +206,9 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Services`        | Reglas de negocio; no conoce la petición HTTP                     |
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |
+| `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
-Lo compartido entre módulos vive en `backend/app/Shared/`.
+Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 
