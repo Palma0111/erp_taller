@@ -1,0 +1,74 @@
+// Sobrescritura de las variables de Bootstrap con la identidad del taller.
+// Se importa después de bootstrap/scss/functions y antes de bootstrap/scss/variables.
+
+// Opciones globales
+$enable-dark-mode: false;
+$enable-shadows: false;
+$enable-gradients: false;
+
+// Colores del tema
+$primary: $color-action;
+$secondary: $color-steel;
+$success: $color-success;
+$danger: $color-danger;
+$warning: $color-warning;
+$info: $color-steel;
+$light: $color-paper;
+$dark: $color-asphalt;
+
+$body-bg: $color-paper;
+$body-color: $color-asphalt;
+$border-color: $color-line;
+$secondary-color: $color-steel;
+
+$link-color: $color-action;
+$link-hover-color: shade-color($color-action, 20%);
+$link-decoration: none;
+$link-hover-decoration: underline;
+
+// Tipografía
+$font-family-sans-serif: $font-body;
+$font-family-monospace: $font-mono;
+$headings-font-family: $font-heading;
+$headings-font-weight: 600;
+$headings-color: $color-asphalt;
+
+// Espaciado: la escala de Bootstrap sigue los múltiplos de 4 px
+$spacer: 1rem;
+$spacers: (
+  0: 0,
+  1: $space-1,
+  2: $space-2,
+  3: $space-3,
+  4: $space-4,
+  5: $space-5,
+  6: $space-6,
+  7: $space-7,
+);
+
+// Grilla alineada con los puntos de quiebre del layout
+$grid-breakpoints: (
+  xs: 0,
+  sm: 576px,
+  md: $breakpoint-tablet,
+  lg: $breakpoint-desktop,
+  xl: 1200px,
+  xxl: 1400px,
+);
+
+// Forma: bordes en lugar de sombras
+$border-radius: $radius-control;
+$border-radius-sm: $radius-tight;
+$border-radius-lg: $radius-panel;
+$box-shadow: none;
+$box-shadow-sm: none;
+
+// Foco con el naranja de seguridad
+$focus-ring-color: rgba($color-safety, 0.35);
+$input-focus-border-color: $color-safety;
+$input-bg: $color-surface;
+
+// Componentes
+$btn-font-weight: 600;
+$badge-border-radius: $radius-tight;
+$table-border-color: $color-line;
