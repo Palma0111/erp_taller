@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, useId, watch } from 'vue'
+import { nextTick, onMounted, ref, useId, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 
 /**
@@ -40,8 +40,12 @@ function onCancel(event: Event): void {
 }
 
 // El navegador puede cerrar el diálogo por su cuenta (p. ej. Escape repetido).
-function onNativeClose(): void {
-  if (props.open) emit('close')
+// Se avisa al padre y, si decide mantenerlo abierto, se vuelve a mostrar.
+async function onNativeClose(): Promise<void> {
+  if (!props.open) return
+  emit('close')
+  await nextTick()
+  sync(props.open)
 }
 </script>
 
