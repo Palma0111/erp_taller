@@ -2,7 +2,9 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
+import PlateSearch from '@/components/layout/PlateSearch.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppToaster from '@/components/ui/AppToaster.vue'
 
 const route = useRoute()
 const sidebarOpen = ref(false)
@@ -59,10 +61,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <span class="app-topbar-title">ERP Taller</span>
       </header>
 
+      <div class="app-toolbar">
+        <PlateSearch />
+      </div>
+
       <main class="app-content">
         <RouterView />
       </main>
     </div>
+
+    <AppToaster />
   </div>
 </template>
 
@@ -88,6 +96,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: $space-4;
+}
+
+// Barra fija sobre el contenido con la búsqueda rápida por placa.
+.app-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: $topbar-height;
+  padding: $space-2 $space-4;
+  border-bottom: 1px solid $color-line;
+  background: $color-surface;
 }
 
 .app-topbar {
@@ -151,11 +172,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   .app-content {
     padding: $space-5;
   }
+
+  .app-toolbar {
+    padding: $space-2 $space-5;
+  }
 }
 
 @media (min-width: $breakpoint-desktop) {
   .app-content {
     padding: $space-6;
+  }
+
+  .app-toolbar {
+    padding: $space-2 $space-6;
   }
 }
 </style>

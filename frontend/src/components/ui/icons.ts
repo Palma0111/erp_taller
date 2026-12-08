@@ -26,6 +26,13 @@ export const icons = {
   ],
   menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
   close: ['M6 6l12 12', 'M18 6L6 18'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  trash: ['M4 7h16', 'M10 11v6', 'M14 11v6', 'M6 7l1 13h10l1-13', 'M9 7V4h6v3'],
+  search: ['M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M16 16l4.5 4.5'],
+  'arrow-left': ['M19 12H5', 'M11 6l-6 6 6 6'],
+  'chevron-left': ['M15 6l-6 6 6 6'],
+  'chevron-right': ['M9 6l6 6-6 6'],
 } as const satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof icons

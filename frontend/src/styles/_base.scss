@@ -47,7 +47,13 @@ h6 {
 }
 
 // Encabezado de cada vista.
+// Título a la izquierda, acciones a la derecha.
 .page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $space-3;
   margin-bottom: $space-5;
   padding-bottom: $space-4;
   border-bottom: 1px solid $color-line;
@@ -61,4 +67,123 @@ h6 {
 .page-subtitle {
   margin: $space-1 0 0;
   color: $color-steel;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+// Enlace de regreso sobre el título de una vista de detalle.
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  margin-bottom: $space-2;
+  font-size: 0.875rem;
+}
+
+// Botones con ícono y texto alineados.
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $space-2;
+}
+
+// Botón cuadrado solo con ícono (acciones de tabla).
+.btn-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  padding: $space-3 $space-4;
+  border-bottom: 1px solid $color-line;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.panel-body {
+  padding: $space-4;
+}
+
+.panel-footer {
+  padding: $space-3 $space-4;
+  border-top: 1px solid $color-line;
+}
+
+// Tablas dentro de un panel: sin margen y con encabezado discreto.
+.panel .table {
+  margin-bottom: 0;
+
+  th {
+    color: $color-steel;
+    font-family: $font-heading;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  td,
+  th {
+    padding: $space-3 $space-4;
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.table-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $space-1;
+}
+
+// Estado vacío o de carga dentro de un panel.
+.empty-state {
+  padding: $space-6 $space-4;
+  color: $color-steel;
+  text-align: center;
+}
+
+// Lista de datos: etiqueta encima, valor debajo.
+.data-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: $space-4 $space-5;
+  margin: 0;
+
+  dt {
+    margin-bottom: $space-1;
+    color: $color-steel;
+    font-family: $font-heading;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.data-list-wide {
+  grid-column: 1 / -1;
 }
