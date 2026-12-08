@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { navigationItems } from '@/config/navigation'
 
@@ -15,6 +15,9 @@ const emit = defineEmits<{
   navigate: []
 }>()
 
+// El módulo activo sale de la ruta: el detalle de un cliente o el
+// expediente de un vehículo siguen marcando Clientes.
+const route = useRoute()
 const closeButton = ref<HTMLButtonElement | null>(null)
 
 watch(
@@ -51,7 +54,7 @@ watch(
             v-if="item.status === 'available'"
             :to="{ name: item.routeName }"
             class="sidebar-link"
-            active-class="is-active"
+            :class="{ 'is-active': route.meta.module === item.id }"
             @click="emit('navigate')"
           >
             <AppIcon :name="item.icon" class="sidebar-icon" />

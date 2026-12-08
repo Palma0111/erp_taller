@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ClientForm from '@/components/clients/ClientForm.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -141,7 +141,11 @@ async function confirmDelete(): Promise<void> {
           </thead>
           <tbody>
             <tr v-for="client in clients.data" :key="client.id">
-              <td class="fw-semibold">{{ client.name }}</td>
+              <td class="fw-semibold">
+                <RouterLink :to="{ name: 'client-detail', params: { id: client.id } }">
+                  {{ client.name }}
+                </RouterLink>
+              </td>
               <td class="text-data text-nowrap">{{ client.phone }}</td>
               <td class="d-none d-md-table-cell">{{ client.email ?? '—' }}</td>
               <td>
