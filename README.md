@@ -103,11 +103,20 @@ cp .env.example .env        # VITE_API_BASE_URL apunta a la API
 npm run dev                 # http://localhost:5173
 ```
 
-Compilación de producción (incluye la verificación de tipos):
+Compilación de producción (incluye la verificación de tipos, también de las pruebas):
 
 ```bash
 npm run build
 ```
+
+Pruebas (Vitest con jsdom; no necesitan el backend):
+
+```bash
+npm run test:unit           # una corrida, la que exige la definición de terminado
+npm run test:unit:watch     # se repiten al guardar
+```
+
+Las pruebas viven junto al código que prueban, en carpetas `__tests__` con archivos `*.spec.ts`, y no entran al build de producción.
 
 ### Variables de entorno
 
@@ -193,3 +202,8 @@ Todo error de la API llega a las vistas como un `ApiError` con el mensaje en esp
 - `feature/<issue>-<nombre-corto>`: una rama por Issue, con PR hacia `develop`.
 
 Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/) con descripción en español. Los archivos `.env` nunca se suben al repositorio.
+
+Antes de abrir un PR deben pasar:
+- `php artisan test` en `backend/`;
+- `npm run test:unit` en `frontend/`;
+- `npm run build` en `frontend/`.
