@@ -18,6 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Los comandos viven en su módulo; Laravel solo descubre app/Console/Commands.
+    ->withCommands([
+        __DIR__.'/../app/Modules/Auth/Console',
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum inicia la sesión (cookie y CSRF) en las peticiones a /api que
         // vienen del frontend, es decir, de SANCTUM_STATEFUL_DOMAINS.
