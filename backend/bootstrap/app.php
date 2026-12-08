@@ -67,6 +67,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 403 => ['FORBIDDEN', 'No tienes permiso para realizar esta acción.'],
                 404 => ['NOT_FOUND', 'Recurso no encontrado.'],
                 405 => ['METHOD_NOT_ALLOWED', 'Método no permitido para esta ruta.'],
+                // Falta o venció el token CSRF de la sesión (cookie XSRF-TOKEN).
+                419 => ['CSRF_TOKEN_MISMATCH', 'Tu sesión expiró. Recarga la página e inténtalo de nuevo.'],
                 429 => ['TOO_MANY_REQUESTS', 'Demasiadas solicitudes. Intenta de nuevo en unos momentos.'],
                 default => ['HTTP_ERROR', 'No se pudo procesar la solicitud.'],
             };
