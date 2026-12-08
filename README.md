@@ -1,13 +1,54 @@
 # ERP Taller Mecánico
 
-Sistema web de código abierto para la gestión de talleres automotrices. El eje de datos es **Cliente → Vehículo → Orden de Trabajo**.
+ERP modular de código abierto para la gestión integral de talleres mecánicos. Su objetivo es reunir en un solo sistema el trabajo diario del taller:
+- la recepción del vehículo;
+- las órdenes de trabajo;
+- el control del inventario de repuestos;
+- los tiempos de los mecánicos;
+- la facturación.
 
-El repositorio contiene dos proyectos independientes:
+El eje de los datos es **Cliente → Vehículo → Orden de Trabajo**: cada vehículo pertenece a un cliente, y cada trabajo que se le hace queda en el expediente del vehículo.
 
-| Carpeta     | Contenido                                     |
-|-------------|-----------------------------------------------|
-| `backend/`  | API REST con Laravel 13 y Sanctum             |
-| `frontend/` | Aplicación Vue 3 + Vite + TypeScript          |
+La arquitectura es web y desacoplada:
+
+| Carpeta     | Contenido                                          |
+|-------------|----------------------------------------------------|
+| `backend/`  | API REST con Laravel 13 y Sanctum, sobre MySQL     |
+| `frontend/` | Aplicación Vue 3 + Vite + TypeScript con Bootstrap |
+
+## Estado del proyecto
+
+El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: clientes, vehículos y la interfaz que los gestiona.
+
+| Módulo                  | Estado         | Qué cubre                                                       |
+|-------------------------|----------------|-----------------------------------------------------------------|
+| Clientes                | ✅ Disponible  | Registro, edición y baja de clientes con sus datos de contacto  |
+| Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
+| Órdenes de trabajo      | 🔜 Próximamente | Trabajos sobre un vehículo, con historial en su expediente     |
+| Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
+| Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
+| Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
+| Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
+
+> **Aviso:** la API todavía no tiene autenticación de usuarios. Úsala solo en un entorno local o de desarrollo hasta que entre ese módulo.
+
+### Qué se puede hacer hoy
+
+- **Clientes** (`/clientes`):
+  - ver el listado paginado;
+  - registrar, editar y eliminar clientes;
+  - un cliente con vehículos registrados no se puede eliminar.
+- **Detalle de cliente** (`/clientes/:id`): ver sus datos de contacto y sus vehículos, y registrarle un vehículo nuevo.
+- **Expediente del vehículo** (`/vehiculos/:id`):
+  - ver marca, modelo, año, color, kilometraje, VIN y propietario;
+  - editar y eliminar el vehículo;
+  - la sección de historial de órdenes de trabajo queda vacía hasta que exista ese módulo.
+- **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
+
+Las reglas que aplica el sistema:
+- La placa se guarda en mayúsculas, sin espacios ni guiones, y no se puede repetir.
+- El VIN es opcional; si se registra, debe ser único y tener 17 caracteres válidos.
+- Todos los mensajes, incluidos los errores, están en español.
 
 ## Requisitos
 
@@ -35,12 +76,14 @@ composer install
 cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
+php artisan db:seed         # opcional: 10 clientes y sus vehículos de ejemplo
 php artisan serve           # http://localhost:8000
 ```
 
 Comprobaciones rápidas:
 
 - `http://localhost:8000` muestra la página de bienvenida.
+- `GET http://localhost:8000/api/clients` responde el listado de clientes en JSON.
 - `GET http://localhost:8000/api/user` sin token responde `401` en JSON.
 
 Pruebas:
@@ -50,6 +93,8 @@ php artisan test
 ```
 
 ## Frontend
+
+Necesita el backend en marcha.
 
 ```bash
 cd frontend
@@ -69,6 +114,77 @@ npm run build
 | Variable            | Ejemplo                        | Uso                     |
 |---------------------|--------------------------------|-------------------------|
 | `VITE_API_BASE_URL` | `http://localhost:8000/api`    | URL base de la API      |
+
+## API
+
+Todas las rutas cuelgan de `/api`, reciben y responden JSON, y se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
+
+| Método   | Ruta                           | Descripción                                   |
+|----------|--------------------------------|-----------------------------------------------|
+| `GET`    | `/clients`                     | Listado paginado de clientes                  |
+| `POST`   | `/clients`                     | Registrar un cliente                          |
+| `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
+| `PUT`    | `/clients/{id}`                | Reemplazar los datos de un cliente            |
+| `DELETE` | `/clients/{id}`                | Eliminar un cliente sin vehículos             |
+| `GET`    | `/vehicles?client_id={id}`     | Listado paginado, con filtro opcional por cliente |
+| `GET`    | `/vehicles/search?plate={placa}` | Buscar un vehículo por placa                |
+| `POST`   | `/vehicles`                    | Registrar un vehículo                         |
+| `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
+| `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
+| `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo                          |
+
+Los errores siempre tienen la misma forma:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Los datos enviados no son válidos.",
+    "details": [{ "field": "phone", "message": "El campo teléfono es obligatorio." }]
+  }
+}
+```
+
+Códigos HTTP que usa la API:
+
+| Código | Significado                                                |
+|--------|------------------------------------------------------------|
+| `200`  | Respuesta correcta                                         |
+| `201`  | Recurso creado                                             |
+| `204`  | Recurso eliminado                                          |
+| `404`  | Recurso no encontrado                                      |
+| `409`  | Conflicto, como una placa repetida o un cliente con vehículos |
+| `422`  | Datos inválidos                                            |
+
+## Arquitectura
+
+### Backend
+
+Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de responsabilidad única:
+
+| Capa              | Responsabilidad                                                   |
+|-------------------|-------------------------------------------------------------------|
+| `Http/Controllers` | Recibe la petición y delega; sin consultas ni reglas de negocio  |
+| `Http/Requests`   | Validación y normalización de la entrada (Form Requests)          |
+| `Services`        | Reglas de negocio; no conoce la petición HTTP                     |
+| `Repositories`    | Acceso a datos con Eloquent                                       |
+| `Models`          | Modelos y relaciones                                              |
+
+Lo compartido entre módulos vive en `backend/app/Shared/`.
+
+Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
+
+### Frontend
+
+| Carpeta           | Contenido                                                        |
+|-------------------|------------------------------------------------------------------|
+| `src/services/`   | Cliente HTTP único (Axios) y servicios por entidad               |
+| `src/views/`      | Vistas de cada ruta                                              |
+| `src/components/` | Layout, componentes de interfaz y formularios por entidad        |
+| `src/composables/` | Estado reutilizable de peticiones y avisos                      |
+| `src/styles/`     | Tema propio sobre Bootstrap 5, compilado desde SCSS              |
+
+Todo error de la API llega a las vistas como un `ApiError` con el mensaje en español, incluso si el servidor no responde.
 
 ## Flujo de trabajo
 
