@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ClientForm from '@/components/clients/ClientForm.vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
@@ -17,12 +17,21 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
-// Listado: la página vive en la URL (?pagina=2) para que "atrás" la conserve.
+// Listado: página y búsqueda viven en la URL (?pagina=2&buscar=ana)
+// para que "atrás" las conserve.
 const { data: clients, loading, error: loadError, run: load } = useRequest(listClients)
+
+const SEARCH_DELAY_MS = 300
+const SEARCH_MAX_LENGTH = 100
 
 const currentPage = computed(() => {
   const page = Number(route.query.pagina)
   return Number.isInteger(page) && page > 1 ? page : 1
+})
+
+const currentSearch = computed(() => {
+  const search = route.query.buscar
+  return typeof search === 'string' ? search.trim() : ''
 })
 
 function goToPage(page: number): void {
@@ -30,14 +39,38 @@ function goToPage(page: number): void {
 }
 
 async function reload(): Promise<void> {
-  const result = await load(currentPage.value)
+  const result = await load(currentPage.value, currentSearch.value)
   // Si se borró el último cliente de la última página, se retrocede.
   if (result && result.data.length === 0 && result.meta.current_page > 1) {
     goToPage(result.meta.last_page)
   }
 }
 
-watch(currentPage, reload, { immediate: true })
+watch([currentPage, currentSearch], reload, { immediate: true })
+
+// Búsqueda: espera a que se deje de escribir. Reemplaza la entrada del
+// historial para que cada tecla no sea un paso de "atrás".
+const searchInput = ref(currentSearch.value)
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+function applySearch(): void {
+  clearTimeout(searchTimer)
+  const term = searchInput.value.trim()
+  if (term === currentSearch.value) return
+  router.replace({ query: { ...route.query, buscar: term || undefined, pagina: undefined } })
+}
+
+function onSearchInput(): void {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(applySearch, SEARCH_DELAY_MS)
+}
+
+// Atrás y adelante también cambian la búsqueda: el campo la sigue.
+watch(currentSearch, (search) => {
+  if (search !== searchInput.value.trim()) searchInput.value = search
+})
+
+onBeforeUnmount(() => clearTimeout(searchTimer))
 
 // Crear y editar
 const formOpen = ref(false)
@@ -112,6 +145,25 @@ async function confirmDelete(): Promise<void> {
     </header>
 
     <div class="panel">
+      <div class="panel-header">
+        <form class="client-search" role="search" @submit.prevent="applySearch">
+          <label for="client-search-input" class="visually-hidden">
+            Buscar cliente por nombre o teléfono
+          </label>
+          <AppIcon name="search" :size="18" class="client-search-icon" />
+          <input
+            id="client-search-input"
+            v-model="searchInput"
+            type="search"
+            class="form-control"
+            placeholder="Buscar por nombre o teléfono"
+            :maxlength="SEARCH_MAX_LENGTH"
+            autocomplete="off"
+            @input="onSearchInput"
+          />
+        </form>
+      </div>
+
       <div v-if="loadError" class="panel-body">
         <AppAlert>
           <p class="mb-2">{{ loadError.message }}</p>
@@ -122,6 +174,10 @@ async function confirmDelete(): Promise<void> {
       </div>
 
       <p v-else-if="!clients" class="empty-state mb-0">Cargando clientes…</p>
+
+      <p v-else-if="clients.data.length === 0 && currentSearch" class="empty-state mb-0">
+        Ningún cliente coincide con "{{ currentSearch }}".
+      </p>
 
       <p v-else-if="clients.data.length === 0" class="empty-state mb-0">
         Aún no hay clientes registrados.
@@ -216,9 +272,30 @@ async function confirmDelete(): Promise<void> {
   </section>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+@use '@/styles/tokens' as *;
+
 .is-loading {
   opacity: 0.6;
-  transition: opacity 0.2s ease;
+  transition: opacity $transition-fast;
+}
+
+.client-search {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+
+  .form-control {
+    padding-left: 2.25rem;
+  }
+}
+
+.client-search-icon {
+  position: absolute;
+  top: 50%;
+  left: $space-3;
+  color: $color-steel;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 </style>
