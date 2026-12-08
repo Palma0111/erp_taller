@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
-import viteConfig from './vite.config'
+import viteConfig from './vite.config.ts'
 
 // Reutiliza la configuración de Vite (alias @, plugin de Vue y Sass)
 // y simula el navegador con jsdom.
