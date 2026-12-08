@@ -22,30 +22,35 @@ Route::prefix('auth')->name('auth.')->group(function () {
 });
 
 /*
-| En los módulos, la actualización es solo PUT (reemplazo completo); no se
-| expone PATCH. Los ids de ruta son numéricos.
+| Rutas de negocio: todas exigen sesión. Sin ella responden 401 UNAUTHENTICATED.
 */
+Route::middleware('auth:sanctum')->group(function () {
+    /*
+    | En los módulos, la actualización es solo PUT (reemplazo completo); no se
+    | expone PATCH. Los ids de ruta son numéricos.
+    */
 
-/*
-| Módulo de clientes
-*/
-Route::apiResource('clients', ClientController::class)
-    ->except('update')
-    ->whereNumber('client');
-Route::put('clients/{client}', [ClientController::class, 'update'])
-    ->whereNumber('client')
-    ->name('clients.update');
+    /*
+    | Módulo de clientes
+    */
+    Route::apiResource('clients', ClientController::class)
+        ->except('update')
+        ->whereNumber('client');
+    Route::put('clients/{client}', [ClientController::class, 'update'])
+        ->whereNumber('client')
+        ->name('clients.update');
 
-/*
-| Módulo de vehículos
-| La búsqueda se registra antes que el recurso para que "search" no se
-| interprete como un id.
-*/
-Route::get('vehicles/search', [VehicleController::class, 'search'])
-    ->name('vehicles.search');
-Route::apiResource('vehicles', VehicleController::class)
-    ->except('update')
-    ->whereNumber('vehicle');
-Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])
-    ->whereNumber('vehicle')
-    ->name('vehicles.update');
+    /*
+    | Módulo de vehículos
+    | La búsqueda se registra antes que el recurso para que "search" no se
+    | interprete como un id.
+    */
+    Route::get('vehicles/search', [VehicleController::class, 'search'])
+        ->name('vehicles.search');
+    Route::apiResource('vehicles', VehicleController::class)
+        ->except('update')
+        ->whereNumber('vehicle');
+    Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.update');
+});
