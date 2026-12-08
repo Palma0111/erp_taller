@@ -3,9 +3,11 @@
 namespace App\Modules\Vehicles\Models;
 
 use App\Modules\Clients\Models\Client;
+use App\Modules\Vehicles\Support\PlateNormalizer;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,5 +40,23 @@ class Vehicle extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    /**
+     * La placa se guarda siempre normalizada, venga de la API, un seeder o Tinker.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function plate(): Attribute
+    {
+        return Attribute::set(fn (string $value): string => PlateNormalizer::normalize($value));
+    }
+
+    /**
+     * @return Attribute<?string, ?string>
+     */
+    protected function vin(): Attribute
+    {
+        return Attribute::set(fn (?string $value): ?string => $value === null ? null : mb_strtoupper(trim($value)));
     }
 }
