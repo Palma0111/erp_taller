@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Modules\Clients\Services;
+
+use App\Modules\Clients\Exceptions\ClientHasVehiclesException;
+use App\Modules\Clients\Exceptions\ClientNotFoundException;
+use App\Modules\Clients\Models\Client;
+use App\Modules\Clients\Repositories\ClientRepository;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+
+/**
+ * Reglas de negocio de clientes. Recibe datos ya validados, nunca el Request.
+ */
+class ClientService
+{
+    public function __construct(private readonly ClientRepository $clients) {}
+
+    /**
+     * @return LengthAwarePaginator<int, Client>
+     */
+    public function list(int $perPage): LengthAwarePaginator
+    {
+        return $this->clients->paginate($perPage);
+    }
+
+    /**
+     * @throws ClientNotFoundException
+     */
+    public function get(int $id): Client
+    {
+        return $this->clients->find($id) ?? throw new ClientNotFoundException($id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function create(array $data): Client
+    {
+        return $this->clients->create($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ClientNotFoundException
+     */
+    public function update(int $id, array $data): Client
+    {
+        return $this->clients->update($this->get($id), $data);
+    }
+
+    /**
+     * Un cliente con vehículos no se puede borrar; la clave foránea
+     * (restrictOnDelete) lo garantiza también a nivel de base de datos.
+     *
+     * @throws ClientNotFoundException
+     * @throws ClientHasVehiclesException
+     */
+    public function delete(int $id): void
+    {
+        $client = $this->get($id);
+
+        if ($this->clients->hasVehicles($client)) {
+            throw new ClientHasVehiclesException($id);
+        }
+
+        $this->clients->delete($client);
+    }
+}
