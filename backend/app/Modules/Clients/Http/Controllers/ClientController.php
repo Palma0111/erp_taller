@@ -21,7 +21,9 @@ class ClientController extends Controller
 
     public function index(ListClientsRequest $request): AnonymousResourceCollection
     {
-        return ClientResource::collection($this->clients->list($request->perPage()));
+        return ClientResource::collection(
+            $this->clients->list($request->perPage(), $request->search()),
+        );
     }
 
     public function store(StoreClientRequest $request): JsonResponse

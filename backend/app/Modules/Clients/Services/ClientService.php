@@ -18,9 +18,9 @@ class ClientService
     /**
      * @return LengthAwarePaginator<int, Client>
      */
-    public function list(int $perPage): LengthAwarePaginator
+    public function list(int $perPage, ?string $search = null): LengthAwarePaginator
     {
-        return $this->clients->paginate($perPage);
+        return $this->clients->paginate($perPage, $search);
     }
 
     /**
