@@ -13,6 +13,14 @@ class VehicleApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Las rutas de negocio exigen sesión desde S2-T3.
+        $this->actingAsUser();
+    }
+
     private const VEHICLE_JSON_STRUCTURE = [
         'id', 'client_id', 'plate', 'brand', 'model', 'color', 'year', 'mileage', 'vin', 'created_at', 'updated_at',
     ];

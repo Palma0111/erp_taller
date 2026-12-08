@@ -17,6 +17,8 @@ class ClientSearchTest extends TestCase
     {
         parent::setUp();
 
+        $this->actingAsUser();
+
         Client::factory()->create(['name' => 'Lucía Pereira', 'phone' => '+50374873341']);
         Client::factory()->create(['name' => 'Lucas Quintana', 'phone' => '+50379904507']);
         Client::factory()->create(['name' => 'Miguel Hernando', 'phone' => '+50372218519']);

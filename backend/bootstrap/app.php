@@ -18,9 +18,17 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Los comandos viven en su módulo; Laravel solo descubre app/Console/Commands.
+    ->withCommands([
+        __DIR__.'/../app/Modules/Auth/Console',
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
-        // La autenticación es por token para el frontend SPA: no existe una ruta
-        // de login web, así que un invitado nunca se redirige; recibe un 401.
+        // Sanctum inicia la sesión (cookie y CSRF) en las peticiones a /api que
+        // vienen del frontend, es decir, de SANCTUM_STATEFUL_DOMAINS.
+        $middleware->statefulApi();
+
+        // No existe una página de login en el backend: un invitado nunca se
+        // redirige, recibe un 401 en el formato de error común.
         $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -59,6 +67,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 403 => ['FORBIDDEN', 'No tienes permiso para realizar esta acción.'],
                 404 => ['NOT_FOUND', 'Recurso no encontrado.'],
                 405 => ['METHOD_NOT_ALLOWED', 'Método no permitido para esta ruta.'],
+                // Falta o venció el token CSRF de la sesión (cookie XSRF-TOKEN).
+                419 => ['CSRF_TOKEN_MISMATCH', 'Tu sesión expiró. Recarga la página e inténtalo de nuevo.'],
                 429 => ['TOO_MANY_REQUESTS', 'Demasiadas solicitudes. Intenta de nuevo en unos momentos.'],
                 default => ['HTTP_ERROR', 'No se pudo procesar la solicitud.'],
             };

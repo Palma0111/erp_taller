@@ -13,6 +13,14 @@ class ClientApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Las rutas de negocio exigen sesión desde S2-T3.
+        $this->actingAsUser();
+    }
+
     private const CLIENT_JSON_STRUCTURE = [
         'id', 'name', 'phone', 'email', 'address', 'notes', 'created_at', 'updated_at',
     ];

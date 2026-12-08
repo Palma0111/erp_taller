@@ -8,14 +8,14 @@ class ApiAuthenticationTest extends TestCase
 {
     public function test_guest_receives_json_401_when_requesting_current_user(): void
     {
-        $this->getJson('/api/user')
+        $this->getJson('/api/auth/me')
             ->assertUnauthorized()
             ->assertHeader('Content-Type', 'application/json');
     }
 
     public function test_guest_receives_json_401_without_accept_header(): void
     {
-        $this->get('/api/user')
+        $this->get('/api/auth/me')
             ->assertUnauthorized()
             ->assertHeader('Content-Type', 'application/json');
     }
