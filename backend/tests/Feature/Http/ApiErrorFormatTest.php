@@ -44,7 +44,7 @@ class ApiErrorFormatTest extends TestCase
 
     public function test_unauthenticated_request_returns_unauthenticated_error(): void
     {
-        $this->getJson('/api/user')
+        $this->getJson('/api/auth/me')
             ->assertUnauthorized()
             ->assertExactJson([
                 'error' => ['code' => 'UNAUTHENTICATED', 'message' => 'No autenticado.', 'details' => []],

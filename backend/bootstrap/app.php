@@ -19,8 +19,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // La autenticación es por token para el frontend SPA: no existe una ruta
-        // de login web, así que un invitado nunca se redirige; recibe un 401.
+        // Sanctum inicia la sesión (cookie y CSRF) en las peticiones a /api que
+        // vienen del frontend, es decir, de SANCTUM_STATEFUL_DOMAINS.
+        $middleware->statefulApi();
+
+        // No existe una página de login en el backend: un invitado nunca se
+        // redirige, recibe un 401 en el formato de error común.
         $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
