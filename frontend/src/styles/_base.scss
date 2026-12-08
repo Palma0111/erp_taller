@@ -1,0 +1,64 @@
+// Estilos base propios. Se importa al final de main.scss, con Bootstrap ya cargado.
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+// El documento no hace scroll: lo hace el área de contenido del layout.
+body {
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  letter-spacing: 0.01em;
+}
+
+// Datos que se leen carácter por carácter: placas, VIN, kilometraje.
+.text-data {
+  font-family: $font-mono;
+  font-variant-numeric: tabular-nums;
+}
+
+// Placa con forma de matrícula.
+.plate {
+  display: inline-block;
+  padding: $space-1 $space-2;
+  border: 1px solid $color-asphalt;
+  border-radius: $radius-control;
+  background: $color-surface;
+  font-family: $font-mono;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+// Contenedor de contenido: borde en lugar de sombra.
+.panel {
+  background: $color-surface;
+  border: 1px solid $color-line;
+  border-radius: $radius-panel;
+}
+
+// Encabezado de cada vista.
+.page-header {
+  margin-bottom: $space-5;
+  padding-bottom: $space-4;
+  border-bottom: 1px solid $color-line;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.page-subtitle {
+  margin: $space-1 0 0;
+  color: $color-steel;
+}
