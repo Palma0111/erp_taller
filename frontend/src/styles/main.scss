@@ -1,0 +1,31 @@
+// Punto de entrada de estilos: tema del taller y solo los módulos de Bootstrap que se usan.
+// Bootstrap 5.3 necesita @import para aceptar la sobrescritura de sus variables.
+
+@import 'tokens';
+
+// 1. Configuración de Bootstrap
+@import 'bootstrap/scss/functions';
+@import 'bootstrap-theme';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/variables-dark';
+@import 'bootstrap/scss/maps';
+@import 'bootstrap/scss/mixins';
+@import 'bootstrap/scss/utilities';
+
+// 2. Base y componentes usados
+@import 'bootstrap/scss/root';
+@import 'bootstrap/scss/reboot';
+@import 'bootstrap/scss/type';
+@import 'bootstrap/scss/containers';
+@import 'bootstrap/scss/grid';
+@import 'bootstrap/scss/tables';
+@import 'bootstrap/scss/forms';
+@import 'bootstrap/scss/buttons';
+@import 'bootstrap/scss/badge';
+@import 'bootstrap/scss/helpers';
+
+// 3. Utilidades (siempre al final de Bootstrap)
+@import 'bootstrap/scss/utilities/api';
+
+// 4. Estilos propios
+@import 'base';

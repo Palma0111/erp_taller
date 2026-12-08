@@ -1,0 +1,59 @@
+// Identidad visual del taller (variante A).
+// Solo variables: este archivo no genera CSS, así que lo pueden usar
+// main.scss y los <style> de los componentes sin duplicar reglas.
+
+// Paleta
+$color-asphalt: #1c1f23;
+$color-paper: #f6f4ef;
+$color-surface: #ffffff;
+$color-safety: #e8590c;
+$color-action: #c2410c;
+$color-steel: #4a5a6a;
+$color-line: #e4dfd5;
+
+$color-success: #2f7d4f;
+$color-danger: #b42318;
+$color-warning: #b7791f;
+
+// Tonos sobre el asfalto (sidebar y barra superior)
+$color-asphalt-raised: #272b31;
+$color-asphalt-line: #30353c;
+$color-on-asphalt: $color-paper;
+$color-on-asphalt-muted: #a3a9b1;
+$color-on-asphalt-disabled: #7d848d;
+
+// Tipografía (fuentes del sistema, sin dependencias)
+$font-heading: Bahnschrift, 'DIN Alternate', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+$font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+$font-mono: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+
+// Espaciado en múltiplos de 4 px
+$space-1: 0.25rem; //  4 px
+$space-2: 0.5rem; //   8 px
+$space-3: 0.75rem; // 12 px
+$space-4: 1rem; //    16 px
+$space-5: 1.5rem; //  24 px
+$space-6: 2rem; //    32 px
+$space-7: 3rem; //    48 px
+
+// Forma
+$radius-tight: 2px;
+$radius-control: 4px;
+$radius-panel: 6px;
+
+// Puntos de quiebre (también alimentan la grilla de Bootstrap)
+$breakpoint-tablet: 768px;
+$breakpoint-desktop: 992px;
+
+// Layout
+$sidebar-width: 240px;
+$sidebar-rail-width: 72px;
+$topbar-height: 56px;
+
+// Capas
+$z-sidebar: 20;
+$z-backdrop: 30;
+$z-sidebar-overlay: 40;
+
+// Movimiento
+$transition-fast: 0.2s ease;
