@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import AppToaster from '@/components/ui/AppToaster.vue'
 
 const route = useRoute()
 const sidebarOpen = ref(false)
@@ -63,6 +64,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <RouterView />
       </main>
     </div>
+
+    <AppToaster />
   </div>
 </template>
 
