@@ -4,6 +4,7 @@ use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Vehicles\Http\Controllers\VehicleController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderController;
+use App\Modules\WorkOrders\Http\Controllers\WorkOrderItemController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -59,11 +60,16 @@ Route::middleware('auth:sanctum')->group(function () {
     | Módulo de órdenes de trabajo
     | No hay DELETE: las órdenes se cancelan con un cambio de estado.
     */
-    Route::prefix('work-orders')->name('work-orders.')->whereNumber('workOrder')->group(function () {
+    Route::prefix('work-orders')->name('work-orders.')->whereNumber(['workOrder', 'item'])->group(function () {
         Route::get('/', [WorkOrderController::class, 'index'])->name('index');
         Route::post('/', [WorkOrderController::class, 'store'])->name('store');
         Route::get('{workOrder}', [WorkOrderController::class, 'show'])->name('show');
         Route::put('{workOrder}', [WorkOrderController::class, 'update'])->name('update');
         Route::post('{workOrder}/status', [WorkOrderController::class, 'changeStatus'])->name('status');
+
+        // Las líneas responden con la orden completa, para devolver el total recalculado.
+        Route::post('{workOrder}/items', [WorkOrderItemController::class, 'store'])->name('items.store');
+        Route::put('{workOrder}/items/{item}', [WorkOrderItemController::class, 'update'])->name('items.update');
+        Route::delete('{workOrder}/items/{item}', [WorkOrderItemController::class, 'destroy'])->name('items.destroy');
     });
 });

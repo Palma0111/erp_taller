@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Vehicles\Models\Vehicle;
 use App\Modules\WorkOrders\Models\WorkOrder;
+use App\Modules\WorkOrders\Models\WorkOrderItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -39,6 +40,9 @@ class ProtectedRoutesTest extends TestCase
             'ver orden' => ['GET', '/api/work-orders/{workOrder}'],
             'actualizar orden' => ['PUT', '/api/work-orders/{workOrder}'],
             'cambiar estado de orden' => ['POST', '/api/work-orders/{workOrder}/status'],
+            'agregar línea' => ['POST', '/api/work-orders/{workOrder}/items'],
+            'actualizar línea' => ['PUT', '/api/work-orders/{workOrder}/items/{item}'],
+            'quitar línea' => ['DELETE', '/api/work-orders/{workOrder}/items/{item}'],
         ];
     }
 
@@ -47,10 +51,12 @@ class ProtectedRoutesTest extends TestCase
     {
         $vehicle = Vehicle::factory()->create();
         $order = WorkOrder::factory()->for($vehicle)->create();
+        $item = WorkOrderItem::factory()->for($order)->create();
         $orderBefore = $order->fresh()->getAttributes();
+        $itemBefore = $item->fresh()->getAttributes();
         $uri = str_replace(
-            ['{client}', '{vehicle}', '{workOrder}'],
-            [(string) $vehicle->client_id, (string) $vehicle->id, (string) $order->id],
+            ['{client}', '{vehicle}', '{workOrder}', '{item}'],
+            [(string) $vehicle->client_id, (string) $vehicle->id, (string) $order->id, (string) $item->id],
             $uri,
         );
 
@@ -64,6 +70,8 @@ class ProtectedRoutesTest extends TestCase
         $this->assertDatabaseCount(Vehicle::class, 1);
         $this->assertDatabaseCount(WorkOrder::class, 1);
         $this->assertSame($orderBefore, $order->fresh()->getAttributes());
+        $this->assertDatabaseCount(WorkOrderItem::class, 1);
+        $this->assertSame($itemBefore, $item->fresh()->getAttributes());
         $this->assertDatabaseMissing(Client::class, ['name' => 'Cambio sin sesión']);
     }
 }
