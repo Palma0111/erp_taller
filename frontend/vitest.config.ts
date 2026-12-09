@@ -9,6 +9,13 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
+      // Las pruebas que cargan módulos nuevos (vi.resetModules) compilan Vue y
+      // SCSS dentro de la prueba; con varias corriendo a la vez superan los 5 s.
+      testTimeout: 15_000,
+      // Cada archivo prepara su propio jsdom (unos 20 s en Windows). Con más
+      // procesos a la vez, algunos no llegan a arrancar a tiempo y la corrida
+      // falla sin ejecutar sus pruebas.
+      maxWorkers: 2,
       include: ['src/**/__tests__/*.spec.ts'],
       exclude: [...configDefaults.exclude],
       root: fileURLToPath(new URL('./', import.meta.url)),
