@@ -3,6 +3,7 @@
 namespace App\Modules\Clients\Models;
 
 use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\WorkOrders\Models\WorkOrder;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -26,5 +27,13 @@ class Client extends Model
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class);
+    }
+
+    /**
+     * @return HasMany<WorkOrder, $this>
+     */
+    public function workOrders(): HasMany
+    {
+        return $this->hasMany(WorkOrder::class);
     }
 }

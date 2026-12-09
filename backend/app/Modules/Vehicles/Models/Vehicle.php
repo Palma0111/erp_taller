@@ -4,6 +4,7 @@ namespace App\Modules\Vehicles\Models;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Vehicles\Support\PlateNormalizer;
+use App\Modules\WorkOrders\Models\WorkOrder;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Vehículo de un cliente. La placa se identifica de forma única.
@@ -40,6 +42,14 @@ class Vehicle extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    /**
+     * @return HasMany<WorkOrder, $this>
+     */
+    public function workOrders(): HasMany
+    {
+        return $this->hasMany(WorkOrder::class);
     }
 
     /**

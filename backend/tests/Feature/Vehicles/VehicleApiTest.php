@@ -4,6 +4,7 @@ namespace Tests\Feature\Vehicles;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\WorkOrders\Models\WorkOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -277,6 +278,23 @@ class VehicleApiTest extends TestCase
 
         $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);
         $this->assertDatabaseHas('clients', ['id' => $vehicle->client_id]);
+    }
+
+    public function test_destroy_rejects_vehicle_with_work_orders(): void
+    {
+        $order = WorkOrder::factory()->cancelled()->create();
+
+        $this->deleteJson("/api/vehicles/{$order->vehicle_id}")
+            ->assertConflict()
+            ->assertExactJson([
+                'error' => [
+                    'code' => 'VEHICLE_HAS_WORK_ORDERS',
+                    'message' => 'No se puede eliminar el vehículo porque tiene órdenes de trabajo.',
+                    'details' => [],
+                ],
+            ]);
+
+        $this->assertDatabaseHas('vehicles', ['id' => $order->vehicle_id]);
     }
 
     public function test_destroy_returns_404_for_missing_vehicle(): void

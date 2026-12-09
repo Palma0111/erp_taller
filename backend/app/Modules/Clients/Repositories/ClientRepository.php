@@ -60,6 +60,11 @@ class ClientRepository
         return $client->vehicles()->exists();
     }
 
+    public function hasWorkOrders(Client $client): bool
+    {
+        return $client->workOrders()->exists();
+    }
+
     /**
      * @param  Builder<Client>  $query
      */
