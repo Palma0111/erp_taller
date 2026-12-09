@@ -49,10 +49,20 @@ describe('WorkOrdersView', () => {
     )
 
     const { wrapper } = await setup()
-    const cells = wrapper.findAll('tbody td').map((cell) => cell.text())
+    const [folioCell, ...cells] = wrapper.findAll('tbody td')
 
-    expect(cells).toEqual(['OT-000123', 'P123456', 'Lucía Pereira', 'En proceso', '09/12/2026', '$1,234.50'])
-    expect(wrapper.get('tbody a.plate').attributes('href')).toBe('/vehiculos/7')
+    // En móvil la placa va bajo el folio; desde 576 px, en su propia columna.
+    expect(folioCell!.get('.text-data').text()).toBe('OT-000123')
+    expect(folioCell!.get('a.plate').text()).toBe('P123456')
+    expect(cells.map((cell) => cell.text())).toEqual([
+      'P123456',
+      'Lucía Pereira',
+      'En proceso',
+      '09/12/2026',
+      '$1,234.50',
+    ])
+    const plateLinks = wrapper.findAll('tbody a.plate').map((link) => link.attributes('href'))
+    expect(plateLinks).toEqual(['/vehiculos/7', '/vehiculos/7'])
   })
 
   it('carga el estado y la página que vienen en la URL', async () => {

@@ -47,6 +47,7 @@ $radius-control: 4px;
 $radius-panel: 6px;
 
 // Puntos de quiebre (también alimentan la grilla de Bootstrap)
+$breakpoint-phone: 576px; // por debajo: teléfono en vertical
 $breakpoint-tablet: 768px;
 $breakpoint-desktop: 992px;
 

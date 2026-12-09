@@ -96,17 +96,29 @@ const selectedSlug = computed(() =>
           <thead>
             <tr>
               <th scope="col">Folio</th>
-              <th scope="col">Placa</th>
+              <th scope="col" class="d-none d-sm-table-cell">Placa</th>
               <th scope="col" class="d-none d-md-table-cell">Cliente</th>
               <th scope="col">Estado</th>
-              <th scope="col" class="d-none d-md-table-cell">Abierta</th>
+              <th scope="col" class="d-none d-lg-table-cell">Abierta</th>
               <th scope="col" class="text-end">Total</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="order in orders.data" :key="order.id">
-              <td class="text-data fw-semibold text-nowrap">{{ order.folio }}</td>
-              <td>
+              <td class="text-nowrap">
+                <span class="text-data fw-semibold">{{ order.folio }}</span>
+                <!-- En móvil la placa va bajo el folio para que quepan estado y total. -->
+                <div class="d-sm-none mt-1">
+                  <RouterLink
+                    :to="{ name: 'vehicle-record', params: { id: order.vehicle.id } }"
+                    class="plate"
+                    :aria-label="`Expediente del vehículo ${order.vehicle.plate}`"
+                  >
+                    {{ order.vehicle.plate }}
+                  </RouterLink>
+                </div>
+              </td>
+              <td class="d-none d-sm-table-cell">
                 <RouterLink
                   :to="{ name: 'vehicle-record', params: { id: order.vehicle.id } }"
                   class="plate"
@@ -121,7 +133,7 @@ const selectedSlug = computed(() =>
                 </RouterLink>
               </td>
               <td><WorkOrderStatusBadge :status="order.status" /></td>
-              <td class="d-none d-md-table-cell text-data text-nowrap">
+              <td class="d-none d-lg-table-cell text-data text-nowrap">
                 {{ formatDate(order.created_at) }}
               </td>
               <td class="text-data text-end text-nowrap">{{ formatMoney(order.total) }}</td>
