@@ -4,6 +4,7 @@ import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
 import type { ApiError } from '@/services/apiError'
 import type { WorkOrderPayload } from '@/types/workOrder'
+import { fromDateTimeInput, startOfTodayInput } from '@/utils/dateTimeInput'
 import { formatMileage } from '@/utils/format'
 
 /**
@@ -42,14 +43,7 @@ const values = reactive<{
 
 const fieldErrors = computed(() => props.error?.fieldErrors() ?? {})
 
-/** Hoy a las 00:00 en la hora local, en el formato de datetime-local. */
-function startOfToday(): string {
-  const now = new Date()
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T00:00`
-}
-
-const minPromisedAt = startOfToday()
+const minPromisedAt = startOfTodayInput()
 
 function toNumber(value: number | string): number | null {
   if (value === '') return null
@@ -57,22 +51,12 @@ function toNumber(value: number | string): number | null {
   return Number.isFinite(number) ? number : null
 }
 
-/**
- * La hora local del formulario se envía en ISO (UTC), para que la API la
- * guarde como el mismo instante sin importar su zona horaria.
- */
-function toIso(localDateTime: string): string | null {
-  if (localDateTime === '') return null
-  const date = new Date(localDateTime)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
-}
-
 function onSubmit(): void {
   emit('submit', {
     vehicle_id: props.vehicle.id,
     mileage_in: toNumber(values.mileageIn),
     reported_issue: values.reportedIssue.trim(),
-    promised_at: toIso(values.promisedAt),
+    promised_at: fromDateTimeInput(values.promisedAt),
   })
 }
 </script>

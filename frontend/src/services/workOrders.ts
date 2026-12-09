@@ -1,6 +1,13 @@
 import { http } from './http'
 import type { Paginated, Resource } from '@/types/api'
-import type { WorkOrder, WorkOrderPayload, WorkOrderStatus, WorkOrderSummary } from '@/types/workOrder'
+import type {
+  WorkOrder,
+  WorkOrderItemPayload,
+  WorkOrderPayload,
+  WorkOrderStatus,
+  WorkOrderSummary,
+  WorkOrderUpdatePayload,
+} from '@/types/workOrder'
 
 export interface WorkOrderFilters {
   status?: WorkOrderStatus
@@ -16,8 +23,47 @@ export async function listWorkOrders(filters: WorkOrderFilters = {}): Promise<Pa
   return data
 }
 
+export async function getWorkOrder(id: number): Promise<WorkOrder> {
+  const { data } = await http.get<Resource<WorkOrder>>(`/work-orders/${id}`)
+  return data.data
+}
+
 /** Abre una orden recibida. Si el vehículo ya tiene una abierta, la API responde 409. */
 export async function createWorkOrder(payload: WorkOrderPayload): Promise<WorkOrder> {
   const { data } = await http.post<Resource<WorkOrder>>('/work-orders', payload)
+  return data.data
+}
+
+/** Reemplaza los datos editables. Una orden entregada o cancelada responde 409. */
+export async function updateWorkOrder(id: number, payload: WorkOrderUpdatePayload): Promise<WorkOrder> {
+  const { data } = await http.put<Resource<WorkOrder>>(`/work-orders/${id}`, payload)
+  return data.data
+}
+
+/** Un salto de estado no permitido responde 409. */
+export async function changeWorkOrderStatus(id: number, status: WorkOrderStatus): Promise<WorkOrder> {
+  const { data } = await http.post<Resource<WorkOrder>>(`/work-orders/${id}/status`, { status })
+  return data.data
+}
+
+// Las líneas devuelven la orden completa, con el total ya recalculado por la API.
+// Si la orden ya no admite cambios de líneas, responden 409.
+
+export async function addWorkOrderItem(id: number, payload: WorkOrderItemPayload): Promise<WorkOrder> {
+  const { data } = await http.post<Resource<WorkOrder>>(`/work-orders/${id}/items`, payload)
+  return data.data
+}
+
+export async function updateWorkOrderItem(
+  id: number,
+  itemId: number,
+  payload: WorkOrderItemPayload,
+): Promise<WorkOrder> {
+  const { data } = await http.put<Resource<WorkOrder>>(`/work-orders/${id}/items/${itemId}`, payload)
+  return data.data
+}
+
+export async function removeWorkOrderItem(id: number, itemId: number): Promise<WorkOrder> {
+  const { data } = await http.delete<Resource<WorkOrder>>(`/work-orders/${id}/items/${itemId}`)
   return data.data
 }
