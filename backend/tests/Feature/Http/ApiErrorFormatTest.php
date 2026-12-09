@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http;
 
+use App\Modules\WorkOrders\Exceptions\MileageBelowVehicleException;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -66,6 +67,23 @@ class ApiErrorFormatTest extends TestCase
                     'code' => 'CSRF_TOKEN_MISMATCH',
                     'message' => 'Tu sesión expiró. Recarga la página e inténtalo de nuevo.',
                     'details' => [],
+                ],
+            ]);
+    }
+
+    public function test_domain_error_details_are_included(): void
+    {
+        Route::post('/api/_domain-details', fn () => throw new MileageBelowVehicleException(80_000));
+
+        $message = 'El kilometraje de entrada no puede ser menor que el registrado en el vehículo (80,000 km).';
+
+        $this->postJson('/api/_domain-details')
+            ->assertUnprocessable()
+            ->assertExactJson([
+                'error' => [
+                    'code' => 'MILEAGE_BELOW_VEHICLE',
+                    'message' => $message,
+                    'details' => [['field' => 'mileage_in', 'message' => $message]],
                 ],
             ]);
     }

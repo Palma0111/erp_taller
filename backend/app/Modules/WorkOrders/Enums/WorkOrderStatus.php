@@ -43,6 +43,19 @@ enum WorkOrderStatus: string
         return $this === self::Received || $this === self::InProgress;
     }
 
+    /**
+     * Valores guardados de los estados abiertos, para filtrar en la base.
+     *
+     * @return list<string>
+     */
+    public static function openValues(): array
+    {
+        return array_values(array_map(
+            fn (self $status): string => $status->value,
+            array_filter(self::cases(), fn (self $status): bool => $status->isOpen()),
+        ));
+    }
+
     /** Las líneas solo se agregan, editan o quitan mientras se trabaja en la orden. */
     public function allowsItemChanges(): bool
     {

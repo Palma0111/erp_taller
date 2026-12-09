@@ -42,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $isApi = fn (Request $request): bool => $request->is('api/*');
 
         $exceptions->render(fn (DomainException $e, Request $request) => $isApi($request)
-            ? ApiError::response($e->errorCode(), $e->getMessage(), $e->status())
+            ? ApiError::response($e->errorCode(), $e->getMessage(), $e->status(), $e->details())
             : null);
 
         $exceptions->render(fn (ValidationException $e, Request $request) => $isApi($request)

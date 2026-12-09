@@ -17,4 +17,15 @@ abstract class DomainException extends RuntimeException
 
     /** Código de estado HTTP con el que se responde. */
     abstract public function status(): int;
+
+    /**
+     * Detalles del error. Un error ligado a un campo usa { field, message },
+     * igual que los errores de validación.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function details(): array
+    {
+        return [];
+    }
 }
