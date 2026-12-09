@@ -1,8 +1,11 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
+import { useAuth } from '@/composables/useAuth'
 import AppLayout from '@/layouts/AppLayout.vue'
 import ClientDetailView from '@/views/ClientDetailView.vue'
 import ClientsView from '@/views/ClientsView.vue'
+import LoginView from '@/views/LoginView.vue'
 import VehicleRecordView from '@/views/VehicleRecordView.vue'
+import { createAuthGuard } from './guards'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -23,6 +26,12 @@ const idProp = (route: RouteLocationNormalized) => ({ id: Number(route.params.id
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: LoginView,
+      meta: { title: 'Iniciar sesión', public: true },
+    },
     {
       path: '/',
       component: AppLayout,
@@ -52,6 +61,9 @@ const router = createRouter({
     },
   ],
 })
+
+// Sin sesión no se ve ninguna vista del ERP; ver guards.ts.
+router.beforeEach(createAuthGuard(useAuth()))
 
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · ${APP_NAME}` : APP_NAME
