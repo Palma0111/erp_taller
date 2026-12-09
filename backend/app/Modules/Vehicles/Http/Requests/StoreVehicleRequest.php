@@ -9,8 +9,8 @@ class StoreVehicleRequest extends ApiFormRequest
 {
     public const MIN_YEAR = 1950;
 
-    /** Límite de la columna INT UNSIGNED. */
-    private const MAX_MILEAGE = 4_294_967_295;
+    /** Límite de la columna INT UNSIGNED; también limita el kilometraje de entrada de una OT. */
+    public const MAX_MILEAGE = 4_294_967_295;
 
     /**
      * La placa y el VIN se validan ya normalizados, igual que se guardan.

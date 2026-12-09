@@ -72,7 +72,7 @@ Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vac�
 
 ### Órdenes de trabajo
 
-Las tablas y las reglas ya existen; la API y las pantallas llegan en las siguientes tareas del Sprint 2.
+Las tablas, las reglas y la [API](#api) ya existen; las pantallas llegan en las siguientes tareas del Sprint 2.
 
 - **`work_orders`**:
   - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
@@ -206,6 +206,20 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
 | `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
 | `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
+| `GET`    | `/work-orders?status={estado}&vehicle_id={id}` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas |
+| `POST`   | `/work-orders`                 | Abrir una orden con `vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
+| `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas y total |
+| `PUT`    | `/work-orders/{id}`            | Reemplazar falla, diagnóstico, notas y fecha prometida |
+| `POST`   | `/work-orders/{id}/status`     | Cambiar el estado con `status`                |
+| `POST`   | `/work-orders/{id}/items`      | Agregar una línea; responde con la orden completa |
+| `PUT`    | `/work-orders/{id}/items/{item}` | Reemplazar una línea; responde con la orden completa |
+| `DELETE` | `/work-orders/{id}/items/{item}` | Quitar una línea; responde con la orden completa |
+
+Sobre las órdenes de trabajo:
+- **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
+- **Los montos viajan como texto con 2 decimales** (`"quantity": "1.25"`, `"total": "24.99"`). Un número JSON se vuelve flotante en JavaScript y pierde exactitud, así que el frontend los muestra tal cual. Al enviarlos se aceptan número o texto, con hasta 2 decimales.
+- **Las rutas de líneas devuelven la orden completa,** con el total recalculado, para no tener que pedirla otra vez.
+- **El cliente sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
 
 Los errores siempre tienen la misma forma:
 
@@ -230,8 +244,9 @@ Códigos HTTP que usa la API:
 | `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
 | `404`  | Recurso no encontrado                                      |
-| `409`  | Conflicto, como una placa repetida, o borrar un cliente con vehículos o un vehículo con órdenes de trabajo |
-| `422`  | Datos inválidos, o correo o contraseña incorrectos (`INVALID_CREDENTIALS`) |
+| `405`  | Método no permitido, como borrar una orden de trabajo |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`) o un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura

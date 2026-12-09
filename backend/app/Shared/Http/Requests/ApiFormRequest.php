@@ -18,7 +18,7 @@ abstract class ApiFormRequest extends FormRequest
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, string|array<string, string>>
      */
     public function messages(): array
     {
@@ -27,7 +27,20 @@ abstract class ApiFormRequest extends FormRequest
             'string' => 'El campo :attribute debe ser texto.',
             'integer' => 'El campo :attribute debe ser un número entero.',
             'email' => 'El campo :attribute debe ser un correo electrónico válido.',
-            'max' => 'El campo :attribute no puede tener más de :max caracteres.',
+            // Las reglas de tamaño se leen según el tipo del campo.
+            'max' => [
+                'string' => 'El campo :attribute no puede tener más de :max caracteres.',
+                'numeric' => 'El campo :attribute no puede ser mayor que :max.',
+            ],
+            'min' => [
+                'string' => 'El campo :attribute debe tener al menos :min caracteres.',
+                'numeric' => 'El campo :attribute no puede ser menor que :min.',
+            ],
+            'numeric' => 'El campo :attribute debe ser un número.',
+            'decimal' => 'El campo :attribute tiene más decimales de los permitidos.',
+            'date' => 'El campo :attribute debe ser una fecha válida.',
+            'after_or_equal' => 'El campo :attribute no puede ser anterior a :date.',
+            'enum' => 'El valor del campo :attribute no es válido.',
             'size' => 'El campo :attribute debe tener exactamente :size caracteres.',
             'regex' => 'El formato del campo :attribute no es válido.',
             'exists' => 'El :attribute seleccionado no existe.',
