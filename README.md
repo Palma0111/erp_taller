@@ -24,7 +24,7 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 |-------------------------|----------------|-----------------------------------------------------------------|
 | Clientes                | ✅ Disponible  | Registro, edición y baja de clientes con sus datos de contacto  |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
-| Órdenes de trabajo      | 🚧 En curso     | Listado y apertura desde el expediente; el detalle con sus líneas y estados llega en la siguiente tarea |
+| Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
 | Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
@@ -49,7 +49,13 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 - **Órdenes de trabajo** (`/ordenes`):
   - ver todas las órdenes con folio, placa, cliente, estado, fecha de apertura y total;
   - filtrar por estado; el filtro y la página quedan en la URL (`/ordenes?estado=en_proceso&pagina=2`);
-  - la placa lleva al expediente del vehículo y el cliente a su ficha.
+  - el folio lleva al detalle de la orden, la placa al expediente del vehículo y el cliente a su ficha.
+- **Detalle de la orden** (`/ordenes/:id`):
+  - ver la falla, el diagnóstico, las notas, el vehículo, el cliente, quién la abrió y las fechas de cada paso;
+  - editar falla, diagnóstico, notas y fecha prometida hasta que se entregue o se cancele;
+  - cambiar el estado con «Iniciar», «Terminar» y «Entregar»; «Cancelar orden» pide confirmación;
+  - agregar, editar y quitar líneas de mano de obra o repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
+  - al terminar la orden las líneas quedan en solo lectura; entregada o cancelada, ya no se cambia nada.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
@@ -78,7 +84,7 @@ Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vac�
 
 ### Órdenes de trabajo
 
-Las tablas, las reglas y la [API](#api) ya existen. En pantalla ya se listan las órdenes y se abren desde el expediente del vehículo; el detalle, con sus líneas y cambios de estado, llega en la siguiente tarea del Sprint 2.
+Las tablas, las reglas y la [API](#api) están completas, y la interfaz cubre todo el ciclo: se abre desde el expediente del vehículo, se trabaja en su detalle y se cierra al entregarla o cancelarla.
 
 - **`work_orders`**:
   - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
@@ -214,7 +220,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
 | `GET`    | `/work-orders?status={estado}&vehicle_id={id}` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas |
 | `POST`   | `/work-orders`                 | Abrir una orden con `vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
-| `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas y total |
+| `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas, total y lo que se puede hacer |
 | `PUT`    | `/work-orders/{id}`            | Reemplazar falla, diagnóstico, notas y fecha prometida |
 | `POST`   | `/work-orders/{id}/status`     | Cambiar el estado con `status`                |
 | `POST`   | `/work-orders/{id}/items`      | Agregar una línea; responde con la orden completa |
@@ -225,6 +231,10 @@ Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
 - **Los montos viajan como texto con 2 decimales** (`"quantity": "1.25"`, `"total": "24.99"`). Un número JSON se vuelve flotante en JavaScript y pierde exactitud, así que el frontend los muestra tal cual. Al enviarlos se aceptan número o texto, con hasta 2 decimales.
 - **Las rutas de líneas devuelven la orden completa,** con el total recalculado, para no tener que pedirla otra vez.
+- **El detalle dice qué se puede hacer con la orden,** para que el frontend no repita las reglas:
+  - `allowed_transitions`: los estados a los que puede pasar (vacío si está entregada o cancelada);
+  - `editable`: si se pueden cambiar falla, diagnóstico, notas y fecha prometida;
+  - `items_editable`: si se pueden agregar, editar o quitar líneas.
 - **El cliente sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
 
 Los errores siempre tienen la misma forma:
