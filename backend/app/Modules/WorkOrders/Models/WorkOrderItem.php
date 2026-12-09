@@ -3,6 +3,7 @@
 namespace App\Modules\WorkOrders\Models;
 
 use App\Modules\WorkOrders\Enums\WorkOrderItemType;
+use App\Shared\Support\Decimal;
 use Database\Factories\WorkOrderItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -33,6 +34,12 @@ class WorkOrderItem extends Model
             'quantity' => 'decimal:2',
             'unit_price' => 'decimal:2',
         ];
+    }
+
+    /** Cantidad × precio unitario, redondeado a 2 decimales. */
+    public function subtotal(): string
+    {
+        return Decimal::multiply($this->quantity, $this->unit_price);
     }
 
     /**
