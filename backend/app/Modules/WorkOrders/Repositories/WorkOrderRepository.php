@@ -16,14 +16,15 @@ class WorkOrderRepository
     private const DETAIL_RELATIONS = ['vehicle', 'client', 'creator', 'items'];
 
     /**
-     * De la más reciente a la más antigua.
+     * De la más reciente a la más antigua. Las líneas se cargan (una consulta
+     * por página) para calcular el total con la misma regla que el detalle.
      *
      * @return LengthAwarePaginator<int, WorkOrder>
      */
     public function paginate(int $perPage, ?WorkOrderStatus $status = null, ?int $vehicleId = null): LengthAwarePaginator
     {
         return WorkOrder::query()
-            ->with(['vehicle', 'client'])
+            ->with(['vehicle', 'client', 'items'])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($vehicleId !== null, fn ($query) => $query->where('vehicle_id', $vehicleId))
             ->orderByDesc('id')

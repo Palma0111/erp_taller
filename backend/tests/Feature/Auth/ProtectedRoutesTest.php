@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\WorkOrders\Models\WorkOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -33,6 +34,11 @@ class ProtectedRoutesTest extends TestCase
             'ver vehículo' => ['GET', '/api/vehicles/{vehicle}'],
             'actualizar vehículo' => ['PUT', '/api/vehicles/{vehicle}'],
             'borrar vehículo' => ['DELETE', '/api/vehicles/{vehicle}'],
+            'listar órdenes' => ['GET', '/api/work-orders'],
+            'abrir orden' => ['POST', '/api/work-orders'],
+            'ver orden' => ['GET', '/api/work-orders/{workOrder}'],
+            'actualizar orden' => ['PUT', '/api/work-orders/{workOrder}'],
+            'cambiar estado de orden' => ['POST', '/api/work-orders/{workOrder}/status'],
         ];
     }
 
@@ -40,9 +46,11 @@ class ProtectedRoutesTest extends TestCase
     public function test_guest_receives_unauthenticated_error(string $method, string $uri): void
     {
         $vehicle = Vehicle::factory()->create();
+        $order = WorkOrder::factory()->for($vehicle)->create();
+        $orderBefore = $order->fresh()->getAttributes();
         $uri = str_replace(
-            ['{client}', '{vehicle}'],
-            [(string) $vehicle->client_id, (string) $vehicle->id],
+            ['{client}', '{vehicle}', '{workOrder}'],
+            [(string) $vehicle->client_id, (string) $vehicle->id, (string) $order->id],
             $uri,
         );
 
@@ -54,6 +62,8 @@ class ProtectedRoutesTest extends TestCase
 
         $this->assertDatabaseCount(Client::class, 1);
         $this->assertDatabaseCount(Vehicle::class, 1);
+        $this->assertDatabaseCount(WorkOrder::class, 1);
+        $this->assertSame($orderBefore, $order->fresh()->getAttributes());
         $this->assertDatabaseMissing(Client::class, ['name' => 'Cambio sin sesión']);
     }
 }
