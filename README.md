@@ -30,10 +30,12 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
 | Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
 
-> **Aviso:** la API ya exige sesión, pero la pantalla de inicio de sesión del frontend todavía no existe (llega en la tarea S2-T4). Mientras tanto, la interfaz responde «No autenticado».
-
 ### Qué se puede hacer hoy
 
+- **Iniciar sesión** (`/login`):
+  - sin sesión no se ve ninguna vista del ERP, y al entrar se vuelve a la página pedida;
+  - si la sesión vence a mitad del uso, se vuelve al login con un aviso;
+  - el usuario y «Cerrar sesión» están al pie de la barra lateral.
 - **Clientes** (`/clientes`):
   - ver el listado paginado y buscar por nombre o teléfono;
   - registrar, editar y eliminar clientes;
@@ -115,7 +117,7 @@ php artisan test
 
 ## Frontend
 
-Necesita el backend en marcha.
+Necesita el backend en marcha y un usuario creado con `php artisan users:create` (ver [Usuarios y sesión](#usuarios-y-sesión)).
 
 ```bash
 cd frontend
@@ -123,6 +125,8 @@ npm install
 cp .env.example .env        # VITE_API_BASE_URL apunta a la API
 npm run dev                 # http://localhost:5173
 ```
+
+Abre `http://localhost:5173`, no `http://127.0.0.1:5173`: la cookie de sesión solo se comparte si el frontend y la API usan el mismo host.
 
 Compilación de producción (incluye la verificación de tipos, también de las pruebas):
 
@@ -137,7 +141,7 @@ npm run test:unit           # una corrida, la que exige la definición de termin
 npm run test:unit:watch     # se repiten al guardar
 ```
 
-Las pruebas viven junto al código que prueban, en carpetas `__tests__` con archivos `*.spec.ts`, y no entran al build de producción.
+Las pruebas viven junto al código que prueban, en carpetas `__tests__` con archivos `*.spec.ts`, y no entran al build de producción. Corren de 2 en 2 (`maxWorkers` en `vitest.config.ts`): cada archivo prepara su propio jsdom, y con más procesos a la vez algunos no llegaban a arrancar en Windows.
 
 ### Variables de entorno
 

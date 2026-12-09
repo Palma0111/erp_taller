@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import { useAuth } from '@/composables/useAuth'
+import { useToast } from '@/composables/useToast'
 import { navigationItems } from '@/config/navigation'
+import { toApiError } from '@/services/apiError'
 
 const props = defineProps<{
   /** Solo aplica en móvil, donde la sidebar se abre sobre el contenido. */
@@ -28,6 +31,29 @@ watch(
     closeButton.value?.focus()
   },
 )
+
+// Usuario de la sesión y cierre de sesión.
+const auth = useAuth()
+const router = useRouter()
+const toast = useToast()
+const loggingOut = ref(false)
+const initial = computed(() => auth.user.value?.name.trim().charAt(0).toUpperCase() ?? '')
+
+async function onLogout(): Promise<void> {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
+    await auth.logout()
+    emit('navigate')
+    // replace: la vista actual sale del historial; la guardia cuida el resto de "atrás".
+    await router.replace({ name: 'login' })
+  } catch (error) {
+    // La sesión sigue abierta en el servidor: la persona se queda donde estaba.
+    toast.error(toApiError(error).message)
+  } finally {
+    loggingOut.value = false
+  }
+}
 </script>
 
 <template>
@@ -73,6 +99,27 @@ watch(
         </li>
       </ul>
     </nav>
+
+    <div v-if="auth.user.value" class="sidebar-account">
+      <div class="sidebar-user">
+        <span class="sidebar-avatar" aria-hidden="true">{{ initial }}</span>
+        <span class="sidebar-user-text">
+          <span class="sidebar-user-name">{{ auth.user.value.name }}</span>
+          <span class="sidebar-user-email">{{ auth.user.value.email }}</span>
+        </span>
+      </div>
+      <button
+        type="button"
+        class="sidebar-link sidebar-logout"
+        :disabled="loggingOut"
+        @click="onLogout"
+      >
+        <AppIcon name="logout" class="sidebar-icon" />
+        <span class="sidebar-text">
+          <span class="sidebar-label">{{ loggingOut ? 'Cerrando sesión…' : 'Cerrar sesión' }}</span>
+        </span>
+      </button>
+    </div>
   </aside>
 </template>
 
@@ -231,6 +278,76 @@ a.sidebar-link:hover {
   min-width: 0;
 }
 
+.sidebar-account {
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  flex-shrink: 0;
+  padding: $space-3;
+  border-top: 1px solid $color-asphalt-line;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  min-width: 0;
+  padding: $space-2 $space-3;
+}
+
+.sidebar-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: $color-asphalt-raised;
+  color: $color-on-asphalt;
+  font-family: $font-heading;
+  font-weight: 700;
+}
+
+.sidebar-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sidebar-user-name,
+.sidebar-user-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-name {
+  color: $color-on-asphalt;
+  font-size: 0.875rem;
+}
+
+.sidebar-user-email {
+  font-size: 0.75rem;
+}
+
+.sidebar-logout {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+
+  &:hover:not(:disabled) {
+    background: $color-asphalt-raised;
+    color: $color-on-asphalt;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
 .sidebar-soon {
   font-family: $font-mono;
   font-size: 0.625rem;
@@ -262,6 +379,25 @@ a.sidebar-link:hover {
   .sidebar-link {
     justify-content: center;
     padding: $space-3 0;
+  }
+
+  .sidebar-account {
+    padding: $space-3 $space-2;
+  }
+
+  .sidebar-user {
+    justify-content: center;
+    padding: $space-2 0;
+  }
+
+  // Nombre y correo no caben en la columna: quedan para lectores de pantalla.
+  .sidebar-user-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   // Sigue en el árbol de accesibilidad: solo se oculta visualmente.
