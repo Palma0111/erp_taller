@@ -72,16 +72,40 @@ Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vac�
 
 ### Órdenes de trabajo
 
-Las tablas ya existen; la API y las pantallas llegan en las siguientes tareas del Sprint 2.
+Las tablas y las reglas ya existen; la API y las pantallas llegan en las siguientes tareas del Sprint 2.
 
 - **`work_orders`**:
   - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
-  - guarda el estado (`received`, `in_progress`, `completed`, `delivered` o `cancelled`), el kilometraje de entrada, el problema reportado, el diagnóstico, las notas y las fechas de promesa, terminación, entrega y cancelación.
+  - guarda el estado (`received`, `in_progress`, `completed`, `delivered` o `cancelled`), el kilometraje de entrada, el problema reportado, el diagnóstico, las notas y las fechas de promesa, inicio, terminación, entrega y cancelación.
 - **`work_order_items`**: las líneas de la orden, de mano de obra (`labor`) o repuestos (`part`), con cantidad y precio unitario en `DECIMAL`.
 - **No hay folio ni total en la base:**
   - el folio `OT-000123` sale del id;
   - el total se calcula con las líneas.
 - **Las órdenes no se borran, se cancelan.** Por eso no se puede borrar un vehículo, un cliente o un usuario con órdenes. Las líneas sí se borran junto con su orden.
+
+Estados y sus cambios:
+
+```
+recibida ──► en proceso ──► terminada ──► entregada
+    │             │
+    └─────────────┴──► cancelada
+```
+
+Entregada y cancelada son finales. Cada cambio guarda su fecha (`started_at`, `completed_at`, `delivered_at` o `cancelled_at`); la de recibida es `created_at`.
+
+Reglas (`WorkOrderService`):
+
+| Regla | Si no se cumple |
+|-------|-----------------|
+| Solo se puede pasar a un estado permitido en el diagrama | `409 WORK_ORDER_INVALID_TRANSITION` |
+| Un vehículo tiene como mucho una orden abierta (recibida o en proceso) | `409 VEHICLE_HAS_OPEN_WORK_ORDER` |
+| El kilometraje de entrada no puede ser menor que el del vehículo; al abrir la orden, pasa a ser el del vehículo | `422 MILEAGE_BELOW_VEHICLE` |
+| Las líneas solo se agregan, editan o quitan con la orden recibida o en proceso | `409 WORK_ORDER_ITEMS_LOCKED` |
+| Una orden entregada o cancelada ya no se edita | `409 WORK_ORDER_CLOSED` |
+
+- **El cliente de la orden sale del vehículo** al abrirla, y no cambia aunque después el vehículo cambie de dueño.
+- **El total** es la suma de cantidad × precio de cada línea, redondeada a 2 decimales con la mitad hacia arriba. Se calcula con `bcmath`, sin flotantes.
+- **Dos peticiones simultáneas no se saltan las reglas:** cada operación bloquea la fila que protege (el vehículo al crear, la orden al cambiarla) dentro de una transacción.
 
 ## Backend
 
@@ -91,8 +115,8 @@ composer install
 cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
-php artisan db:seed         # opcional: 10 clientes y sus vehículos de ejemplo
 php artisan users:create    # crea el primer usuario; pide la contraseña
+php artisan db:seed         # opcional: 10 clientes, sus vehículos y órdenes de ejemplo a nombre del primer usuario
 php artisan serve           # http://localhost:8000
 ```
 
