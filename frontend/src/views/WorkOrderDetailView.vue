@@ -4,13 +4,15 @@ import { RouterLink } from 'vue-router'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import WorkOrderDetailsForm from '@/components/workOrders/WorkOrderDetailsForm.vue'
 import WorkOrderStatusBadge from '@/components/workOrders/WorkOrderStatusBadge.vue'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
-import { getWorkOrder, updateWorkOrder } from '@/services/workOrders'
-import type { WorkOrderUpdatePayload } from '@/types/workOrder'
+import { WORK_ORDER_STATUS_ACTIONS, workOrderStatusInfo } from '@/config/workOrderStatus'
+import { changeWorkOrderStatus, getWorkOrder, updateWorkOrder } from '@/services/workOrders'
+import type { WorkOrderStatus, WorkOrderUpdatePayload } from '@/types/workOrder'
 import { formatDateTime, formatMileage, orDash } from '@/utils/format'
 
 /**
@@ -41,6 +43,46 @@ const closing = computed(() => {
   if (order.value?.cancelled_at) return { label: 'Cancelada', at: order.value.cancelled_at }
   return null
 })
+
+// Cambios de estado: un botón por cada uno que la API permite.
+type TargetStatus = keyof typeof WORK_ORDER_STATUS_ACTIONS
+
+const actions = computed(() =>
+  (order.value?.allowed_transitions ?? [])
+    .filter((status): status is TargetStatus => status in WORK_ORDER_STATUS_ACTIONS)
+    .map((status) => ({ status, ...WORK_ORDER_STATUS_ACTIONS[status] })),
+)
+
+const { busy: changing, error: changeError, submit: submitChange, reset: resetChange } = useSubmit()
+const confirming = ref<WorkOrderStatus | null>(null)
+
+function requestStatus(status: TargetStatus): void {
+  resetChange()
+  if (WORK_ORDER_STATUS_ACTIONS[status].confirm) {
+    confirming.value = status
+  } else {
+    void applyStatus(status)
+  }
+}
+
+/**
+ * Aplica el cambio y muestra la orden que devuelve la API. Si la API lo
+ * rechaza (otra persona la cambió antes), se avisa y se recarga la orden.
+ */
+async function applyStatus(status: WorkOrderStatus): Promise<void> {
+  const changed = await submitChange(async () => {
+    order.value = await changeWorkOrderStatus(props.id, status)
+  })
+  if (changed) {
+    confirming.value = null
+    const label = workOrderStatusInfo(status).label.toLowerCase()
+    toast.success(`Orden ${order.value?.folio} ${label}.`)
+  } else if (changeError.value) {
+    // En la confirmación el error se ve dentro del diálogo; si no, en un aviso.
+    if (!confirming.value) toast.error(changeError.value.message)
+    await load(props.id)
+  }
+}
 
 // Editar falla, diagnóstico, notas y fecha prometida.
 const editOpen = ref(false)
@@ -94,6 +136,19 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
             <span class="text-data">{{ order.folio }}</span>
             <WorkOrderStatusBadge :status="order.status" class="record-status" />
           </h1>
+        </div>
+        <div v-if="actions.length" class="page-actions">
+          <button
+            v-for="action in actions"
+            :key="action.status"
+            type="button"
+            class="btn"
+            :class="action.confirm ? 'btn-outline-danger' : 'btn-primary'"
+            :disabled="changing"
+            @click="requestStatus(action.status)"
+          >
+            {{ action.label }}
+          </button>
         </div>
       </header>
 
@@ -189,6 +244,23 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
           </section>
         </div>
       </div>
+
+      <ConfirmDialog
+        :open="confirming === 'cancelled'"
+        title="Cancelar orden"
+        confirm-label="Cancelar orden"
+        busy-label="Cancelando…"
+        cancel-label="Volver"
+        :busy="changing"
+        :error="changeError?.message"
+        @confirm="applyStatus('cancelled')"
+        @close="confirming = null"
+      >
+        <p class="mb-0">
+          ¿Cancelar la orden <strong class="text-data">{{ order.folio }}</strong>? Ya no se podrá
+          editar ni cambiar de estado.
+        </p>
+      </ConfirmDialog>
 
       <AppModal :open="editOpen" title="Editar orden" @close="editOpen = false">
         <WorkOrderDetailsForm

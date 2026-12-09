@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { workOrder } from '@/components/workOrders/__tests__/fixtures'
 import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/services/apiError'
-import { getWorkOrder, updateWorkOrder } from '@/services/workOrders'
+import { changeWorkOrderStatus, getWorkOrder, updateWorkOrder } from '@/services/workOrders'
 import WorkOrderDetailView from '../WorkOrderDetailView.vue'
 
 vi.mock('@/services/workOrders', () => ({
@@ -19,6 +19,7 @@ vi.mock('@/services/workOrders', () => ({
 
 const getWorkOrderMock = vi.mocked(getWorkOrder)
 const updateWorkOrderMock = vi.mocked(updateWorkOrder)
+const changeStatusMock = vi.mocked(changeWorkOrderStatus)
 
 // jsdom no implementa <dialog>.showModal(): los modales se reemplazan por
 // uno que muestra su contenido y su pie mientras están abiertos.
@@ -136,5 +137,104 @@ describe('WorkOrderDetailView: datos', () => {
     const wrapper = await mountDetail(12)
 
     expect(buttonByText(wrapper, 'Editar')).toBeUndefined()
+  })
+})
+
+function toastMessages(): string[] {
+  return useToast().toasts.value.map((toast) => toast.message)
+}
+
+function actionLabels(wrapper: Awaited<ReturnType<typeof mountDetail>>): string[] {
+  return wrapper.findAll('.page-actions button').map((button) => button.text())
+}
+
+describe('WorkOrderDetailView: estados', () => {
+  beforeEach(() => {
+    getWorkOrderMock.mockReset()
+    changeStatusMock.mockReset()
+  })
+
+  it.each([
+    ['received', ['in_progress', 'cancelled'], ['Iniciar', 'Cancelar orden']],
+    ['in_progress', ['completed', 'cancelled'], ['Terminar', 'Cancelar orden']],
+    ['completed', ['delivered'], ['Entregar']],
+  ] as const)('una orden %s muestra solo los cambios que permite la API', async (status, transitions, labels) => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12, { status, allowed_transitions: [...transitions] }))
+
+    const wrapper = await mountDetail(12)
+
+    expect(actionLabels(wrapper)).toEqual(labels)
+  })
+
+  it('una orden entregada o cancelada no muestra botones de estado', async () => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12, { status: 'cancelled', allowed_transitions: [] }))
+
+    const wrapper = await mountDetail(12)
+
+    expect(wrapper.find('.page-actions').exists()).toBe(false)
+  })
+
+  it('«Iniciar» cambia el estado sin confirmar y avisa', async () => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12))
+    changeStatusMock.mockResolvedValue(
+      workOrder(12, { status: 'in_progress', allowed_transitions: ['completed', 'cancelled'] }),
+    )
+    const wrapper = await mountDetail(12)
+
+    await buttonByText(wrapper, 'Iniciar')!.trigger('click')
+    await flushPromises()
+
+    expect(changeStatusMock).toHaveBeenCalledWith(12, 'in_progress')
+    expect(wrapper.get('h1').text()).toContain('En proceso')
+    expect(actionLabels(wrapper)).toEqual(['Terminar', 'Cancelar orden'])
+    expect(toastMessages()).toContain('Orden OT-000012 en proceso.')
+  })
+
+  it('«Cancelar orden» pide confirmación y solo cancela al confirmar', async () => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12))
+    changeStatusMock.mockResolvedValue(
+      workOrder(12, { status: 'cancelled', allowed_transitions: [], editable: false, items_editable: false }),
+    )
+    const wrapper = await mountDetail(12)
+
+    await buttonByText(wrapper, 'Cancelar orden')!.trigger('click')
+    const dialog = wrapper.get('[data-title="Cancelar orden"]')
+    expect(changeStatusMock).not.toHaveBeenCalled()
+    expect(dialog.text()).toContain('Volver')
+
+    await dialog.findAll('button').find((button) => button.text() === 'Cancelar orden')!.trigger('click')
+    await flushPromises()
+
+    expect(changeStatusMock).toHaveBeenCalledWith(12, 'cancelled')
+    expect(wrapper.find('[data-title="Cancelar orden"]').exists()).toBe(false)
+    expect(wrapper.find('.page-actions').exists()).toBe(false)
+    expect(toastMessages()).toContain('Orden OT-000012 cancelada.')
+  })
+
+  it('«Volver» cierra la confirmación sin cancelar', async () => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12))
+    const wrapper = await mountDetail(12)
+
+    await buttonByText(wrapper, 'Cancelar orden')!.trigger('click')
+    await buttonByText(wrapper, 'Volver')!.trigger('click')
+
+    expect(wrapper.find('[data-title="Cancelar orden"]').exists()).toBe(false)
+    expect(changeStatusMock).not.toHaveBeenCalled()
+  })
+
+  it('si la API rechaza el cambio, avisa y recarga la orden', async () => {
+    const message = 'Una orden terminada no puede pasar a en proceso.'
+    getWorkOrderMock
+      .mockResolvedValueOnce(workOrder(12))
+      .mockResolvedValueOnce(workOrder(12, { status: 'completed', allowed_transitions: ['delivered'] }))
+    changeStatusMock.mockRejectedValue(new ApiError(409, 'WORK_ORDER_INVALID_TRANSITION', message))
+    const wrapper = await mountDetail(12)
+
+    await buttonByText(wrapper, 'Iniciar')!.trigger('click')
+    await flushPromises()
+
+    expect(toastMessages()).toContain(message)
+    expect(getWorkOrderMock).toHaveBeenCalledTimes(2)
+    expect(actionLabels(wrapper)).toEqual(['Entregar'])
   })
 })

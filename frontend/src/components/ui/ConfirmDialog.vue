@@ -9,10 +9,18 @@ withDefaults(
     title: string
     confirmLabel?: string
     busyLabel?: string
+    /** Texto del botón que cierra sin hacer nada. */
+    cancelLabel?: string
     busy?: boolean
     error?: string | null
   }>(),
-  { confirmLabel: 'Eliminar', busyLabel: 'Eliminando…', busy: false, error: null },
+  {
+    confirmLabel: 'Eliminar',
+    busyLabel: 'Eliminando…',
+    cancelLabel: 'Cancelar',
+    busy: false,
+    error: null,
+  },
 )
 
 const emit = defineEmits<{
@@ -28,7 +36,7 @@ const emit = defineEmits<{
 
     <template #footer>
       <button type="button" class="btn btn-outline-secondary" autofocus @click="emit('close')">
-        Cancelar
+        {{ cancelLabel }}
       </button>
       <button type="button" class="btn btn-danger" :disabled="busy" @click="emit('confirm')">
         {{ busy ? busyLabel : confirmLabel }}
