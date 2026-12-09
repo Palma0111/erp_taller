@@ -19,6 +19,7 @@ class MigrationsRollbackTest extends TestCase
         'database/migrations/2026_12_08_150001_create_vehicles_table.php',
         'database/migrations/2026_12_09_150000_create_work_orders_table.php',
         'database/migrations/2026_12_09_150001_create_work_order_items_table.php',
+        'database/migrations/2026_12_10_150000_add_started_at_to_work_orders_table.php',
     ];
 
     private const TABLES = ['clients', 'vehicles', 'work_orders', 'work_order_items'];
@@ -33,6 +34,7 @@ class MigrationsRollbackTest extends TestCase
 
         $this->artisan('migrate')->assertSuccessful();
         $this->assertTablesExist(true);
+        $this->assertTrue(Schema::hasColumn('work_orders', 'started_at'));
     }
 
     private function assertTablesExist(bool $expected): void

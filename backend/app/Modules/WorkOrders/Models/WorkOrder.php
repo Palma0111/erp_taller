@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'vehicle_id', 'client_id', 'created_by', 'status', 'mileage_in',
     'reported_issue', 'diagnosis', 'notes',
-    'promised_at', 'completed_at', 'delivered_at', 'cancelled_at',
+    'promised_at', 'started_at', 'completed_at', 'delivered_at', 'cancelled_at',
 ])]
 #[UseFactory(WorkOrderFactory::class)]
 class WorkOrder extends Model
@@ -41,6 +41,7 @@ class WorkOrder extends Model
             'status' => WorkOrderStatus::class,
             'mileage_in' => 'integer',
             'promised_at' => 'datetime',
+            'started_at' => 'datetime',
             'completed_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
