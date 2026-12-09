@@ -1,0 +1,80 @@
+/** Valores de estado que guarda y devuelve la API. */
+export type WorkOrderStatus = 'received' | 'in_progress' | 'completed' | 'delivered' | 'cancelled'
+
+export type WorkOrderItemType = 'labor' | 'part'
+
+/**
+ * Orden en un listado (WorkOrderSummaryResource): sin líneas, con total.
+ *
+ * Los montos llegan como texto con 2 decimales ("24.99") y así se muestran:
+ * convertirlos a número los volvería flotantes y podrían perder exactitud.
+ * Las fechas son ISO 8601 en UTC; se muestran en la hora local.
+ */
+export interface WorkOrderSummary {
+  id: number
+  /** OT-000123, armado por la API a partir del id. */
+  folio: string
+  status: WorkOrderStatus
+  status_label: string
+  vehicle_id: number
+  /** Cliente al momento de abrir la orden; no cambia si el vehículo cambia de dueño. */
+  client_id: number
+  vehicle: {
+    id: number
+    plate: string
+    brand: string
+    model: string
+  }
+  client: {
+    id: number
+    name: string
+    phone: string
+  }
+  mileage_in: number
+  reported_issue: string
+  total: string
+  promised_at: string | null
+  started_at: string | null
+  completed_at: string | null
+  delivered_at: string | null
+  cancelled_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Línea de una orden: mano de obra o repuesto. */
+export interface WorkOrderItem {
+  id: number
+  type: WorkOrderItemType
+  type_label: string
+  description: string
+  quantity: string
+  unit_price: string
+  /** Cantidad × precio, redondeado por la API a 2 decimales. */
+  subtotal: string
+  created_at: string
+  updated_at: string
+}
+
+/** Detalle de una orden (WorkOrderResource). */
+export interface WorkOrder extends WorkOrderSummary {
+  diagnosis: string | null
+  notes: string | null
+  creator: {
+    id: number
+    name: string
+  }
+  items: WorkOrderItem[]
+}
+
+/**
+ * Datos para abrir una orden. El cliente sale del vehículo y el creador de
+ * la sesión. El kilometraje admite null para que la API responda con su
+ * validación; la fecha prometida va en ISO con zona horaria.
+ */
+export interface WorkOrderPayload {
+  vehicle_id: number
+  mileage_in: number | null
+  reported_issue: string
+  promised_at: string | null
+}

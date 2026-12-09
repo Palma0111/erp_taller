@@ -16,6 +16,9 @@ export default mergeConfig(
       // procesos a la vez, algunos no llegan a arrancar a tiempo y la corrida
       // falla sin ejecutar sus pruebas.
       maxWorkers: 2,
+      // Las fechas se muestran en la hora local; una zona fija hace que las
+      // pruebas den lo mismo en cualquier máquina. Es la del taller (UTC-6).
+      env: { TZ: 'America/El_Salvador' },
       include: ['src/**/__tests__/*.spec.ts'],
       exclude: [...configDefaults.exclude],
       root: fileURLToPath(new URL('./', import.meta.url)),
