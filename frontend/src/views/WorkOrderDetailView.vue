@@ -6,6 +6,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import WorkOrderDetailsForm from '@/components/workOrders/WorkOrderDetailsForm.vue'
+import WorkOrderItems from '@/components/workOrders/WorkOrderItems.vue'
 import WorkOrderStatusBadge from '@/components/workOrders/WorkOrderStatusBadge.vue'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
@@ -242,6 +243,10 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
               </div>
             </dl>
           </section>
+        </div>
+
+        <div class="col-12">
+          <WorkOrderItems :order="order" @changed="order = $event" @stale="load(id)" />
         </div>
       </div>
 

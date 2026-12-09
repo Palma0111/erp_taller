@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDateTime, formatMileage, formatMoney, orDash } from '../format'
+import { formatDate, formatDateTime, formatMileage, formatMoney, formatQuantity, orDash } from '../format'
 
 /** Intl usa espacios especiales (sin salto) antes de "p. m."; se comparan como espacios comunes. */
 function plainSpaces(text: string): string {
@@ -27,6 +27,18 @@ describe('formatMoney', () => {
 
   it('deja tal cual un texto que no es un monto', () => {
     expect(formatMoney('abc')).toBe('abc')
+  })
+})
+
+describe('formatQuantity', () => {
+  it.each([
+    ['3.00', '3'],
+    ['1.50', '1.5'],
+    ['0.25', '0.25'],
+    ['1200.00', '1,200'],
+    ['abc', 'abc'],
+  ])('%s → %s', (quantity, expected) => {
+    expect(formatQuantity(quantity)).toBe(expected)
   })
 })
 

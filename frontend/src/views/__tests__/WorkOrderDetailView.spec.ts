@@ -2,10 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { workOrder } from '@/components/workOrders/__tests__/fixtures'
+import { workOrder, workOrderItem } from '@/components/workOrders/__tests__/fixtures'
 import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/services/apiError'
-import { changeWorkOrderStatus, getWorkOrder, updateWorkOrder } from '@/services/workOrders'
+import { addWorkOrderItem, changeWorkOrderStatus, getWorkOrder, updateWorkOrder } from '@/services/workOrders'
 import WorkOrderDetailView from '../WorkOrderDetailView.vue'
 
 vi.mock('@/services/workOrders', () => ({
@@ -20,6 +20,7 @@ vi.mock('@/services/workOrders', () => ({
 const getWorkOrderMock = vi.mocked(getWorkOrder)
 const updateWorkOrderMock = vi.mocked(updateWorkOrder)
 const changeStatusMock = vi.mocked(changeWorkOrderStatus)
+const addItemMock = vi.mocked(addWorkOrderItem)
 
 // jsdom no implementa <dialog>.showModal(): los modales se reemplazan por
 // uno que muestra su contenido y su pie mientras están abiertos.
@@ -236,5 +237,45 @@ describe('WorkOrderDetailView: estados', () => {
     expect(toastMessages()).toContain(message)
     expect(getWorkOrderMock).toHaveBeenCalledTimes(2)
     expect(actionLabels(wrapper)).toEqual(['Entregar'])
+  })
+})
+
+describe('WorkOrderDetailView: líneas', () => {
+  beforeEach(() => {
+    getWorkOrderMock.mockReset()
+    addItemMock.mockReset()
+  })
+
+  it('al agregar una línea muestra la orden y el total que devuelve la API', async () => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12))
+    addItemMock.mockResolvedValue(workOrder(12, { items: [workOrderItem(1)], total: '1500.00' }))
+    const wrapper = await mountDetail(12)
+    expect(wrapper.get('[data-testid="order-total"]').text()).toBe('$0.00')
+
+    await buttonByText(wrapper, 'Agregar línea')!.trigger('click')
+    const modal = wrapper.get('[data-title="Agregar línea"]')
+    const [description, , unitPrice] = modal.findAll('input[type="text"]')
+    await description!.setValue('Cambio de pastillas')
+    await unitPrice!.setValue('1000')
+    await modal.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="order-total"]').text()).toBe('$1,500.00')
+  })
+
+  it('si la API dice que las líneas ya no se pueden cambiar, recarga la orden', async () => {
+    getWorkOrderMock
+      .mockResolvedValueOnce(workOrder(12))
+      .mockResolvedValueOnce(workOrder(12, { status: 'completed', items_editable: false }))
+    addItemMock.mockRejectedValue(new ApiError(409, 'WORK_ORDER_ITEMS_LOCKED', 'La orden está terminada.'))
+    const wrapper = await mountDetail(12)
+
+    await buttonByText(wrapper, 'Agregar línea')!.trigger('click')
+    await wrapper.get('[data-title="Agregar línea"] form').trigger('submit')
+    await flushPromises()
+
+    expect(getWorkOrderMock).toHaveBeenCalledTimes(2)
+    expect(buttonByText(wrapper, 'Agregar línea')).toBeUndefined()
   })
 })

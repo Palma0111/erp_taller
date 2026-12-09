@@ -28,6 +28,11 @@ export function formatMileage(kilometers: number): string {
 
 const AMOUNT_PATTERN = /^(-?)(\d+)(?:\.(\d+))?$/
 
+/** Parte entera sin ceros a la izquierda y con comas de miles: "0012345" → "12,345". */
+function groupThousands(integer: string): string {
+  return integer.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
 /**
  * Monto en dólares a partir del texto que envía la API: "1234.5" → "$1,234.50".
  *
@@ -39,10 +44,25 @@ export function formatMoney(amount: string): string {
   if (!match) return amount
 
   const [, sign = '', integer = '0', decimals = ''] = match
-  const grouped = integer.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const grouped = groupThousands(integer)
   const cents = decimals.padEnd(2, '0').slice(0, 2)
 
   return `${sign}$${grouped}.${cents}`
+}
+
+/**
+ * Cantidad de una línea sin ceros sobrantes: "3.00" → "3", "1.50" → "1.5".
+ * Como formatMoney, trabaja sobre el texto de la API.
+ */
+export function formatQuantity(quantity: string): string {
+  const match = AMOUNT_PATTERN.exec(quantity.trim())
+  if (!match) return quantity
+
+  const [, sign = '', integer = '0', decimals = ''] = match
+  const grouped = groupThousands(integer)
+  const trimmed = decimals.replace(/0+$/, '')
+
+  return `${sign}${grouped}${trimmed ? `.${trimmed}` : ''}`
 }
 
 /** Fecha en la hora local: 09/12/2026. Guion largo si falta. */
