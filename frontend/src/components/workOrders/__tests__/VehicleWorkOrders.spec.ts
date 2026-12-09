@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { listWorkOrders } from '@/services/workOrders'
 import VehicleWorkOrders from '../VehicleWorkOrders.vue'
 import { paginated, workOrderSummary } from './fixtures'
@@ -10,8 +11,14 @@ vi.mock('@/services/workOrders', () => ({
 
 const listWorkOrdersMock = vi.mocked(listWorkOrders)
 
+// El folio enlaza al detalle de la orden.
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/ordenes/:id', name: 'work-order-detail', component: { render: () => null } }],
+})
+
 async function setup(vehicleId = 7) {
-  const wrapper = mount(VehicleWorkOrders, { props: { vehicleId } })
+  const wrapper = mount(VehicleWorkOrders, { props: { vehicleId }, global: { plugins: [router] } })
   await flushPromises()
   return wrapper
 }
@@ -36,6 +43,10 @@ describe('VehicleWorkOrders', () => {
     expect(rows).toEqual([
       ['OT-000002', 'En proceso', '09/12/2026', '80,200 km', '$24.99'],
       ['OT-000001', 'Entregada', '09/12/2026', '75,000 km', '$150.00'],
+    ])
+    expect(wrapper.findAll('tbody a').map((link) => link.attributes('href'))).toEqual([
+      '/ordenes/2',
+      '/ordenes/1',
     ])
   })
 

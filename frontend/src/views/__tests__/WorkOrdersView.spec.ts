@@ -20,6 +20,7 @@ async function setup(url = '/ordenes') {
       { path: '/ordenes', name: 'work-orders', component: WorkOrdersView },
       { path: '/vehiculos/:id', name: 'vehicle-record', component: stub },
       { path: '/clientes/:id', name: 'client-detail', component: stub },
+      { path: '/ordenes/:id', name: 'work-order-detail', component: stub },
     ],
   })
   await router.push(url)
@@ -53,6 +54,7 @@ describe('WorkOrdersView', () => {
 
     // En móvil la placa va bajo el folio; desde 576 px, en su propia columna.
     expect(folioCell!.get('.text-data').text()).toBe('OT-000123')
+    expect(folioCell!.get('.text-data').attributes('href')).toBe('/ordenes/123')
     expect(folioCell!.get('a.plate').text()).toBe('P123456')
     expect(cells.map((cell) => cell.text())).toEqual([
       'P123456',
