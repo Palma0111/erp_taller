@@ -10,6 +10,8 @@ declare module 'vue-router' {
     title?: string
     /** Módulo de la sidebar que queda marcado como activo. */
     module?: string
+    /** Se ve sin sesión, como el login. Por defecto, toda ruta exige sesión. */
+    public?: boolean
   }
 }
 
