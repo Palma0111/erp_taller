@@ -2,6 +2,7 @@
 
 namespace App\Modules\Vehicles\Services;
 
+use App\Modules\Vehicles\Exceptions\VehicleHasWorkOrdersException;
 use App\Modules\Vehicles\Exceptions\VehicleNotFoundException;
 use App\Modules\Vehicles\Exceptions\VehiclePlateTakenException;
 use App\Modules\Vehicles\Exceptions\VehicleVinTakenException;
@@ -69,13 +70,21 @@ class VehicleService
     }
 
     /**
-     * En el Sprint 2 se rechazará el borrado de vehículos con órdenes de trabajo.
+     * Un vehículo con órdenes de trabajo no se borra: es su historial. La llave
+     * foránea de work_orders lo impide también.
      *
      * @throws VehicleNotFoundException
+     * @throws VehicleHasWorkOrdersException
      */
     public function delete(int $id): void
     {
-        $this->vehicles->delete($this->get($id));
+        $vehicle = $this->get($id);
+
+        if ($this->vehicles->hasWorkOrders($vehicle)) {
+            throw new VehicleHasWorkOrdersException($id);
+        }
+
+        $this->vehicles->delete($vehicle);
     }
 
     /**

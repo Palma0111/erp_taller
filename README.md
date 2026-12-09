@@ -39,11 +39,11 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 - **Clientes** (`/clientes`):
   - ver el listado paginado y buscar por nombre o teléfono;
   - registrar, editar y eliminar clientes;
-  - un cliente con vehículos registrados no se puede eliminar.
+  - un cliente con vehículos registrados u órdenes de trabajo no se puede eliminar.
 - **Detalle de cliente** (`/clientes/:id`): ver sus datos de contacto y sus vehículos, y registrarle un vehículo nuevo.
 - **Expediente del vehículo** (`/vehiculos/:id`):
   - ver marca, modelo, año, color, kilometraje, VIN y propietario;
-  - editar y eliminar el vehículo;
+  - editar y eliminar el vehículo, salvo que tenga órdenes de trabajo;
   - la sección de historial de órdenes de trabajo queda vacía hasta que exista ese módulo.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
@@ -69,6 +69,19 @@ CREATE DATABASE erp_taller_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 ```
 
 Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vacían en cada ejecución. No apuntes las pruebas a la base de trabajo.
+
+### Órdenes de trabajo
+
+Las tablas ya existen; la API y las pantallas llegan en las siguientes tareas del Sprint 2.
+
+- **`work_orders`**:
+  - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
+  - guarda el estado (`received`, `in_progress`, `completed`, `delivered` o `cancelled`), el kilometraje de entrada, el problema reportado, el diagnóstico, las notas y las fechas de promesa, terminación, entrega y cancelación.
+- **`work_order_items`**: las líneas de la orden, de mano de obra (`labor`) o repuestos (`part`), con cantidad y precio unitario en `DECIMAL`.
+- **No hay folio ni total en la base:**
+  - el folio `OT-000123` sale del id;
+  - el total se calcula con las líneas.
+- **Las órdenes no se borran, se cancelan.** Por eso no se puede borrar un vehículo, un cliente o un usuario con órdenes. Las líneas sí se borran junto con su orden.
 
 ## Backend
 
@@ -162,13 +175,13 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
 | `PUT`    | `/clients/{id}`                | Reemplazar los datos de un cliente            |
-| `DELETE` | `/clients/{id}`                | Eliminar un cliente sin vehículos             |
+| `DELETE` | `/clients/{id}`                | Eliminar un cliente sin vehículos ni órdenes de trabajo |
 | `GET`    | `/vehicles?client_id={id}`     | Listado paginado, con filtro opcional por cliente |
 | `GET`    | `/vehicles/search?plate={placa}` | Buscar un vehículo por placa                |
 | `POST`   | `/vehicles`                    | Registrar un vehículo                         |
 | `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
 | `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
-| `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo                          |
+| `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
 
 Los errores siempre tienen la misma forma:
 
@@ -193,7 +206,7 @@ Códigos HTTP que usa la API:
 | `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
 | `404`  | Recurso no encontrado                                      |
-| `409`  | Conflicto, como una placa repetida o un cliente con vehículos |
+| `409`  | Conflicto, como una placa repetida, o borrar un cliente con vehículos o un vehículo con órdenes de trabajo |
 | `422`  | Datos inválidos, o correo o contraseña incorrectos (`INVALID_CREDENTIALS`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
@@ -210,6 +223,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Services`        | Reglas de negocio; no conoce la petición HTTP                     |
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |
+| `Enums`           | Valores fijos de una columna, como el estado de una orden          |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
 Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.

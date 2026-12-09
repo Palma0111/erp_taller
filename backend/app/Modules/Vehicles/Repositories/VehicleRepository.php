@@ -76,4 +76,9 @@ class VehicleRepository
     {
         $vehicle->delete();
     }
+
+    public function hasWorkOrders(Vehicle $vehicle): bool
+    {
+        return $vehicle->workOrders()->exists();
+    }
 }

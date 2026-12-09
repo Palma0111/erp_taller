@@ -3,6 +3,7 @@
 namespace App\Modules\Clients\Services;
 
 use App\Modules\Clients\Exceptions\ClientHasVehiclesException;
+use App\Modules\Clients\Exceptions\ClientHasWorkOrdersException;
 use App\Modules\Clients\Exceptions\ClientNotFoundException;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\ClientRepository;
@@ -50,11 +51,13 @@ class ClientService
     }
 
     /**
-     * Un cliente con vehículos no se puede borrar; la clave foránea
-     * (restrictOnDelete) lo garantiza también a nivel de base de datos.
+     * Un cliente con vehículos u órdenes de trabajo no se puede borrar. Puede
+     * tener OT sin vehículos si su vehículo cambió de dueño. Las claves foráneas
+     * (restrictOnDelete) lo garantizan también a nivel de base de datos.
      *
      * @throws ClientNotFoundException
      * @throws ClientHasVehiclesException
+     * @throws ClientHasWorkOrdersException
      */
     public function delete(int $id): void
     {
@@ -62,6 +65,10 @@ class ClientService
 
         if ($this->clients->hasVehicles($client)) {
             throw new ClientHasVehiclesException($id);
+        }
+
+        if ($this->clients->hasWorkOrders($client)) {
+            throw new ClientHasWorkOrdersException($id);
         }
 
         $this->clients->delete($client);
