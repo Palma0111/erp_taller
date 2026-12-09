@@ -5,6 +5,7 @@ import ClientDetailView from '@/views/ClientDetailView.vue'
 import ClientsView from '@/views/ClientsView.vue'
 import LoginView from '@/views/LoginView.vue'
 import VehicleRecordView from '@/views/VehicleRecordView.vue'
+import WorkOrdersView from '@/views/WorkOrdersView.vue'
 import { createAuthGuard } from './guards'
 
 declare module 'vue-router' {
@@ -56,6 +57,12 @@ const router = createRouter({
           component: VehicleRecordView,
           props: idProp,
           meta: { title: 'Expediente del vehículo', module: 'clients' },
+        },
+        {
+          path: 'ordenes',
+          name: 'work-orders',
+          component: WorkOrdersView,
+          meta: { title: 'Órdenes de trabajo', module: 'orders' },
         },
       ],
     },

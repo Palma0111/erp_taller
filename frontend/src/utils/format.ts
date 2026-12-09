@@ -38,7 +38,7 @@ export function formatMoney(amount: string): string {
   const match = AMOUNT_PATTERN.exec(amount.trim())
   if (!match) return amount
 
-  const [, sign, integer, decimals = ''] = match
+  const [, sign = '', integer = '0', decimals = ''] = match
   const grouped = integer.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   const cents = decimals.padEnd(2, '0').slice(0, 2)
 
