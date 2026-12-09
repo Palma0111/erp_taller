@@ -14,6 +14,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ClientSeeder::class,
             VehicleSeeder::class,
+            // Necesita un usuario (php artisan users:create); sin él, avisa y no hace nada.
+            WorkOrderSeeder::class,
         ]);
     }
 }
