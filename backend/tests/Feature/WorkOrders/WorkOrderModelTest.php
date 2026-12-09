@@ -77,6 +77,25 @@ class WorkOrderModelTest extends TestCase
         $this->assertSame('12.30', $item->unit_price);
     }
 
+    public function test_total_adds_the_rounded_subtotals(): void
+    {
+        $order = WorkOrder::factory()->create();
+        // 1.25 × 19.99 = 24.9875 → 24.99; 3 × 0.10 = 0.30; 2.5 × 1.01 = 2.525 → 2.53.
+        WorkOrderItem::factory()->labor()->for($order)->create(['quantity' => '1.25', 'unit_price' => '19.99']);
+        WorkOrderItem::factory()->part()->for($order)->create(['quantity' => '3', 'unit_price' => '0.10']);
+        WorkOrderItem::factory()->part()->for($order)->create(['quantity' => '2.50', 'unit_price' => '1.01']);
+
+        $order = $order->fresh();
+
+        $this->assertSame(['24.99', '0.30', '2.53'], $order->items->map->subtotal()->all());
+        $this->assertSame('27.82', $order->total());
+    }
+
+    public function test_total_of_an_order_without_items_is_zero(): void
+    {
+        $this->assertSame('0.00', WorkOrder::factory()->create()->total());
+    }
+
     public function test_enum_labels_are_in_spanish(): void
     {
         $this->assertSame('En proceso', WorkOrderStatus::InProgress->label());

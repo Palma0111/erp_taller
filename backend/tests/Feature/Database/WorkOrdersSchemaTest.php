@@ -94,6 +94,7 @@ class WorkOrdersSchemaTest extends TestCase
             'diagnosis' => null,
             'notes' => null,
             'promised_at' => null,
+            'started_at' => null,
             'completed_at' => null,
             'delivered_at' => null,
             'cancelled_at' => null,

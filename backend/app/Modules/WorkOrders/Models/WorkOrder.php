@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Vehicles\Models\Vehicle;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
+use App\Shared\Support\Decimal;
 use Database\Factories\WorkOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'vehicle_id', 'client_id', 'created_by', 'status', 'mileage_in',
     'reported_issue', 'diagnosis', 'notes',
-    'promised_at', 'completed_at', 'delivered_at', 'cancelled_at',
+    'promised_at', 'started_at', 'completed_at', 'delivered_at', 'cancelled_at',
 ])]
 #[UseFactory(WorkOrderFactory::class)]
 class WorkOrder extends Model
@@ -41,10 +42,21 @@ class WorkOrder extends Model
             'status' => WorkOrderStatus::class,
             'mileage_in' => 'integer',
             'promised_at' => 'datetime',
+            'started_at' => 'datetime',
             'completed_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Suma de los subtotales de las líneas, cada uno ya redondeado a 2
+     * decimales: así el total coincide con la suma de lo que se muestra.
+     * No se guarda; carga las líneas si aún no están cargadas.
+     */
+    public function total(): string
+    {
+        return Decimal::sum($this->items->map(fn (WorkOrderItem $item): string => $item->subtotal()));
     }
 
     /** Folio para mostrar: OT-000123. Sale del id; no se guarda. */

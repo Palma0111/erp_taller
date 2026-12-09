@@ -55,6 +55,7 @@ class WorkOrderFactory extends Factory
             'status' => WorkOrderStatus::InProgress,
             'diagnosis' => 'Pastillas delanteras gastadas.',
             'promised_at' => now()->addDays(2),
+            'started_at' => now(),
         ]);
     }
 
