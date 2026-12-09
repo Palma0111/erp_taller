@@ -24,7 +24,7 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 |-------------------------|----------------|-----------------------------------------------------------------|
 | Clientes                | ✅ Disponible  | Registro, edición y baja de clientes con sus datos de contacto  |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
-| Órdenes de trabajo      | 🔜 Próximamente | Trabajos sobre un vehículo, con historial en su expediente     |
+| Órdenes de trabajo      | 🚧 En curso     | Listado y apertura desde el expediente; el detalle con sus líneas y estados llega en la siguiente tarea |
 | Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
@@ -44,13 +44,19 @@ El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: 
 - **Expediente del vehículo** (`/vehiculos/:id`):
   - ver marca, modelo, año, color, kilometraje, VIN y propietario;
   - editar y eliminar el vehículo, salvo que tenga órdenes de trabajo;
-  - la sección de historial de órdenes de trabajo queda vacía hasta que exista ese módulo.
+  - abrir una orden de trabajo con «Nueva orden»: kilometraje de entrada (empieza con el del vehículo y no puede ser menor), falla reportada y fecha prometida opcional;
+  - ver su historial de órdenes, de la más reciente a la más antigua, con estado, kilometraje y total.
+- **Órdenes de trabajo** (`/ordenes`):
+  - ver todas las órdenes con folio, placa, cliente, estado, fecha de apertura y total;
+  - filtrar por estado; el filtro y la página quedan en la URL (`/ordenes?estado=en_proceso&pagina=2`);
+  - la placa lleva al expediente del vehículo y el cliente a su ficha.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
 - La placa se guarda en mayúsculas, sin espacios ni guiones, y no se puede repetir.
 - El VIN es opcional; si se registra, debe ser único y tener 17 caracteres válidos.
 - Todos los mensajes, incluidos los errores, están en español.
+- Un vehículo solo puede tener una orden abierta (recibida o en proceso). Si ya tiene una, el sistema lo dice con su folio.
 
 ## Requisitos
 
@@ -72,7 +78,7 @@ Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vac�
 
 ### Órdenes de trabajo
 
-Las tablas, las reglas y la [API](#api) ya existen; las pantallas llegan en las siguientes tareas del Sprint 2.
+Las tablas, las reglas y la [API](#api) ya existen. En pantalla ya se listan las órdenes y se abren desde el expediente del vehículo; el detalle, con sus líneas y cambios de estado, llega en la siguiente tarea del Sprint 2.
 
 - **`work_orders`**:
   - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
@@ -276,10 +282,17 @@ Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las conv
 | `src/services/`   | Cliente HTTP único (Axios) y servicios por entidad               |
 | `src/views/`      | Vistas de cada ruta                                              |
 | `src/components/` | Layout, componentes de interfaz y formularios por entidad        |
+| `src/config/`     | Menú de navegación y estados de las órdenes (nombre y valor en la URL) |
+| `src/utils/`      | Formatos de kilometraje, dinero y fechas                         |
 | `src/composables/` | Estado reutilizable de peticiones y avisos                      |
 | `src/styles/`     | Tema propio sobre Bootstrap 5, compilado desde SCSS              |
 
 Todo error de la API llega a las vistas como un `ApiError` con el mensaje en español, incluso si el servidor no responde.
+
+Montos y fechas:
+- **Montos:** la API los envía como texto (`"1234.50"`) y `formatMoney` los muestra como `$1,234.50` sin convertirlos a número, para no perder exactitud.
+- **Fechas:** la API las envía en UTC y se muestran en la hora local del navegador. La fecha prometida se elige en hora local y se envía con `toISOString()`.
+- **Pruebas:** Vitest corre con `TZ=America/El_Salvador` (en `vitest.config.ts`), para que las fechas den lo mismo en cualquier máquina.
 
 ## Flujo de trabajo
 

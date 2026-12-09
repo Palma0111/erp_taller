@@ -1,0 +1,55 @@
+import type { Paginated } from '@/types/api'
+import type { WorkOrder, WorkOrderSummary } from '@/types/workOrder'
+
+/** Orden de listado como la devuelve la API; los campos se pueden reemplazar. */
+export function workOrderSummary(id: number, overrides: Partial<WorkOrderSummary> = {}): WorkOrderSummary {
+  return {
+    id,
+    folio: `OT-${String(id).padStart(6, '0')}`,
+    status: 'received',
+    status_label: 'Recibida',
+    vehicle_id: 7,
+    client_id: 3,
+    vehicle: { id: 7, plate: 'P123456', brand: 'Toyota', model: 'Corolla' },
+    client: { id: 3, name: 'Lucía Pereira', phone: '+50370000000' },
+    mileage_in: 80_200,
+    reported_issue: 'Ruido al frenar.',
+    total: '0.00',
+    promised_at: null,
+    started_at: null,
+    completed_at: null,
+    delivered_at: null,
+    cancelled_at: null,
+    created_at: '2026-12-09T15:00:00+00:00',
+    updated_at: '2026-12-09T15:00:00+00:00',
+    ...overrides,
+  }
+}
+
+/** Detalle de una orden, sin líneas salvo que se indiquen. */
+export function workOrder(id: number, overrides: Partial<WorkOrder> = {}): WorkOrder {
+  return {
+    ...workOrderSummary(id),
+    diagnosis: null,
+    notes: null,
+    creator: { id: 1, name: 'Recepción' },
+    items: [],
+    ...overrides,
+  }
+}
+
+/** Página de resultados con metadatos coherentes. */
+export function paginated<T>(data: T[], meta: Partial<Paginated<T>['meta']> = {}): Paginated<T> {
+  return {
+    data,
+    meta: {
+      current_page: 1,
+      last_page: 1,
+      per_page: 15,
+      total: data.length,
+      from: data.length ? 1 : null,
+      to: data.length || null,
+      ...meta,
+    },
+  }
+}

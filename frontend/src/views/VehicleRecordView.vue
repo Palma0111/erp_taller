@@ -1,16 +1,20 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import VehicleForm from '@/components/vehicles/VehicleForm.vue'
+import VehicleWorkOrders from '@/components/workOrders/VehicleWorkOrders.vue'
+import WorkOrderForm from '@/components/workOrders/WorkOrderForm.vue'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
 import { deleteVehicle, getVehicle, updateVehicle } from '@/services/vehicles'
+import { createWorkOrder } from '@/services/workOrders'
 import type { VehiclePayload } from '@/types/vehicle'
+import type { WorkOrderPayload } from '@/types/workOrder'
 import { formatMileage, orDash } from '@/utils/format'
 
 const props = defineProps<{
@@ -47,6 +51,30 @@ async function save(payload: VehiclePayload): Promise<void> {
   if (saved) {
     editOpen.value = false
     toast.success('Vehículo actualizado.')
+  }
+}
+
+// Nueva orden: se abre sin salir del expediente. Después se recargan el
+// historial y el vehículo, porque su kilometraje pudo subir.
+const orderOpen = ref(false)
+const history = useTemplateRef('history')
+const { busy: opening, error: openError, submit: submitOpen, reset: resetOpen } = useSubmit()
+
+function openNewOrder(): void {
+  resetOpen()
+  orderOpen.value = true
+}
+
+async function createOrder(payload: WorkOrderPayload): Promise<void> {
+  let folio = ''
+  const created = await submitOpen(async () => {
+    folio = (await createWorkOrder(payload)).folio
+  })
+  if (created) {
+    orderOpen.value = false
+    toast.success(`Orden ${folio} abierta.`)
+    history.value?.reload()
+    await load(props.id)
   }
 }
 
@@ -114,6 +142,10 @@ async function confirmDelete(): Promise<void> {
           </h1>
         </div>
         <div class="page-actions">
+          <button type="button" class="btn btn-primary" @click="openNewOrder">
+            <AppIcon name="plus" :size="18" />
+            Nueva orden
+          </button>
           <button type="button" class="btn btn-outline-secondary" @click="openEdit">
             <AppIcon name="edit" :size="18" />
             Editar
@@ -187,12 +219,7 @@ async function confirmDelete(): Promise<void> {
             <header class="panel-header">
               <h2 id="orders-title" class="panel-title">Historial de órdenes de trabajo</h2>
             </header>
-            <div class="empty-state">
-              <AppIcon name="clipboard" :size="32" class="mb-2" />
-              <p class="mb-0">
-                Aún no hay órdenes de trabajo. El registro de órdenes llegará en una próxima versión.
-              </p>
-            </div>
+            <VehicleWorkOrders ref="history" :vehicle-id="vehicle.id" />
           </section>
         </div>
       </div>
@@ -211,6 +238,23 @@ async function confirmDelete(): Promise<void> {
           </button>
           <button type="submit" form="vehicle-form" class="btn btn-primary" :disabled="saving">
             {{ saving ? 'Guardando…' : 'Guardar' }}
+          </button>
+        </template>
+      </AppModal>
+
+      <AppModal :open="orderOpen" title="Nueva orden de trabajo" @close="orderOpen = false">
+        <WorkOrderForm
+          form-id="work-order-form"
+          :vehicle="vehicle"
+          :error="openError"
+          @submit="createOrder"
+        />
+        <template #footer>
+          <button type="button" class="btn btn-outline-secondary" @click="orderOpen = false">
+            Cancelar
+          </button>
+          <button type="submit" form="work-order-form" class="btn btn-primary" :disabled="opening">
+            {{ opening ? 'Abriendo…' : 'Abrir orden' }}
           </button>
         </template>
       </AppModal>
