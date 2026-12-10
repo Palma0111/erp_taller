@@ -4,6 +4,7 @@ namespace Tests\Feature\Clients;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\WorkOrders\Models\WorkOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -12,6 +13,14 @@ use Tests\TestCase;
 class ClientApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Las rutas de negocio exigen sesión desde S2-T3.
+        $this->actingAsUser();
+    }
 
     private const CLIENT_JSON_STRUCTURE = [
         'id', 'name', 'phone', 'email', 'address', 'notes', 'created_at', 'updated_at',
@@ -215,6 +224,25 @@ class ClientApiTest extends TestCase
             ]);
 
         $this->assertDatabaseHas('clients', ['id' => $client->id]);
+    }
+
+    public function test_destroy_rejects_client_with_work_orders_but_no_vehicles(): void
+    {
+        // La OT guarda al cliente del momento; después el vehículo cambió de dueño.
+        $order = WorkOrder::factory()->delivered()->create();
+        $order->vehicle->update(['client_id' => Client::factory()->create()->id]);
+
+        $this->deleteJson("/api/clients/{$order->client_id}")
+            ->assertConflict()
+            ->assertExactJson([
+                'error' => [
+                    'code' => 'CLIENT_HAS_WORK_ORDERS',
+                    'message' => 'No se puede eliminar el cliente porque tiene órdenes de trabajo.',
+                    'details' => [],
+                ],
+            ]);
+
+        $this->assertDatabaseHas('clients', ['id' => $order->client_id]);
     }
 
     public function test_destroy_returns_404_for_missing_client(): void

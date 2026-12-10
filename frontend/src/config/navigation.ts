@@ -22,7 +22,13 @@ export type NavigationItem = AvailableNavigationItem | UpcomingNavigationItem
 export const navigationItems: readonly NavigationItem[] = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'upcoming' },
   { id: 'clients', label: 'Clientes', icon: 'users', status: 'available', routeName: 'clients' },
-  { id: 'orders', label: 'Órdenes', icon: 'clipboard', status: 'upcoming' },
+  {
+    id: 'orders',
+    label: 'Órdenes',
+    icon: 'clipboard',
+    status: 'available',
+    routeName: 'work-orders',
+  },
   { id: 'inventory', label: 'Inventario', icon: 'package', status: 'upcoming' },
   { id: 'settings', label: 'Configuración', icon: 'settings', status: 'upcoming' },
 ]

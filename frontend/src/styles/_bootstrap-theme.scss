@@ -49,7 +49,7 @@ $spacers: (
 // Grilla alineada con los puntos de quiebre del layout
 $grid-breakpoints: (
   xs: 0,
-  sm: 576px,
+  sm: $breakpoint-phone,
   md: $breakpoint-tablet,
   lg: $breakpoint-desktop,
   xl: 1200px,

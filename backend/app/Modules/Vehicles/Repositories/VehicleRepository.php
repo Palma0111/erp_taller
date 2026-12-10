@@ -63,6 +63,20 @@ class VehicleRepository
     }
 
     /**
+     * Lee el vehículo y bloquea su fila hasta que termine la transacción.
+     * Debe llamarse dentro de DB::transaction.
+     */
+    public function findForUpdate(int $id): ?Vehicle
+    {
+        return Vehicle::query()->lockForUpdate()->find($id);
+    }
+
+    public function updateMileage(Vehicle $vehicle, int $mileage): void
+    {
+        $vehicle->update(['mileage' => $mileage]);
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function update(Vehicle $vehicle, array $attributes): Vehicle
@@ -75,5 +89,10 @@ class VehicleRepository
     public function delete(Vehicle $vehicle): void
     {
         $vehicle->delete();
+    }
+
+    public function hasWorkOrders(Vehicle $vehicle): bool
+    {
+        return $vehicle->workOrders()->exists();
     }
 }

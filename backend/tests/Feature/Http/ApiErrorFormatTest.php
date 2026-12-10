@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Http;
 
+use App\Modules\WorkOrders\Exceptions\MileageBelowVehicleException;
+use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /**
@@ -44,10 +47,44 @@ class ApiErrorFormatTest extends TestCase
 
     public function test_unauthenticated_request_returns_unauthenticated_error(): void
     {
-        $this->getJson('/api/user')
+        $this->getJson('/api/auth/me')
             ->assertUnauthorized()
             ->assertExactJson([
                 'error' => ['code' => 'UNAUTHENTICATED', 'message' => 'No autenticado.', 'details' => []],
+            ]);
+    }
+
+    public function test_csrf_token_mismatch_returns_its_own_error(): void
+    {
+        // Las pruebas no validan CSRF, así que se simula el rechazo que hace
+        // el middleware cuando falta o venció el token.
+        Route::post('/api/_csrf-check', fn () => throw new TokenMismatchException('CSRF token mismatch.'));
+
+        $this->postJson('/api/_csrf-check')
+            ->assertStatus(419)
+            ->assertExactJson([
+                'error' => [
+                    'code' => 'CSRF_TOKEN_MISMATCH',
+                    'message' => 'Tu sesión expiró. Recarga la página e inténtalo de nuevo.',
+                    'details' => [],
+                ],
+            ]);
+    }
+
+    public function test_domain_error_details_are_included(): void
+    {
+        Route::post('/api/_domain-details', fn () => throw new MileageBelowVehicleException(80_000));
+
+        $message = 'El kilometraje de entrada no puede ser menor que el registrado en el vehículo (80,000 km).';
+
+        $this->postJson('/api/_domain-details')
+            ->assertUnprocessable()
+            ->assertExactJson([
+                'error' => [
+                    'code' => 'MILEAGE_BELOW_VEHICLE',
+                    'message' => $message,
+                    'details' => [['field' => 'mileage_in', 'message' => $message]],
+                ],
             ]);
     }
 }

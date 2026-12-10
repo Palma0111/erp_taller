@@ -1,43 +1,75 @@
 <?php
 
+use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Vehicles\Http\Controllers\VehicleController;
-use Illuminate\Http\Request;
+use App\Modules\WorkOrders\Http\Controllers\WorkOrderController;
+use App\Modules\WorkOrders\Http\Controllers\WorkOrderItemController;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Autenticación (Sanctum). Las rutas de negocio aún son públicas hasta que
-| se decida cuándo entra la autenticación de usuarios.
+| Autenticación: sesión por cookie de Sanctum. El frontend pide primero
+| GET /sanctum/csrf-cookie (ruta de Sanctum) y luego inicia sesión.
+| El login admite 5 intentos por minuto por correo e IP (AppServiceProvider).
 */
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::prefix('auth')->name('auth.')->group(function () {
+    Route::post('login', [AuthController::class, 'login'])
+        ->middleware('throttle:login')
+        ->name('login');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+        Route::get('me', [AuthController::class, 'me'])->name('me');
+    });
+});
 
 /*
-| En los módulos, la actualización es solo PUT (reemplazo completo); no se
-| expone PATCH. Los ids de ruta son numéricos.
+| Rutas de negocio: todas exigen sesión. Sin ella responden 401 UNAUTHENTICATED.
 */
+Route::middleware('auth:sanctum')->group(function () {
+    /*
+    | En los módulos, la actualización es solo PUT (reemplazo completo); no se
+    | expone PATCH. Los ids de ruta son numéricos.
+    */
 
-/*
-| Módulo de clientes
-*/
-Route::apiResource('clients', ClientController::class)
-    ->except('update')
-    ->whereNumber('client');
-Route::put('clients/{client}', [ClientController::class, 'update'])
-    ->whereNumber('client')
-    ->name('clients.update');
+    /*
+    | Módulo de clientes
+    */
+    Route::apiResource('clients', ClientController::class)
+        ->except('update')
+        ->whereNumber('client');
+    Route::put('clients/{client}', [ClientController::class, 'update'])
+        ->whereNumber('client')
+        ->name('clients.update');
 
-/*
-| Módulo de vehículos
-| La búsqueda se registra antes que el recurso para que "search" no se
-| interprete como un id.
-*/
-Route::get('vehicles/search', [VehicleController::class, 'search'])
-    ->name('vehicles.search');
-Route::apiResource('vehicles', VehicleController::class)
-    ->except('update')
-    ->whereNumber('vehicle');
-Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])
-    ->whereNumber('vehicle')
-    ->name('vehicles.update');
+    /*
+    | Módulo de vehículos
+    | La búsqueda se registra antes que el recurso para que "search" no se
+    | interprete como un id.
+    */
+    Route::get('vehicles/search', [VehicleController::class, 'search'])
+        ->name('vehicles.search');
+    Route::apiResource('vehicles', VehicleController::class)
+        ->except('update')
+        ->whereNumber('vehicle');
+    Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.update');
+
+    /*
+    | Módulo de órdenes de trabajo
+    | No hay DELETE: las órdenes se cancelan con un cambio de estado.
+    */
+    Route::prefix('work-orders')->name('work-orders.')->whereNumber(['workOrder', 'item'])->group(function () {
+        Route::get('/', [WorkOrderController::class, 'index'])->name('index');
+        Route::post('/', [WorkOrderController::class, 'store'])->name('store');
+        Route::get('{workOrder}', [WorkOrderController::class, 'show'])->name('show');
+        Route::put('{workOrder}', [WorkOrderController::class, 'update'])->name('update');
+        Route::post('{workOrder}/status', [WorkOrderController::class, 'changeStatus'])->name('status');
+
+        // Las líneas responden con la orden completa, para devolver el total recalculado.
+        Route::post('{workOrder}/items', [WorkOrderItemController::class, 'store'])->name('items.store');
+        Route::put('{workOrder}/items/{item}', [WorkOrderItemController::class, 'update'])->name('items.update');
+        Route::delete('{workOrder}/items/{item}', [WorkOrderItemController::class, 'destroy'])->name('items.destroy');
+    });
+});

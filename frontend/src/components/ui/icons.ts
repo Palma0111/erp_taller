@@ -33,6 +33,7 @@ export const icons = {
   'arrow-left': ['M19 12H5', 'M11 6l-6 6 6 6'],
   'chevron-left': ['M15 6l-6 6 6 6'],
   'chevron-right': ['M9 6l6 6-6 6'],
+  logout: ['M14 4h5v16h-5', 'M10 8l-4 4 4 4', 'M6 12h10'],
 } as const satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof icons

@@ -18,37 +18,54 @@ La arquitectura es web y desacoplada:
 
 ## Estado del proyecto
 
-El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: clientes, vehículos y la interfaz que los gestiona.
+El sistema se construye por módulos, en sprints:
+
+- **Sprint 1:** la base, con clientes, vehículos y la interfaz que los gestiona.
+- **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
-| Clientes                | ✅ Disponible  | Registro, edición y baja de clientes con sus datos de contacto  |
+| Clientes                | ✅ Disponible  | Registro, edición, baja y búsqueda de clientes por nombre o teléfono |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
-| Órdenes de trabajo      | 🔜 Próximamente | Trabajos sobre un vehículo, con historial en su expediente     |
+| Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
 | Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
 | Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
 
-> **Aviso:** la API todavía no tiene autenticación de usuarios. Úsala solo en un entorno local o de desarrollo hasta que entre ese módulo.
-
 ### Qué se puede hacer hoy
 
+- **Iniciar sesión** (`/login`):
+  - sin sesión no se ve ninguna vista del ERP, y al entrar se vuelve a la página pedida;
+  - si la sesión vence a mitad del uso, se vuelve al login con un aviso;
+  - el usuario y «Cerrar sesión» están al pie de la barra lateral.
 - **Clientes** (`/clientes`):
-  - ver el listado paginado;
+  - ver el listado paginado y buscar por nombre o teléfono;
   - registrar, editar y eliminar clientes;
-  - un cliente con vehículos registrados no se puede eliminar.
+  - un cliente con vehículos registrados u órdenes de trabajo no se puede eliminar.
 - **Detalle de cliente** (`/clientes/:id`): ver sus datos de contacto y sus vehículos, y registrarle un vehículo nuevo.
 - **Expediente del vehículo** (`/vehiculos/:id`):
   - ver marca, modelo, año, color, kilometraje, VIN y propietario;
-  - editar y eliminar el vehículo;
-  - la sección de historial de órdenes de trabajo queda vacía hasta que exista ese módulo.
+  - editar y eliminar el vehículo, salvo que tenga órdenes de trabajo;
+  - abrir una orden de trabajo con «Nueva orden»: kilometraje de entrada (empieza con el del vehículo y no puede ser menor), falla reportada y fecha prometida opcional;
+  - ver su historial de órdenes, de la más reciente a la más antigua, con estado, kilometraje y total.
+- **Órdenes de trabajo** (`/ordenes`):
+  - ver todas las órdenes con folio, placa, cliente, estado, fecha de apertura y total;
+  - filtrar por estado; el filtro y la página quedan en la URL (`/ordenes?estado=en_proceso&pagina=2`);
+  - el folio lleva al detalle de la orden, la placa al expediente del vehículo y el cliente a su ficha.
+- **Detalle de la orden** (`/ordenes/:id`):
+  - ver la falla, el diagnóstico, las notas, el vehículo, el cliente, quién la abrió y las fechas de cada paso;
+  - editar falla, diagnóstico, notas y fecha prometida hasta que se entregue o se cancele;
+  - cambiar el estado con «Iniciar», «Terminar» y «Entregar»; «Cancelar orden» pide confirmación;
+  - agregar, editar y quitar líneas de mano de obra o repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
+  - al terminar la orden las líneas quedan en solo lectura; entregada o cancelada, ya no se cambia nada.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
 - La placa se guarda en mayúsculas, sin espacios ni guiones, y no se puede repetir.
 - El VIN es opcional; si se registra, debe ser único y tener 17 caracteres válidos.
 - Todos los mensajes, incluidos los errores, están en español.
+- Un vehículo solo puede tener una orden abierta (recibida o en proceso). Si ya tiene una, el sistema lo dice con su folio.
 
 ## Requisitos
 
@@ -68,6 +85,43 @@ CREATE DATABASE erp_taller_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
 
 Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vacían en cada ejecución. No apuntes las pruebas a la base de trabajo.
 
+### Órdenes de trabajo
+
+Las tablas, las reglas y la [API](#api) están completas, y la interfaz cubre todo el ciclo: se abre desde el expediente del vehículo, se trabaja en su detalle y se cierra al entregarla o cancelarla.
+
+- **`work_orders`**:
+  - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
+  - guarda el estado (`received`, `in_progress`, `completed`, `delivered` o `cancelled`), el kilometraje de entrada, el problema reportado, el diagnóstico, las notas y las fechas de promesa, inicio, terminación, entrega y cancelación.
+- **`work_order_items`**: las líneas de la orden, de mano de obra (`labor`) o repuestos (`part`), con cantidad y precio unitario en `DECIMAL`.
+- **No hay folio ni total en la base:**
+  - el folio `OT-000123` sale del id;
+  - el total se calcula con las líneas.
+- **Las órdenes no se borran, se cancelan.** Por eso no se puede borrar un vehículo, un cliente o un usuario con órdenes. Las líneas sí se borran junto con su orden.
+
+Estados y sus cambios:
+
+```
+recibida ──► en proceso ──► terminada ──► entregada
+    │             │
+    └─────────────┴──► cancelada
+```
+
+Entregada y cancelada son finales. Cada cambio guarda su fecha (`started_at`, `completed_at`, `delivered_at` o `cancelled_at`); la de recibida es `created_at`.
+
+Reglas (`WorkOrderService`):
+
+| Regla | Si no se cumple |
+|-------|-----------------|
+| Solo se puede pasar a un estado permitido en el diagrama | `409 WORK_ORDER_INVALID_TRANSITION` |
+| Un vehículo tiene como mucho una orden abierta (recibida o en proceso) | `409 VEHICLE_HAS_OPEN_WORK_ORDER` |
+| El kilometraje de entrada no puede ser menor que el del vehículo; al abrir la orden, pasa a ser el del vehículo | `422 MILEAGE_BELOW_VEHICLE` |
+| Las líneas solo se agregan, editan o quitan con la orden recibida o en proceso | `409 WORK_ORDER_ITEMS_LOCKED` |
+| Una orden entregada o cancelada ya no se edita | `409 WORK_ORDER_CLOSED` |
+
+- **El cliente de la orden sale del vehículo** al abrirla, y no cambia aunque después el vehículo cambie de dueño.
+- **El total** es la suma de cantidad × precio de cada línea, redondeada a 2 decimales con la mitad hacia arriba. Se calcula con `bcmath`, sin flotantes.
+- **Dos peticiones simultáneas no se saltan las reglas:** cada operación bloquea la fila que protege (el vehículo al crear, la orden al cambiarla) dentro de una transacción.
+
 ## Backend
 
 ```bash
@@ -76,15 +130,36 @@ composer install
 cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
-php artisan db:seed         # opcional: 10 clientes y sus vehículos de ejemplo
+php artisan users:create    # crea el primer usuario; pide la contraseña
+php artisan db:seed         # opcional: 10 clientes, sus vehículos y órdenes de ejemplo a nombre del primer usuario
 php artisan serve           # http://localhost:8000
 ```
 
 Comprobaciones rápidas:
 
 - `http://localhost:8000` muestra la página de bienvenida.
-- `GET http://localhost:8000/api/clients` responde el listado de clientes en JSON.
-- `GET http://localhost:8000/api/user` sin token responde `401` en JSON.
+- `GET http://localhost:8000/api/clients` sin sesión responde `401` en JSON.
+- `GET http://localhost:8000/api/auth/me` sin sesión responde `401` en JSON.
+
+### Usuarios y sesión
+
+No hay usuarios de ejemplo ni contraseñas en el repositorio. Crea cada usuario desde la terminal:
+
+```bash
+php artisan users:create
+```
+
+El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres.
+
+La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
+- El frontend y la API deben abrirse con el mismo host: `localhost` en ambos. Si uno usa `localhost` y el otro `127.0.0.1`, la cookie no se comparte.
+- `backend/.env` define el origen del frontend:
+
+| Variable                   | Ejemplo                  | Uso                                              |
+|----------------------------|--------------------------|--------------------------------------------------|
+| `FRONTEND_URL`             | `http://localhost:5173`  | Único origen que CORS deja llamar a la API       |
+| `SANCTUM_STATEFUL_DOMAINS` | `localhost:5173`         | Orígenes que reciben la cookie de sesión         |
+| `SESSION_DOMAIN`           | `null`                   | Vacío en local; en producción, el dominio común  |
 
 Pruebas:
 
@@ -94,7 +169,7 @@ php artisan test
 
 ## Frontend
 
-Necesita el backend en marcha.
+Necesita el backend en marcha y un usuario creado con `php artisan users:create` (ver [Usuarios y sesión](#usuarios-y-sesión)).
 
 ```bash
 cd frontend
@@ -103,11 +178,22 @@ cp .env.example .env        # VITE_API_BASE_URL apunta a la API
 npm run dev                 # http://localhost:5173
 ```
 
-Compilación de producción (incluye la verificación de tipos):
+Abre `http://localhost:5173`, no `http://127.0.0.1:5173`: la cookie de sesión solo se comparte si el frontend y la API usan el mismo host.
+
+Compilación de producción (incluye la verificación de tipos, también de las pruebas):
 
 ```bash
 npm run build
 ```
+
+Pruebas (Vitest con jsdom; no necesitan el backend):
+
+```bash
+npm run test:unit           # una corrida, la que exige la definición de terminado
+npm run test:unit:watch     # se repiten al guardar
+```
+
+Las pruebas viven junto al código que prueban, en carpetas `__tests__` con archivos `*.spec.ts`, y no entran al build de producción. Corren de 2 en 2 (`maxWorkers` en `vitest.config.ts`): cada archivo prepara su propio jsdom, y con más procesos a la vez algunos no llegaban a arrancar en Windows.
 
 ### Variables de entorno
 
@@ -117,21 +203,42 @@ npm run build
 
 ## API
 
-Todas las rutas cuelgan de `/api`, reciben y responden JSON, y se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
+Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
 
 | Método   | Ruta                           | Descripción                                   |
 |----------|--------------------------------|-----------------------------------------------|
-| `GET`    | `/clients`                     | Listado paginado de clientes                  |
+| `POST`   | `/auth/login`                  | Iniciar sesión con `email` y `password`; máximo 5 intentos por minuto |
+| `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
+| `GET`    | `/auth/me`                     | Usuario de la sesión                          |
+| `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
 | `PUT`    | `/clients/{id}`                | Reemplazar los datos de un cliente            |
-| `DELETE` | `/clients/{id}`                | Eliminar un cliente sin vehículos             |
+| `DELETE` | `/clients/{id}`                | Eliminar un cliente sin vehículos ni órdenes de trabajo |
 | `GET`    | `/vehicles?client_id={id}`     | Listado paginado, con filtro opcional por cliente |
 | `GET`    | `/vehicles/search?plate={placa}` | Buscar un vehículo por placa                |
 | `POST`   | `/vehicles`                    | Registrar un vehículo                         |
 | `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
 | `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
-| `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo                          |
+| `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
+| `GET`    | `/work-orders?status={estado}&vehicle_id={id}` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas |
+| `POST`   | `/work-orders`                 | Abrir una orden con `vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
+| `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas, total y lo que se puede hacer |
+| `PUT`    | `/work-orders/{id}`            | Reemplazar falla, diagnóstico, notas y fecha prometida |
+| `POST`   | `/work-orders/{id}/status`     | Cambiar el estado con `status`                |
+| `POST`   | `/work-orders/{id}/items`      | Agregar una línea; responde con la orden completa |
+| `PUT`    | `/work-orders/{id}/items/{item}` | Reemplazar una línea; responde con la orden completa |
+| `DELETE` | `/work-orders/{id}/items/{item}` | Quitar una línea; responde con la orden completa |
+
+Sobre las órdenes de trabajo:
+- **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
+- **Los montos viajan como texto con 2 decimales** (`"quantity": "1.25"`, `"total": "24.99"`). Un número JSON se vuelve flotante en JavaScript y pierde exactitud, así que el frontend los muestra tal cual. Al enviarlos se aceptan número o texto, con hasta 2 decimales.
+- **Las rutas de líneas devuelven la orden completa,** con el total recalculado, para no tener que pedirla otra vez.
+- **El detalle dice qué se puede hacer con la orden,** para que el frontend no repita las reglas:
+  - `allowed_transitions`: los estados a los que puede pasar (vacío si está entregada o cancelada);
+  - `editable`: si se pueden cambiar falla, diagnóstico, notas y fecha prometida;
+  - `items_editable`: si se pueden agregar, editar o quitar líneas.
+- **El cliente sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
 
 Los errores siempre tienen la misma forma:
 
@@ -151,10 +258,15 @@ Códigos HTTP que usa la API:
 |--------|------------------------------------------------------------|
 | `200`  | Respuesta correcta                                         |
 | `201`  | Recurso creado                                             |
-| `204`  | Recurso eliminado                                          |
+| `204`  | Recurso eliminado o sesión cerrada                         |
+| `400`  | Login fuera del frontend, sin cookie de sesión (`SESSION_UNAVAILABLE`) |
+| `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
+| `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
 | `404`  | Recurso no encontrado                                      |
-| `409`  | Conflicto, como una placa repetida o un cliente con vehículos |
-| `422`  | Datos inválidos                                            |
+| `405`  | Método no permitido, como borrar una orden de trabajo |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`) o un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) |
+| `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura
 
@@ -169,8 +281,10 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Services`        | Reglas de negocio; no conoce la petición HTTP                     |
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |
+| `Enums`           | Valores fijos de una columna, como el estado de una orden          |
+| `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
-Lo compartido entre módulos vive en `backend/app/Shared/`.
+Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 
@@ -181,10 +295,17 @@ Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las conv
 | `src/services/`   | Cliente HTTP único (Axios) y servicios por entidad               |
 | `src/views/`      | Vistas de cada ruta                                              |
 | `src/components/` | Layout, componentes de interfaz y formularios por entidad        |
+| `src/config/`     | Menú de navegación y estados de las órdenes (nombre y valor en la URL) |
+| `src/utils/`      | Formatos de kilometraje, dinero y fechas                         |
 | `src/composables/` | Estado reutilizable de peticiones y avisos                      |
 | `src/styles/`     | Tema propio sobre Bootstrap 5, compilado desde SCSS              |
 
 Todo error de la API llega a las vistas como un `ApiError` con el mensaje en español, incluso si el servidor no responde.
+
+Montos y fechas:
+- **Montos:** la API los envía como texto (`"1234.50"`) y `formatMoney` los muestra como `$1,234.50` sin convertirlos a número, para no perder exactitud.
+- **Fechas:** la API las envía en UTC y se muestran en la hora local del navegador. La fecha prometida se elige en hora local y se envía con `toISOString()`.
+- **Pruebas:** Vitest corre con `TZ=America/El_Salvador` (en `vitest.config.ts`), para que las fechas den lo mismo en cualquier máquina.
 
 ## Flujo de trabajo
 
@@ -193,3 +314,8 @@ Todo error de la API llega a las vistas como un `ApiError` con el mensaje en esp
 - `feature/<issue>-<nombre-corto>`: una rama por Issue, con PR hacia `develop`.
 
 Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/) con descripción en español. Los archivos `.env` nunca se suben al repositorio.
+
+Antes de abrir un PR deben pasar:
+- `php artisan test` en `backend/`;
+- `npm run test:unit` en `frontend/`;
+- `npm run build` en `frontend/`.
