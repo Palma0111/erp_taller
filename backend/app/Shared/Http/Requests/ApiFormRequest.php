@@ -44,6 +44,8 @@ abstract class ApiFormRequest extends FormRequest
             'size' => 'El campo :attribute debe tener exactamente :size caracteres.',
             'regex' => 'El formato del campo :attribute no es válido.',
             'exists' => 'El :attribute seleccionado no existe.',
+            'boolean' => 'El campo :attribute debe ser verdadero o falso.',
+            'required_without' => 'El campo :attribute es obligatorio cuando no se indica :values.',
         ];
     }
 }

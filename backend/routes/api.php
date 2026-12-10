@@ -2,6 +2,8 @@
 
 use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Clients\Http\Controllers\ClientController;
+use App\Modules\Inventory\Http\Controllers\ProductController;
+use App\Modules\Inventory\Http\Controllers\ProductStockController;
 use App\Modules\Vehicles\Http\Controllers\VehicleController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderItemController;
@@ -71,5 +73,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('{workOrder}/items', [WorkOrderItemController::class, 'store'])->name('items.store');
         Route::put('{workOrder}/items/{item}', [WorkOrderItemController::class, 'update'])->name('items.update');
         Route::delete('{workOrder}/items/{item}', [WorkOrderItemController::class, 'destroy'])->name('items.destroy');
+    });
+
+    /*
+    | Módulo de inventario
+    | No hay DELETE: un producto se desactiva con PUT. La existencia y el costo
+    | no se editan aquí; cambian con entradas, ajustes y las líneas de las órdenes.
+    */
+    Route::prefix('products')->name('products.')->whereNumber('product')->group(function () {
+        Route::get('/', [ProductController::class, 'index'])->name('index');
+        Route::post('/', [ProductController::class, 'store'])->name('store');
+        Route::get('{product}', [ProductController::class, 'show'])->name('show');
+        Route::put('{product}', [ProductController::class, 'update'])->name('update');
+
+        Route::post('{product}/entries', [ProductStockController::class, 'storeEntry'])->name('entries.store');
+        Route::post('{product}/adjustments', [ProductStockController::class, 'storeAdjustment'])->name('adjustments.store');
+        Route::get('{product}/movements', [ProductStockController::class, 'movements'])->name('movements.index');
     });
 });

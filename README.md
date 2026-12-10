@@ -149,10 +149,10 @@ Reglas (`WorkOrderService`):
 
 ### Inventario
 
-En construcción (Sprint 3). Ya existen las tablas, los modelos y las reglas de existencia; la API y las pantallas llegan en las siguientes tareas.
+En construcción (Sprint 3). Ya existen las tablas, los modelos, las reglas de existencia y [su API](#api); las pantallas llegan en las siguientes tareas.
 
 - **`products`**, el catálogo de repuestos:
-  - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`);
+  - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`). Solo admite letras y números, separados por un espacio, guion, punto o diagonal;
   - nombre, descripción, unidad (pieza, litro…), costo de la última entrada, precio de venta y existencia mínima;
   - `stock`, la existencia, que solo cambia junto con un movimiento y no se puede asignar desde un formulario;
   - `is_active`: un producto con movimientos no se borra, se desactiva.
@@ -295,6 +295,13 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/work-orders/{id}/items`      | Agregar una línea; responde con la orden completa |
 | `PUT`    | `/work-orders/{id}/items/{item}` | Reemplazar una línea; responde con la orden completa |
 | `DELETE` | `/work-orders/{id}/items/{item}` | Quitar una línea; responde con la orden completa |
+| `GET`    | `/products?search={texto}&low_stock=1&include_inactive=1` | Catálogo por nombre; `search` busca por código o nombre |
+| `POST`   | `/products`                    | Registrar un producto, sin existencia         |
+| `GET`    | `/products/{id}`               | Detalle de un producto                        |
+| `PUT`    | `/products/{id}`               | Reemplazar los datos de un producto, incluido `is_active` para desactivarlo |
+| `POST`   | `/products/{id}/entries`       | Registrar una entrada con `quantity`, `unit_cost` y `note` opcional |
+| `POST`   | `/products/{id}/adjustments`   | Ajustar con un conteo físico: `counted_stock` y `reason` |
+| `GET`    | `/products/{id}/movements`     | Historial de existencias, del más reciente al más antiguo |
 
 Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
@@ -305,6 +312,18 @@ Sobre las órdenes de trabajo:
   - `editable`: si se pueden cambiar falla, diagnóstico, notas y fecha prometida;
   - `items_editable`: si se pueden agregar, editar o quitar líneas.
 - **El cliente sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
+- **Una línea de repuesto puede venir del catálogo** con `product_id` (ver [reglas de existencia](#inventario)):
+  - si no se envían `description` o `unit_price`, salen del producto; si se envían, se respetan (un descuento, por ejemplo);
+  - en el `PUT`, omitir `product_id` conserva el producto de la línea, y entonces van descripción y precio;
+  - cada línea del detalle trae `product` (`id`, `code` y `unit`), o `null` si no viene del catálogo.
+
+Sobre el inventario:
+- **Los productos no se borran:** `DELETE /products/{id}` responde `405`; se desactivan con `is_active: false`. Un producto desactivado sigue en su historial y en las órdenes que ya lo usaron, pero no se agrega a una orden nueva.
+- **El listado muestra solo productos activos;** `include_inactive=1` incluye los desactivados y `low_stock=1` deja solo los que están en su mínimo o por debajo.
+- **La existencia y el costo no se editan con `PUT`:** cambian con entradas, ajustes y las líneas de las órdenes, y si se envían, se ignoran. Cada movimiento queda a nombre del usuario de la sesión.
+- **Entradas y ajustes responden con el producto,** con su existencia nueva: `201`, o `200` si el conteo coincidía con la existencia y no se registró nada.
+- **Cada producto trae `low_stock`,** que dice si la existencia está en su mínimo o por debajo, para que el frontend no repita la regla.
+- **Cada movimiento del historial** trae su tipo, la cantidad con signo, la existencia que quedó, el usuario y, si salió o volvió de una orden, su `id` y su folio.
 
 Los errores siempre tienen la misma forma:
 
@@ -328,10 +347,10 @@ Códigos HTTP que usa la API:
 | `400`  | Login fuera del frontend, sin cookie de sesión (`SESSION_UNAVAILABLE`) |
 | `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado                                      |
-| `405`  | Método no permitido, como borrar una orden de trabajo |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)) |
-| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`) o un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) |
+| `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) o mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura
