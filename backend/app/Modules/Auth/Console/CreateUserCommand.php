@@ -4,6 +4,7 @@ namespace App\Modules\Auth\Console;
 
 use App\Modules\Auth\Enums\Role;
 use App\Modules\Auth\Services\UserService;
+use App\Modules\Auth\Support\PasswordRules;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
  */
 class CreateUserCommand extends Command
 {
-    public const PASSWORD_MIN_LENGTH = 8;
+    public const PASSWORD_MIN_LENGTH = PasswordRules::MIN_LENGTH;
 
     protected $signature = 'users:create
         {--role=admin : Rol del usuario: admin, reception, mechanic o inventory_manager}';
@@ -43,7 +44,7 @@ class CreateUserCommand extends Command
         $validator = Validator::make($data, [
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email:rfc', 'max:150', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:'.self::PASSWORD_MIN_LENGTH, 'max:255', 'confirmed'],
+            'password' => PasswordRules::rules(),
         ], [
             'required' => 'El campo :attribute es obligatorio.',
             'max' => 'El campo :attribute no puede tener más de :max caracteres.',

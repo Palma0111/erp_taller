@@ -1,7 +1,9 @@
 <?php
 
 use App\Modules\Auth\Enums\Permission;
+use App\Modules\Auth\Http\Controllers\AccountController;
 use App\Modules\Auth\Http\Controllers\AuthController;
+use App\Modules\Auth\Http\Controllers\UserController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
 use App\Modules\Inventory\Http\Controllers\ProductStockController;
@@ -23,6 +25,8 @@ Route::prefix('auth')->name('auth.')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('me', [AuthController::class, 'me'])->middleware('active')->name('me');
+        // Mi cuenta: cada usuario cambia su contraseña indicando la actual.
+        Route::put('password', [AccountController::class, 'changePassword'])->middleware('active')->name('password');
     });
 });
 
@@ -38,6 +42,20 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     | En los módulos, la actualización es solo PUT (reemplazo completo); no se
     | expone PATCH. Los ids de ruta son numéricos.
     */
+
+    /*
+    | Usuarios: solo el administrador. No hay DELETE: un usuario se desactiva
+    | con PUT. La contraseña de otro usuario se asigna en su propia ruta.
+    */
+    Route::prefix('users')->name('users.')->whereNumber('user')
+        ->middleware('can:'.Permission::UsersManage->value)
+        ->group(function () {
+            Route::get('/', [UserController::class, 'index'])->name('index');
+            Route::post('/', [UserController::class, 'store'])->name('store');
+            Route::get('{user}', [UserController::class, 'show'])->name('show');
+            Route::put('{user}', [UserController::class, 'update'])->name('update');
+            Route::put('{user}/password', [UserController::class, 'setPassword'])->name('password');
+        });
 
     /*
     | Módulo de clientes
