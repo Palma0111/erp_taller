@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
@@ -76,7 +77,14 @@ defineExpose({ reload })
         </thead>
         <tbody>
           <tr v-for="order in orders.data" :key="order.id">
-            <td class="text-data fw-semibold text-nowrap">{{ order.folio }}</td>
+            <td class="text-nowrap">
+              <RouterLink
+                :to="{ name: 'work-order-detail', params: { id: order.id } }"
+                class="text-data fw-semibold"
+              >
+                {{ order.folio }}
+              </RouterLink>
+            </td>
             <td><WorkOrderStatusBadge :status="order.status" /></td>
             <td class="d-none d-sm-table-cell text-data text-nowrap">{{ formatDate(order.created_at) }}</td>
             <td class="d-none d-md-table-cell text-data text-end text-nowrap">

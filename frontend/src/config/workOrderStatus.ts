@@ -28,3 +28,24 @@ export function workOrderStatusInfo(status: WorkOrderStatus): WorkOrderStatusInf
 export function workOrderStatusFromSlug(slug: unknown): WorkOrderStatus | undefined {
   return WORK_ORDER_STATUSES.find((info) => info.slug === slug)?.value
 }
+
+export interface WorkOrderStatusAction {
+  /** Texto del botón que lleva la orden a ese estado. */
+  label: string
+  /** Pide confirmación antes de aplicarlo. */
+  confirm: boolean
+}
+
+/**
+ * Botón de cada estado de destino. Qué botones se muestran lo decide la API
+ * (allowed_transitions); aquí solo se nombran. Recibida no es destino de
+ * ningún cambio. Cancelar pide confirmación porque no tiene vuelta atrás.
+ */
+export const WORK_ORDER_STATUS_ACTIONS: Readonly<
+  Record<Exclude<WorkOrderStatus, 'received'>, WorkOrderStatusAction>
+> = {
+  in_progress: { label: 'Iniciar', confirm: false },
+  completed: { label: 'Terminar', confirm: false },
+  delivered: { label: 'Entregar', confirm: false },
+  cancelled: { label: 'Cancelar orden', confirm: true },
+}

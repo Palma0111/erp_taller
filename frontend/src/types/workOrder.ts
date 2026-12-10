@@ -56,7 +56,10 @@ export interface WorkOrderItem {
   updated_at: string
 }
 
-/** Detalle de una orden (WorkOrderResource). */
+/**
+ * Detalle de una orden (WorkOrderResource). Lo que se puede hacer con ella
+ * lo decide la API según el estado; la interfaz solo lo muestra.
+ */
 export interface WorkOrder extends WorkOrderSummary {
   diagnosis: string | null
   notes: string | null
@@ -65,6 +68,12 @@ export interface WorkOrder extends WorkOrderSummary {
     name: string
   }
   items: WorkOrderItem[]
+  /** Estados a los que puede pasar; vacío si está entregada o cancelada. */
+  allowed_transitions: WorkOrderStatus[]
+  /** Si se pueden editar falla, diagnóstico, notas y fecha prometida. */
+  editable: boolean
+  /** Si se pueden agregar, editar o quitar líneas. */
+  items_editable: boolean
 }
 
 /**
@@ -77,4 +86,23 @@ export interface WorkOrderPayload {
   mileage_in: number | null
   reported_issue: string
   promised_at: string | null
+}
+
+/** Datos editables de una orden. El PUT los reemplaza todos: lo vacío va como null. */
+export interface WorkOrderUpdatePayload {
+  reported_issue: string
+  diagnosis: string | null
+  notes: string | null
+  promised_at: string | null
+}
+
+/**
+ * Línea completa para crearla o reemplazarla. Cantidad y precio van como
+ * texto, tal como se escribieron: la API valida los decimales.
+ */
+export interface WorkOrderItemPayload {
+  type: WorkOrderItemType
+  description: string
+  quantity: string
+  unit_price: string
 }

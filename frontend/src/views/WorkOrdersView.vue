@@ -106,7 +106,12 @@ const selectedSlug = computed(() =>
           <tbody>
             <tr v-for="order in orders.data" :key="order.id">
               <td class="text-nowrap">
-                <span class="text-data fw-semibold">{{ order.folio }}</span>
+                <RouterLink
+                  :to="{ name: 'work-order-detail', params: { id: order.id } }"
+                  class="text-data fw-semibold"
+                >
+                  {{ order.folio }}
+                </RouterLink>
                 <!-- En móvil la placa va bajo el folio para que quepan estado y total. -->
                 <div class="d-sm-none mt-1">
                   <RouterLink

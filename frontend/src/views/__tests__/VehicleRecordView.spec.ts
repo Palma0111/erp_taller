@@ -60,6 +60,7 @@ async function setup() {
       { path: '/vehiculos/:id', name: 'vehicle-record', component: VehicleRecordView },
       { path: '/clientes', name: 'clients', component: stub },
       { path: '/clientes/:id', name: 'client-detail', component: stub },
+      { path: '/ordenes/:id', name: 'work-order-detail', component: stub },
     ],
   })
   await router.push('/vehiculos/7')

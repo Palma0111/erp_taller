@@ -1,5 +1,5 @@
 import type { Paginated } from '@/types/api'
-import type { WorkOrder, WorkOrderSummary } from '@/types/workOrder'
+import type { WorkOrder, WorkOrderItem, WorkOrderSummary } from '@/types/workOrder'
 
 /** Orden de listado como la devuelve la API; los campos se pueden reemplazar. */
 export function workOrderSummary(id: number, overrides: Partial<WorkOrderSummary> = {}): WorkOrderSummary {
@@ -26,7 +26,7 @@ export function workOrderSummary(id: number, overrides: Partial<WorkOrderSummary
   }
 }
 
-/** Detalle de una orden, sin líneas salvo que se indiquen. */
+/** Detalle de una orden recibida, sin líneas salvo que se indiquen. */
 export function workOrder(id: number, overrides: Partial<WorkOrder> = {}): WorkOrder {
   return {
     ...workOrderSummary(id),
@@ -34,6 +34,25 @@ export function workOrder(id: number, overrides: Partial<WorkOrder> = {}): WorkO
     notes: null,
     creator: { id: 1, name: 'Recepción' },
     items: [],
+    allowed_transitions: ['in_progress', 'cancelled'],
+    editable: true,
+    items_editable: true,
+    ...overrides,
+  }
+}
+
+/** Línea de una orden; por defecto, mano de obra de 1.50 × 1000.00. */
+export function workOrderItem(id: number, overrides: Partial<WorkOrderItem> = {}): WorkOrderItem {
+  return {
+    id,
+    type: 'labor',
+    type_label: 'Mano de obra',
+    description: 'Cambio de pastillas',
+    quantity: '1.50',
+    unit_price: '1000.00',
+    subtotal: '1500.00',
+    created_at: '2026-12-09T15:00:00+00:00',
+    updated_at: '2026-12-09T15:00:00+00:00',
     ...overrides,
   }
 }

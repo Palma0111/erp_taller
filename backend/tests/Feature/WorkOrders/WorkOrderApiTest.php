@@ -45,6 +45,7 @@ class WorkOrderApiTest extends TestCase
         'diagnosis', 'notes',
         'creator' => ['id', 'name'],
         'items' => ['*' => ['id', 'type', 'type_label', 'description', 'quantity', 'unit_price', 'subtotal']],
+        'allowed_transitions', 'editable', 'items_editable',
     ];
 
     // --- GET /api/work-orders ---------------------------------------------
@@ -246,6 +247,50 @@ class WorkOrderApiTest extends TestCase
 
         $this->getJson('/api/work-orders')->assertJsonPath('data.0.total', '2.53');
         $this->getJson("/api/work-orders/{$order->id}")->assertJsonPath('data.total', '2.53');
+    }
+
+    /**
+     * @return array<string, array{string, list<string>, bool, bool}>
+     */
+    public static function permissionsByStatus(): array
+    {
+        return [
+            'recibida' => ['received', ['in_progress', 'cancelled'], true, true],
+            'en proceso' => ['in_progress', ['completed', 'cancelled'], true, true],
+            'terminada' => ['completed', ['delivered'], true, false],
+            'entregada' => ['delivered', [], false, false],
+            'cancelada' => ['cancelled', [], false, false],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $transitions
+     */
+    #[DataProvider('permissionsByStatus')]
+    public function test_show_tells_what_can_be_done_in_each_status(
+        string $status,
+        array $transitions,
+        bool $editable,
+        bool $itemsEditable,
+    ): void {
+        $order = WorkOrder::factory()->create(['status' => $status]);
+
+        $this->getJson("/api/work-orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('data.allowed_transitions', $transitions)
+            ->assertJsonPath('data.editable', $editable)
+            ->assertJsonPath('data.items_editable', $itemsEditable);
+    }
+
+    public function test_change_status_returns_the_new_permissions(): void
+    {
+        $order = WorkOrder::factory()->inProgress()->create();
+
+        $this->postJson("/api/work-orders/{$order->id}/status", ['status' => 'completed'])
+            ->assertOk()
+            ->assertJsonPath('data.allowed_transitions', ['delivered'])
+            ->assertJsonPath('data.editable', true)
+            ->assertJsonPath('data.items_editable', false);
     }
 
     public function test_show_returns_404_for_a_missing_order(): void

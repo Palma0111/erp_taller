@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import AppModal from '@/components/ui/AppModal.vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { useSubmit } from '@/composables/useSubmit'
+import { useToast } from '@/composables/useToast'
+import { addWorkOrderItem, removeWorkOrderItem, updateWorkOrderItem } from '@/services/workOrders'
+import type { WorkOrder, WorkOrderItem, WorkOrderItemPayload } from '@/types/workOrder'
+import { formatMoney, formatQuantity } from '@/utils/format'
+import WorkOrderItemForm from './WorkOrderItemForm.vue'
+
+/**
+ * Líneas de una orden con su total. Cada cambio devuelve la orden completa
+ * con el total recalculado por la API, y se entrega a la vista con
+ * `changed`: aquí no se suma nada. Si la orden ya no admite cambios (otra
+ * persona la terminó), se pide recargarla con `stale`.
+ */
+const props = defineProps<{
+  order: WorkOrder
+}>()
+
+const emit = defineEmits<{
+  changed: [order: WorkOrder]
+  stale: []
+}>()
+
+const toast = useToast()
+
+// Agregar o editar
+const formOpen = ref(false)
+const editing = ref<WorkOrderItem | null>(null)
+const { busy: saving, error: saveError, submit: submitSave, reset: resetSave } = useSubmit()
+
+function openCreate(): void {
+  editing.value = null
+  resetSave()
+  formOpen.value = true
+}
+
+function openEdit(item: WorkOrderItem): void {
+  editing.value = item
+  resetSave()
+  formOpen.value = true
+}
+
+async function save(payload: WorkOrderItemPayload): Promise<void> {
+  const target = editing.value
+  const saved = await submitSave(async () => {
+    emit(
+      'changed',
+      target
+        ? await updateWorkOrderItem(props.order.id, target.id, payload)
+        : await addWorkOrderItem(props.order.id, payload),
+    )
+  })
+  if (saved) {
+    formOpen.value = false
+    toast.success(target ? 'Línea actualizada.' : 'Línea agregada.')
+  } else if (saveError.value?.status === 409) {
+    emit('stale')
+  }
+}
+
+// Quitar
+const removing = ref<WorkOrderItem | null>(null)
+const { busy: deleting, error: deleteError, submit: submitDelete, reset: resetDelete } = useSubmit()
+
+function askRemove(item: WorkOrderItem): void {
+  resetDelete()
+  removing.value = item
+}
+
+async function confirmRemove(): Promise<void> {
+  const target = removing.value
+  if (!target) return
+
+  const removed = await submitDelete(async () => {
+    emit('changed', await removeWorkOrderItem(props.order.id, target.id))
+  })
+  if (removed) {
+    removing.value = null
+    toast.success('Línea eliminada.')
+  } else if (deleteError.value?.status === 409) {
+    emit('stale')
+  }
+}
+</script>
+
+<template>
+  <section class="panel" aria-labelledby="items-title">
+    <header class="panel-header">
+      <h2 id="items-title" class="panel-title">Mano de obra y repuestos</h2>
+      <button
+        v-if="order.items_editable"
+        type="button"
+        class="btn btn-sm btn-primary"
+        @click="openCreate"
+      >
+        <AppIcon name="plus" :size="16" />
+        Agregar línea
+      </button>
+      <span v-else class="items-locked">Solo lectura</span>
+    </header>
+
+    <p v-if="order.items.length === 0" class="empty-state mb-0">
+      {{
+        order.items_editable
+          ? 'Aún no hay líneas. Agrega la mano de obra y los repuestos de esta orden.'
+          : 'Esta orden no tiene líneas.'
+      }}
+    </p>
+
+    <div v-else class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col" class="d-none d-md-table-cell">Tipo</th>
+            <th scope="col">Descripción</th>
+            <th scope="col" class="d-none d-md-table-cell text-end">Cantidad</th>
+            <th scope="col" class="d-none d-md-table-cell text-end">Precio unit.</th>
+            <th scope="col" class="text-end">Subtotal</th>
+            <th v-if="order.items_editable" scope="col" class="text-end">
+              <span class="visually-hidden">Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in order.items" :key="item.id">
+            <td class="d-none d-md-table-cell text-nowrap">{{ item.type_label }}</td>
+            <td>
+              {{ item.description }}
+              <!-- En móvil, tipo, cantidad y precio van bajo la descripción. -->
+              <div class="item-meta d-md-none">
+                {{ item.type_label }} ·
+                <span class="text-data">
+                  {{ formatQuantity(item.quantity) }} × {{ formatMoney(item.unit_price) }}
+                </span>
+              </div>
+            </td>
+            <td class="d-none d-md-table-cell text-data text-end text-nowrap">
+              {{ formatQuantity(item.quantity) }}
+            </td>
+            <td class="d-none d-md-table-cell text-data text-end text-nowrap">
+              {{ formatMoney(item.unit_price) }}
+            </td>
+            <td class="text-data text-end text-nowrap">{{ formatMoney(item.subtotal) }}</td>
+            <td v-if="order.items_editable">
+              <div class="table-actions">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary btn-icon"
+                  :aria-label="`Editar ${item.description}`"
+                  title="Editar"
+                  @click="openEdit(item)"
+                >
+                  <AppIcon name="edit" :size="16" />
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger btn-icon"
+                  :aria-label="`Eliminar ${item.description}`"
+                  title="Eliminar"
+                  @click="askRemove(item)"
+                >
+                  <AppIcon name="trash" :size="16" />
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="panel-footer items-total">
+      <span>Total de la orden</span>
+      <strong class="text-data" data-testid="order-total">{{ formatMoney(order.total) }}</strong>
+    </footer>
+
+    <AppModal
+      :open="formOpen"
+      :title="editing ? 'Editar línea' : 'Agregar línea'"
+      @close="formOpen = false"
+    >
+      <WorkOrderItemForm
+        form-id="work-order-item-form"
+        :item="editing"
+        :error="saveError"
+        @submit="save"
+      />
+      <template #footer>
+        <button type="button" class="btn btn-outline-secondary" @click="formOpen = false">
+          Cancelar
+        </button>
+        <button type="submit" form="work-order-item-form" class="btn btn-primary" :disabled="saving">
+          {{ saving ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </template>
+    </AppModal>
+
+    <ConfirmDialog
+      :open="removing !== null"
+      title="Eliminar línea"
+      :busy="deleting"
+      :error="deleteError?.message"
+      @confirm="confirmRemove"
+      @close="removing = null"
+    >
+      <p class="mb-0">
+        ¿Eliminar <strong>{{ removing?.description }}</strong>? Se restarán
+        <span class="text-data">{{ formatMoney(removing?.subtotal ?? '0') }}</span> del total.
+      </p>
+    </ConfirmDialog>
+  </section>
+</template>
+
+<style scoped lang="scss">
+@use '@/styles/tokens' as *;
+
+.items-locked {
+  color: $color-steel;
+  font-size: 0.875rem;
+}
+
+.item-meta {
+  margin-top: $space-1;
+  color: $color-steel;
+  font-size: 0.8125rem;
+}
+
+.items-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: $space-4;
+  font-family: $font-heading;
+
+  strong {
+    font-size: 1.125rem;
+  }
+}
+</style>
