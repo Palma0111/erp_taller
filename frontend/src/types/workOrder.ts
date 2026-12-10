@@ -42,6 +42,13 @@ export interface WorkOrderSummary {
   updated_at: string
 }
 
+/** Producto del catálogo de una línea de repuesto. */
+export interface WorkOrderItemProduct {
+  id: number
+  code: string
+  unit: string
+}
+
 /** Línea de una orden: mano de obra o repuesto. */
 export interface WorkOrderItem {
   id: number
@@ -52,6 +59,8 @@ export interface WorkOrderItem {
   unit_price: string
   /** Cantidad × precio, redondeado por la API a 2 decimales. */
   subtotal: string
+  /** Producto del inventario del que sale el repuesto; null si se escribió a mano. */
+  product: WorkOrderItemProduct | null
   created_at: string
   updated_at: string
 }
@@ -99,9 +108,13 @@ export interface WorkOrderUpdatePayload {
 /**
  * Línea completa para crearla o reemplazarla. Cantidad y precio van como
  * texto, tal como se escribieron: la API valida los decimales.
+ *
+ * product_id solo va en las líneas del catálogo: la API descuenta su
+ * existencia. Una línea escrita a mano no lo lleva.
  */
 export interface WorkOrderItemPayload {
   type: WorkOrderItemType
+  product_id?: number
   description: string
   quantity: string
   unit_price: string

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -14,7 +15,8 @@ import WorkOrderItemForm from './WorkOrderItemForm.vue'
  * Líneas de una orden con su total. Cada cambio devuelve la orden completa
  * con el total recalculado por la API, y se entrega a la vista con
  * `changed`: aquí no se suma nada. Si la orden ya no admite cambios (otra
- * persona la terminó), se pide recargarla con `stale`.
+ * persona la terminó), se pide recargarla con `stale`. Los demás rechazos,
+ * como una existencia insuficiente, se quedan en el formulario.
  */
 const props = defineProps<{
   order: WorkOrder
@@ -26,6 +28,9 @@ const emit = defineEmits<{
 }>()
 
 const toast = useToast()
+
+/** La orden cambió de estado mientras se editaba: lo que se ve ya no es actual. */
+const ITEMS_LOCKED = 'WORK_ORDER_ITEMS_LOCKED'
 
 // Agregar o editar
 const formOpen = ref(false)
@@ -57,7 +62,7 @@ async function save(payload: WorkOrderItemPayload): Promise<void> {
   if (saved) {
     formOpen.value = false
     toast.success(target ? 'Línea actualizada.' : 'Línea agregada.')
-  } else if (saveError.value?.status === 409) {
+  } else if (saveError.value?.code === ITEMS_LOCKED) {
     emit('stale')
   }
 }
@@ -81,7 +86,7 @@ async function confirmRemove(): Promise<void> {
   if (removed) {
     removing.value = null
     toast.success('Línea eliminada.')
-  } else if (deleteError.value?.status === 409) {
+  } else if (deleteError.value?.code === ITEMS_LOCKED) {
     emit('stale')
   }
 }
@@ -130,6 +135,14 @@ async function confirmRemove(): Promise<void> {
             <td class="d-none d-md-table-cell text-nowrap">{{ item.type_label }}</td>
             <td>
               {{ item.description }}
+              <RouterLink
+                v-if="item.product"
+                :to="{ name: 'product-detail', params: { id: item.product.id } }"
+                class="item-product text-data"
+                :aria-label="`Producto ${item.product.code} del inventario`"
+              >
+                {{ item.product.code }}
+              </RouterLink>
               <!-- En móvil, tipo, cantidad y precio van bajo la descripción. -->
               <div class="item-meta d-md-none">
                 {{ item.type_label }} ·
@@ -220,6 +233,13 @@ async function confirmRemove(): Promise<void> {
 .items-locked {
   color: $color-steel;
   font-size: 0.875rem;
+}
+
+.item-product {
+  display: block;
+  width: fit-content;
+  margin-top: $space-1;
+  font-size: 0.8125rem;
 }
 
 .item-meta {

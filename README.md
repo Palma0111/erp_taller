@@ -22,14 +22,16 @@ El sistema se construye por módulos, en sprints:
 
 - **Sprint 1:** la base, con clientes, vehículos y la interfaz que los gestiona.
 - **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
-- **Sprint 3 (en curso):** inventario de repuestos, conectado a las órdenes. Los siguientes están en la [hoja de ruta](#hoja-de-ruta).
+- **Sprint 3:** inventario de repuestos, con entradas, ajustes e historial, conectado a las órdenes: el repuesto se descuenta al agregarlo y vuelve si se quita la línea o se cancela la orden.
+
+El siguiente módulo es Configuración y usuarios, con la primera versión del Panel; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
 | Clientes                | ✅ Disponible  | Registro, edición, baja y búsqueda de clientes por nombre o teléfono |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
 | Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
-| Inventario              | 🚧 En curso     | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
+| Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
 | Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
@@ -59,6 +61,8 @@ El sistema se construye por módulos, en sprints:
   - editar falla, diagnóstico, notas y fecha prometida hasta que se entregue o se cancele;
   - cambiar el estado con «Iniciar», «Terminar» y «Entregar»; «Cancelar orden» pide confirmación;
   - agregar, editar y quitar líneas de mano de obra o repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
+  - un repuesto puede salir del inventario: se busca por código o nombre, se llenan su descripción y su precio (que se pueden cambiar) y se descuenta su existencia. Si no alcanza, el error dice cuántas hay. Quitar la línea o cancelar la orden devuelve las piezas;
+  - una línea del inventario muestra el código del producto, con enlace a su detalle, y no cambia de producto ni de tipo;
   - al terminar la orden las líneas quedan en solo lectura; entregada o cancelada, ya no se cambia nada.
 - **Inventario** (`/inventario`):
   - ver el catálogo con código, nombre, existencia, mínimo y precio, y buscar por código o nombre;
@@ -85,8 +89,8 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 
 | Orden | Módulo | Qué entrega | Por qué va ahí |
 |-------|--------|-------------|----------------|
-| 1 · Sprint 3 | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
-| 2 | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y roles (administrador, recepción, mecánico). Primera versión del panel: órdenes por estado, atrasadas y entregadas en el mes | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
+| 1 · Sprint 3 ✅ | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
+| 2 · siguiente | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y roles (administrador, recepción, mecánico). Primera versión del panel: órdenes por estado, atrasadas y entregadas en el mes | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
 | 3 | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
 | 4 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
 | 5 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
@@ -160,7 +164,7 @@ Reglas (`WorkOrderService`):
 
 ### Inventario
 
-En construcción (Sprint 3). Ya existen las tablas, los modelos, las reglas de existencia, [su API](#api) y [sus pantallas](#qué-se-puede-hacer-hoy); falta elegir un producto del catálogo al agregar una línea a una orden.
+Disponible desde el Sprint 3: [su API](#api), [sus pantallas](#qué-se-puede-hacer-hoy) y las líneas de repuesto de las órdenes, que eligen el producto del catálogo.
 
 - **`products`**, el catálogo de repuestos:
   - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`). Solo admite letras y números, separados por un espacio, guion, punto o diagonal;
