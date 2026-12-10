@@ -18,11 +18,14 @@ La arquitectura es web y desacoplada:
 
 ## Estado del proyecto
 
-El sistema se construye por módulos, en sprints. El **Sprint 1** deja la base: clientes, vehículos y la interfaz que los gestiona.
+El sistema se construye por módulos, en sprints:
+
+- **Sprint 1:** la base, con clientes, vehículos y la interfaz que los gestiona.
+- **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
-| Clientes                | ✅ Disponible  | Registro, edición y baja de clientes con sus datos de contacto  |
+| Clientes                | ✅ Disponible  | Registro, edición, baja y búsqueda de clientes por nombre o teléfono |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
 | Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
 | Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
