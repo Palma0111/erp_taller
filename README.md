@@ -22,13 +22,16 @@ El sistema se construye por módulos, en sprints:
 
 - **Sprint 1:** la base, con clientes, vehículos y la interfaz que los gestiona.
 - **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
+- **Sprint 3:** inventario de repuestos, con entradas, ajustes e historial, conectado a las órdenes: el repuesto se descuenta al agregarlo y vuelve si se quita la línea o se cancela la orden.
+
+El siguiente módulo es Configuración y usuarios, con la primera versión del Panel; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
 | Clientes                | ✅ Disponible  | Registro, edición, baja y búsqueda de clientes por nombre o teléfono |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
 | Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
-| Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
+| Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
 | Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
@@ -58,7 +61,20 @@ El sistema se construye por módulos, en sprints:
   - editar falla, diagnóstico, notas y fecha prometida hasta que se entregue o se cancele;
   - cambiar el estado con «Iniciar», «Terminar» y «Entregar»; «Cancelar orden» pide confirmación;
   - agregar, editar y quitar líneas de mano de obra o repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
+  - un repuesto puede salir del inventario: se busca por código o nombre, se llenan su descripción y su precio (que se pueden cambiar) y se descuenta su existencia. Si no alcanza, el error dice cuántas hay. Quitar la línea o cancelar la orden devuelve las piezas;
+  - una línea del inventario muestra el código del producto, con enlace a su detalle, y no cambia de producto ni de tipo;
   - al terminar la orden las líneas quedan en solo lectura; entregada o cancelada, ya no se cambia nada.
+- **Inventario** (`/inventario`):
+  - ver el catálogo con código, nombre, existencia, mínimo y precio, y buscar por código o nombre;
+  - filtrar «Solo bajo mínimo» o «Incluir desactivados»; la búsqueda, los filtros y la página quedan en la URL (`/inventario?bajo_minimo=1`);
+  - los productos en su mínimo o por debajo llevan la etiqueta «Bajo mínimo», y los desactivados se ven atenuados;
+  - registrar un producto nuevo, que se abre en su detalle para registrar su primera entrada.
+- **Detalle del producto** (`/inventario/:id`):
+  - ver la existencia, el mínimo, el precio de venta y el costo de la última entrada;
+  - «Registrar entrada» con cantidad, costo unitario y una nota (proveedor, factura);
+  - «Ajustar por conteo» con lo contado y el motivo; antes de guardar dice la diferencia que se va a registrar;
+  - editar sus datos, y desactivarlo (pide confirmación) o reactivarlo;
+  - ver el historial de existencias: fecha, movimiento, cantidad con signo, lo que quedó, la nota o la orden, y quién lo registró.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
@@ -66,6 +82,30 @@ Las reglas que aplica el sistema:
 - El VIN es opcional; si se registra, debe ser único y tener 17 caracteres válidos.
 - Todos los mensajes, incluidos los errores, están en español.
 - Un vehículo solo puede tener una orden abierta (recibida o en proceso). Si ya tiene una, el sistema lo dice con su folio.
+
+## Hoja de ruta
+
+Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores:
+
+| Orden | Módulo | Qué entrega | Por qué va ahí |
+|-------|--------|-------------|----------------|
+| 1 · Sprint 3 ✅ | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
+| 2 · siguiente | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y roles (administrador, recepción, mecánico). Primera versión del panel: órdenes por estado, atrasadas y entregadas en el mes | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
+| 3 | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
+| 4 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
+| 5 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
+| Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
+
+Lo que todavía falta en la base y qué módulo lo resuelve:
+- **Roles:** hoy todos los usuarios pueden hacer todo, y solo se crean con `php artisan users:create` → Configuración y usuarios.
+- **Datos del taller** (nombre, NIT, NRC, dirección, giro) → Configuración y usuarios.
+- **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
+
+Decisiones pendientes, a tomar antes del sprint que las necesita:
+- **Facturación electrónica:** si el taller ya emite DTE y con qué sistema. Si ya lo hace, podría bastar con exportar los datos.
+- **IVA:** si los precios de las líneas y del catálogo lo incluyen o se suma al cobrar.
+- **Mecánicos:** si registran sus tiempos ellos mismos o lo hace recepción.
+- **Licencia:** el repositorio todavía no tiene `LICENSE`; hay que decidirla antes de compartirlo.
 
 ## Requisitos
 
@@ -122,6 +162,47 @@ Reglas (`WorkOrderService`):
 - **El total** es la suma de cantidad × precio de cada línea, redondeada a 2 decimales con la mitad hacia arriba. Se calcula con `bcmath`, sin flotantes.
 - **Dos peticiones simultáneas no se saltan las reglas:** cada operación bloquea la fila que protege (el vehículo al crear, la orden al cambiarla) dentro de una transacción.
 
+### Inventario
+
+Disponible desde el Sprint 3: [su API](#api), [sus pantallas](#qué-se-puede-hacer-hoy) y las líneas de repuesto de las órdenes, que eligen el producto del catálogo.
+
+- **`products`**, el catálogo de repuestos:
+  - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`). Solo admite letras y números, separados por un espacio, guion, punto o diagonal;
+  - nombre, descripción, unidad (pieza, litro…), costo de la última entrada, precio de venta y existencia mínima;
+  - `stock`, la existencia, que solo cambia junto con un movimiento y no se puede asignar desde un formulario;
+  - `is_active`: un producto con movimientos no se borra, se desactiva.
+- **`stock_movements`**, el historial de existencias:
+  - tipo (`entry` entrada, `adjustment` ajuste, `work_order_out` salida a orden o `work_order_return` devolución de orden), cantidad con signo y la existencia que quedó;
+  - costo unitario en las entradas, motivo, usuario y fecha;
+  - la orden y la línea de donde salió o a donde volvió la pieza. Si la línea se quita, el movimiento conserva la orden;
+  - **no se edita ni se borra:** un error se corrige con otro movimiento. Por eso no se puede borrar un producto, un usuario ni una orden con movimientos.
+- **`work_order_items.product_id`**: el producto de una línea de repuesto. Es opcional: la mano de obra y las piezas compradas para un vehículo en particular no lo llevan. No se puede borrar un producto usado en una orden.
+- **Existencia guardada y no calculada:** se lee sin sumar todo el historial, y como cambia en la misma transacción que su movimiento, siempre coincide con la suma de los movimientos.
+
+Reglas de existencia (`StockService`):
+
+| Operación | Efecto |
+|-----------|--------|
+| Entrada | Suma la cantidad; el costo del producto pasa a ser el de la entrada |
+| Ajuste por conteo físico | Registra la diferencia entre lo contado y la existencia, con un motivo; si coinciden, no registra nada |
+| Agregar a una orden una línea de repuesto del catálogo | Salida por su cantidad |
+| Cambiar la cantidad de esa línea | Salida o devolución solo por la diferencia |
+| Quitar la línea | Devolución completa |
+| Cancelar la orden | Devolución de todas sus líneas del catálogo; las líneas se quedan en la orden |
+| Terminar o entregar la orden | Nada: el repuesto ya salió |
+
+| Regla | Si no se cumple |
+|-------|-----------------|
+| La existencia nunca queda en negativo; si la pieza sí está en el taller, primero se registra su entrada | `409 INSUFFICIENT_STOCK`, con la cantidad disponible |
+| Un producto desactivado no se agrega a una orden | `409 PRODUCT_INACTIVE` |
+| La mano de obra no lleva producto | `422 LABOR_ITEM_WITH_PRODUCT` |
+| Una línea del catálogo no cambia de producto ni de tipo, y una línea escrita a mano no pasa a tener producto: se quita y se agrega otra | `409 ITEM_PRODUCT_LOCKED` |
+
+- **Repuestos fuera del catálogo:** una línea de repuesto sin producto (una pieza comprada para un vehículo en particular) funciona como siempre y no toca el inventario.
+- **Dos salidas simultáneas no comparten existencia:** cada operación bloquea la fila del producto, después de la de la orden. Al cancelar, los productos se bloquean en orden de id, para que dos cancelaciones con piezas en común no se bloqueen entre sí.
+- **Si algo falla, no queda nada a medias:** la línea, el movimiento y la existencia se guardan en la misma transacción.
+- **Catálogo de ejemplo:** `db:seed` crea 10 repuestos con su existencia inicial como entradas, a nombre del primer usuario. Algunos quedan en su mínimo o sin existencia, para probar los avisos.
+
 ## Backend
 
 ```bash
@@ -131,7 +212,7 @@ cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
 php artisan users:create    # crea el primer usuario; pide la contraseña
-php artisan db:seed         # opcional: 10 clientes, sus vehículos y órdenes de ejemplo a nombre del primer usuario
+php artisan db:seed         # opcional: 10 clientes, sus vehículos, un catálogo de repuestos y órdenes de ejemplo a nombre del primer usuario
 php artisan serve           # http://localhost:8000
 ```
 
@@ -229,6 +310,13 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/work-orders/{id}/items`      | Agregar una línea; responde con la orden completa |
 | `PUT`    | `/work-orders/{id}/items/{item}` | Reemplazar una línea; responde con la orden completa |
 | `DELETE` | `/work-orders/{id}/items/{item}` | Quitar una línea; responde con la orden completa |
+| `GET`    | `/products?search={texto}&low_stock=1&include_inactive=1` | Catálogo por nombre; `search` busca por código o nombre |
+| `POST`   | `/products`                    | Registrar un producto, sin existencia         |
+| `GET`    | `/products/{id}`               | Detalle de un producto                        |
+| `PUT`    | `/products/{id}`               | Reemplazar los datos de un producto, incluido `is_active` para desactivarlo |
+| `POST`   | `/products/{id}/entries`       | Registrar una entrada con `quantity`, `unit_cost` y `note` opcional |
+| `POST`   | `/products/{id}/adjustments`   | Ajustar con un conteo físico: `counted_stock` y `reason` |
+| `GET`    | `/products/{id}/movements`     | Historial de existencias, del más reciente al más antiguo |
 
 Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
@@ -239,6 +327,18 @@ Sobre las órdenes de trabajo:
   - `editable`: si se pueden cambiar falla, diagnóstico, notas y fecha prometida;
   - `items_editable`: si se pueden agregar, editar o quitar líneas.
 - **El cliente sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
+- **Una línea de repuesto puede venir del catálogo** con `product_id` (ver [reglas de existencia](#inventario)):
+  - si no se envían `description` o `unit_price`, salen del producto; si se envían, se respetan (un descuento, por ejemplo);
+  - en el `PUT`, omitir `product_id` conserva el producto de la línea, y entonces van descripción y precio;
+  - cada línea del detalle trae `product` (`id`, `code` y `unit`), o `null` si no viene del catálogo.
+
+Sobre el inventario:
+- **Los productos no se borran:** `DELETE /products/{id}` responde `405`; se desactivan con `is_active: false`. Un producto desactivado sigue en su historial y en las órdenes que ya lo usaron, pero no se agrega a una orden nueva.
+- **El listado muestra solo productos activos;** `include_inactive=1` incluye los desactivados y `low_stock=1` deja solo los que están en su mínimo o por debajo.
+- **La existencia y el costo no se editan con `PUT`:** cambian con entradas, ajustes y las líneas de las órdenes, y si se envían, se ignoran. Cada movimiento queda a nombre del usuario de la sesión.
+- **Entradas y ajustes responden con el producto,** con su existencia nueva: `201`, o `200` si el conteo coincidía con la existencia y no se registró nada.
+- **Cada producto trae `low_stock`,** que dice si la existencia está en su mínimo o por debajo, para que el frontend no repita la regla.
+- **Cada movimiento del historial** trae su tipo, la cantidad con signo, la existencia que quedó, el usuario y, si salió o volvió de una orden, su `id` y su folio.
 
 Los errores siempre tienen la misma forma:
 
@@ -262,10 +362,10 @@ Códigos HTTP que usa la API:
 | `400`  | Login fuera del frontend, sin cookie de sesión (`SESSION_UNAVAILABLE`) |
 | `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado                                      |
-| `405`  | Método no permitido, como borrar una orden de trabajo |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)) |
-| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`) o un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) |
+| `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) o mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura
@@ -282,6 +382,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |
 | `Enums`           | Valores fijos de una columna, como el estado de una orden          |
+| `Support`         | Reglas sin estado del módulo, como normalizar una placa o un código |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
 Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.

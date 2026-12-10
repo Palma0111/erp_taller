@@ -10,6 +10,10 @@ use Illuminate\Validation\Rule;
  * Crear y reemplazar (PUT) una línea usan las mismas reglas: la línea se
  * envía completa. Cantidad y precio admiten número o texto, con hasta 2
  * decimales y dentro de lo que cabe en sus columnas DECIMAL.
+ *
+ * Con product_id, la descripción y el precio son opcionales: si faltan,
+ * salen del producto. En el PUT, omitir product_id conserva el producto de
+ * la línea; como aquí no se sabe cuál es, entonces van descripción y precio.
  */
 class SaveWorkOrderItemRequest extends ApiFormRequest
 {
@@ -26,9 +30,10 @@ class SaveWorkOrderItemRequest extends ApiFormRequest
     {
         return [
             'type' => ['required', Rule::enum(WorkOrderItemType::class)],
-            'description' => ['required', 'string', 'max:255'],
+            'product_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id'],
+            'description' => ['required_without:product_id', 'nullable', 'string', 'max:255'],
             'quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:'.self::MAX_QUANTITY],
-            'unit_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:'.self::MAX_UNIT_PRICE],
+            'unit_price' => ['required_without:product_id', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.self::MAX_UNIT_PRICE],
         ];
     }
 
@@ -39,6 +44,7 @@ class SaveWorkOrderItemRequest extends ApiFormRequest
     {
         return [
             'type' => 'tipo',
+            'product_id' => 'producto',
             'description' => 'descripción',
             'quantity' => 'cantidad',
             'unit_price' => 'precio unitario',

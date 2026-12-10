@@ -29,6 +29,12 @@ export const navigationItems: readonly NavigationItem[] = [
     status: 'available',
     routeName: 'work-orders',
   },
-  { id: 'inventory', label: 'Inventario', icon: 'package', status: 'upcoming' },
+  {
+    id: 'inventory',
+    label: 'Inventario',
+    icon: 'package',
+    status: 'available',
+    routeName: 'products',
+  },
   { id: 'settings', label: 'Configuración', icon: 'settings', status: 'upcoming' },
 ]

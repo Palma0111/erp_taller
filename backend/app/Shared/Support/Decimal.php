@@ -37,4 +37,31 @@ final class Decimal
 
         return bcadd($total, '0', self::SCALE);
     }
+
+    /**
+     * Valor con 2 decimales exactos ("1.5" → "1.50", 3 → "3.00"). Recibe lo que
+     * ya pasó la validación, que admite como mucho 2 decimales.
+     */
+    public static function normalize(string|int|float $value): string
+    {
+        return bcadd((string) $value, '0', self::SCALE);
+    }
+
+    /** Suma exacta de dos valores, con 2 decimales. */
+    public static function add(string $a, string $b): string
+    {
+        return bcadd($a, $b, self::SCALE);
+    }
+
+    /** Resta exacta (a − b), con 2 decimales. */
+    public static function subtract(string $a, string $b): string
+    {
+        return bcsub($a, $b, self::SCALE);
+    }
+
+    /** -1 si a < b, 0 si son iguales, 1 si a > b. */
+    public static function compare(string $a, string $b): int
+    {
+        return bccomp($a, $b, self::SCALE);
+    }
 }

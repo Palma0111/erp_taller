@@ -6,6 +6,7 @@ use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Models\WorkOrder;
 use App\Modules\WorkOrders\Models\WorkOrderItem;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Acceso a datos de órdenes de trabajo y sus líneas. No contiene reglas de negocio.
@@ -13,7 +14,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 class WorkOrderRepository
 {
     /** Relaciones que acompañan al detalle de una orden. */
-    private const DETAIL_RELATIONS = ['vehicle', 'client', 'creator', 'items'];
+    private const DETAIL_RELATIONS = ['vehicle', 'client', 'creator', 'items.product'];
 
     /**
      * De la más reciente a la más antigua. Las líneas se cargan (una consulta
@@ -102,5 +103,15 @@ class WorkOrderRepository
     public function deleteItem(WorkOrderItem $item): void
     {
         $item->delete();
+    }
+
+    /**
+     * Líneas de la orden que vienen del catálogo, en el orden en que se agregaron.
+     *
+     * @return Collection<int, WorkOrderItem>
+     */
+    public function itemsWithProduct(WorkOrder $order): Collection
+    {
+        return $order->items()->whereNotNull('product_id')->get();
     }
 }

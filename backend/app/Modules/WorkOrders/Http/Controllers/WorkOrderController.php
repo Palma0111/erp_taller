@@ -48,6 +48,6 @@ class WorkOrderController extends Controller
 
     public function changeStatus(ChangeWorkOrderStatusRequest $request, int $workOrder): WorkOrderResource
     {
-        return WorkOrderResource::make($this->orders->changeStatus($workOrder, $request->status()));
+        return WorkOrderResource::make($this->orders->changeStatus($workOrder, $request->status(), $request->user()->id));
     }
 }
