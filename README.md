@@ -149,7 +149,7 @@ Reglas (`WorkOrderService`):
 
 ### Inventario
 
-En construcción (Sprint 3). Ya existen las tablas y los modelos; las reglas de existencia, la API y las pantallas llegan en las siguientes tareas.
+En construcción (Sprint 3). Ya existen las tablas, los modelos y las reglas de existencia; la API y las pantallas llegan en las siguientes tareas.
 
 - **`products`**, el catálogo de repuestos:
   - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`);
@@ -164,6 +164,30 @@ En construcción (Sprint 3). Ya existen las tablas y los modelos; las reglas de 
 - **`work_order_items.product_id`**: el producto de una línea de repuesto. Es opcional: la mano de obra y las piezas compradas para un vehículo en particular no lo llevan. No se puede borrar un producto usado en una orden.
 - **Existencia guardada y no calculada:** se lee sin sumar todo el historial, y como cambia en la misma transacción que su movimiento, siempre coincide con la suma de los movimientos.
 
+Reglas de existencia (`StockService`):
+
+| Operación | Efecto |
+|-----------|--------|
+| Entrada | Suma la cantidad; el costo del producto pasa a ser el de la entrada |
+| Ajuste por conteo físico | Registra la diferencia entre lo contado y la existencia, con un motivo; si coinciden, no registra nada |
+| Agregar a una orden una línea de repuesto del catálogo | Salida por su cantidad |
+| Cambiar la cantidad de esa línea | Salida o devolución solo por la diferencia |
+| Quitar la línea | Devolución completa |
+| Cancelar la orden | Devolución de todas sus líneas del catálogo; las líneas se quedan en la orden |
+| Terminar o entregar la orden | Nada: el repuesto ya salió |
+
+| Regla | Si no se cumple |
+|-------|-----------------|
+| La existencia nunca queda en negativo; si la pieza sí está en el taller, primero se registra su entrada | `409 INSUFFICIENT_STOCK`, con la cantidad disponible |
+| Un producto desactivado no se agrega a una orden | `409 PRODUCT_INACTIVE` |
+| La mano de obra no lleva producto | `422 LABOR_ITEM_WITH_PRODUCT` |
+| Una línea del catálogo no cambia de producto ni de tipo, y una línea escrita a mano no pasa a tener producto: se quita y se agrega otra | `409 ITEM_PRODUCT_LOCKED` |
+
+- **Repuestos fuera del catálogo:** una línea de repuesto sin producto (una pieza comprada para un vehículo en particular) funciona como siempre y no toca el inventario.
+- **Dos salidas simultáneas no comparten existencia:** cada operación bloquea la fila del producto, después de la de la orden. Al cancelar, los productos se bloquean en orden de id, para que dos cancelaciones con piezas en común no se bloqueen entre sí.
+- **Si algo falla, no queda nada a medias:** la línea, el movimiento y la existencia se guardan en la misma transacción.
+- **Catálogo de ejemplo:** `db:seed` crea 10 repuestos con su existencia inicial como entradas, a nombre del primer usuario. Algunos quedan en su mínimo o sin existencia, para probar los avisos.
+
 ## Backend
 
 ```bash
@@ -173,7 +197,7 @@ cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
 php artisan users:create    # crea el primer usuario; pide la contraseña
-php artisan db:seed         # opcional: 10 clientes, sus vehículos y órdenes de ejemplo a nombre del primer usuario
+php artisan db:seed         # opcional: 10 clientes, sus vehículos, un catálogo de repuestos y órdenes de ejemplo a nombre del primer usuario
 php artisan serve           # http://localhost:8000
 ```
 
