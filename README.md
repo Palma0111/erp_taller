@@ -60,6 +60,17 @@ El sistema se construye por módulos, en sprints:
   - cambiar el estado con «Iniciar», «Terminar» y «Entregar»; «Cancelar orden» pide confirmación;
   - agregar, editar y quitar líneas de mano de obra o repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
   - al terminar la orden las líneas quedan en solo lectura; entregada o cancelada, ya no se cambia nada.
+- **Inventario** (`/inventario`):
+  - ver el catálogo con código, nombre, existencia, mínimo y precio, y buscar por código o nombre;
+  - filtrar «Solo bajo mínimo» o «Incluir desactivados»; la búsqueda, los filtros y la página quedan en la URL (`/inventario?bajo_minimo=1`);
+  - los productos en su mínimo o por debajo llevan la etiqueta «Bajo mínimo», y los desactivados se ven atenuados;
+  - registrar un producto nuevo, que se abre en su detalle para registrar su primera entrada.
+- **Detalle del producto** (`/inventario/:id`):
+  - ver la existencia, el mínimo, el precio de venta y el costo de la última entrada;
+  - «Registrar entrada» con cantidad, costo unitario y una nota (proveedor, factura);
+  - «Ajustar por conteo» con lo contado y el motivo; antes de guardar dice la diferencia que se va a registrar;
+  - editar sus datos, y desactivarlo (pide confirmación) o reactivarlo;
+  - ver el historial de existencias: fecha, movimiento, cantidad con signo, lo que quedó, la nota o la orden, y quién lo registró.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
@@ -149,7 +160,7 @@ Reglas (`WorkOrderService`):
 
 ### Inventario
 
-En construcción (Sprint 3). Ya existen las tablas, los modelos, las reglas de existencia y [su API](#api); las pantallas llegan en las siguientes tareas.
+En construcción (Sprint 3). Ya existen las tablas, los modelos, las reglas de existencia, [su API](#api) y [sus pantallas](#qué-se-puede-hacer-hoy); falta elegir un producto del catálogo al agregar una línea a una orden.
 
 - **`products`**, el catálogo de repuestos:
   - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`). Solo admite letras y números, separados por un espacio, guion, punto o diagonal;
