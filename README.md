@@ -147,6 +147,23 @@ Reglas (`WorkOrderService`):
 - **El total** es la suma de cantidad × precio de cada línea, redondeada a 2 decimales con la mitad hacia arriba. Se calcula con `bcmath`, sin flotantes.
 - **Dos peticiones simultáneas no se saltan las reglas:** cada operación bloquea la fila que protege (el vehículo al crear, la orden al cambiarla) dentro de una transacción.
 
+### Inventario
+
+En construcción (Sprint 3). Ya existen las tablas y los modelos; las reglas de existencia, la API y las pantallas llegan en las siguientes tareas.
+
+- **`products`**, el catálogo de repuestos:
+  - código único, guardado sin espacios a los lados y en mayúsculas; conserva guiones y espacios internos (`FIL-123`, `90915 YZZD1`);
+  - nombre, descripción, unidad (pieza, litro…), costo de la última entrada, precio de venta y existencia mínima;
+  - `stock`, la existencia, que solo cambia junto con un movimiento y no se puede asignar desde un formulario;
+  - `is_active`: un producto con movimientos no se borra, se desactiva.
+- **`stock_movements`**, el historial de existencias:
+  - tipo (`entry` entrada, `adjustment` ajuste, `work_order_out` salida a orden o `work_order_return` devolución de orden), cantidad con signo y la existencia que quedó;
+  - costo unitario en las entradas, motivo, usuario y fecha;
+  - la orden y la línea de donde salió o a donde volvió la pieza. Si la línea se quita, el movimiento conserva la orden;
+  - **no se edita ni se borra:** un error se corrige con otro movimiento. Por eso no se puede borrar un producto, un usuario ni una orden con movimientos.
+- **`work_order_items.product_id`**: el producto de una línea de repuesto. Es opcional: la mano de obra y las piezas compradas para un vehículo en particular no lo llevan. No se puede borrar un producto usado en una orden.
+- **Existencia guardada y no calculada:** se lee sin sumar todo el historial, y como cambia en la misma transacción que su movimiento, siempre coincide con la suma de los movimientos.
+
 ## Backend
 
 ```bash
@@ -307,6 +324,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |
 | `Enums`           | Valores fijos de una columna, como el estado de una orden          |
+| `Support`         | Reglas sin estado del módulo, como normalizar una placa o un código |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
 Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
