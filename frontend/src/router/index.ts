@@ -4,6 +4,8 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import ClientDetailView from '@/views/ClientDetailView.vue'
 import ClientsView from '@/views/ClientsView.vue'
 import LoginView from '@/views/LoginView.vue'
+import ProductDetailView from '@/views/ProductDetailView.vue'
+import ProductsView from '@/views/ProductsView.vue'
 import VehicleRecordView from '@/views/VehicleRecordView.vue'
 import WorkOrderDetailView from '@/views/WorkOrderDetailView.vue'
 import WorkOrdersView from '@/views/WorkOrdersView.vue'
@@ -71,6 +73,19 @@ const router = createRouter({
           component: WorkOrderDetailView,
           props: idProp,
           meta: { title: 'Orden de trabajo', module: 'orders' },
+        },
+        {
+          path: 'inventario',
+          name: 'products',
+          component: ProductsView,
+          meta: { title: 'Inventario', module: 'inventory' },
+        },
+        {
+          path: 'inventario/:id(\\d+)',
+          name: 'product-detail',
+          component: ProductDetailView,
+          props: idProp,
+          meta: { title: 'Producto', module: 'inventory' },
         },
       ],
     },

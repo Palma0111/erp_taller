@@ -34,6 +34,11 @@ export const icons = {
   'chevron-left': ['M15 6l-6 6 6 6'],
   'chevron-right': ['M9 6l6 6-6 6'],
   logout: ['M14 4h5v16h-5', 'M10 8l-4 4 4 4', 'M6 12h10'],
+  // Entrada de piezas: flecha que baja a una bandeja.
+  'stock-in': ['M12 3v11', 'M7.5 9.5L12 14l4.5-4.5', 'M4 14v6h16v-6'],
+  // Ajuste por conteo: lista con marcas.
+  'stock-count': ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4 6l1 1 2-2', 'M4 12l1 1 2-2', 'M4 18l1 1 2-2'],
+  power: ['M12 3v8', 'M7 6.3a7.5 7.5 0 1 0 10 0'],
 } as const satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof icons
