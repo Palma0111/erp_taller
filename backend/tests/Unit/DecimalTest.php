@@ -39,4 +39,36 @@ class DecimalTest extends TestCase
     {
         $this->assertSame('0.00', Decimal::sum([]));
     }
+
+    /**
+     * @return iterable<string, array{string|int|float, string}>
+     */
+    public static function normalizable(): iterable
+    {
+        yield 'texto con un decimal' => ['1.5', '1.50'];
+        yield 'entero' => [3, '3.00'];
+        yield 'flotante' => [0.25, '0.25'];
+        yield 'negativo' => ['-2', '-2.00'];
+        yield 'ya normalizado' => ['24.99', '24.99'];
+    }
+
+    #[DataProvider('normalizable')]
+    public function test_normalize_keeps_two_decimals(string|int|float $value, string $expected): void
+    {
+        $this->assertSame($expected, Decimal::normalize($value));
+    }
+
+    public function test_add_and_subtract_are_exact(): void
+    {
+        $this->assertSame('0.30', Decimal::add('0.10', '0.20'));
+        $this->assertSame('-1.25', Decimal::subtract('2.00', '3.25'));
+        $this->assertSame('99999999.99', Decimal::add('99999999.98', '0.01'));
+    }
+
+    public function test_compare_orders_values(): void
+    {
+        $this->assertSame(-1, Decimal::compare('1.99', '2.00'));
+        $this->assertSame(0, Decimal::compare('2.00', '2'));
+        $this->assertSame(1, Decimal::compare('0.01', '-5.00'));
+    }
 }
