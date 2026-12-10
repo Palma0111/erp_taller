@@ -50,7 +50,26 @@ class AuthApiTest extends TestCase
         $this->login(['email' => 'ana@taller.test', 'password' => self::PASSWORD])
             ->assertOk()
             ->assertExactJson([
-                'data' => ['id' => $this->user->id, 'name' => 'Ana Gómez', 'email' => 'ana@taller.test'],
+                'data' => [
+                    'id' => $this->user->id,
+                    'name' => 'Ana Gómez',
+                    'email' => 'ana@taller.test',
+                    'role' => 'admin',
+                    'role_label' => 'Administrador',
+                    'permissions' => [
+                        'clients.manage',
+                        'vehicles.manage',
+                        'work_orders.manage',
+                        'work_orders.diagnose',
+                        'work_orders.progress',
+                        'work_orders.close',
+                        'work_orders.items',
+                        'products.manage',
+                        'stock.manage',
+                        'settings.manage',
+                        'users.manage',
+                    ],
+                ],
             ]);
 
         $this->assertAuthenticatedAs($this->user, 'web');
@@ -161,7 +180,26 @@ class AuthApiTest extends TestCase
         $this->getJson('/api/auth/me')
             ->assertOk()
             ->assertExactJson([
-                'data' => ['id' => $this->user->id, 'name' => 'Ana Gómez', 'email' => 'ana@taller.test'],
+                'data' => [
+                    'id' => $this->user->id,
+                    'name' => 'Ana Gómez',
+                    'email' => 'ana@taller.test',
+                    'role' => 'admin',
+                    'role_label' => 'Administrador',
+                    'permissions' => [
+                        'clients.manage',
+                        'vehicles.manage',
+                        'work_orders.manage',
+                        'work_orders.diagnose',
+                        'work_orders.progress',
+                        'work_orders.close',
+                        'work_orders.items',
+                        'products.manage',
+                        'stock.manage',
+                        'settings.manage',
+                        'users.manage',
+                    ],
+                ],
             ]);
     }
 

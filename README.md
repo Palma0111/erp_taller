@@ -97,7 +97,7 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 | Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
 
 Lo que todavía falta en la base y qué módulo lo resuelve:
-- **Roles:** hoy todos los usuarios pueden hacer todo, y solo se crean con `php artisan users:create` → Configuración y usuarios.
+- **Usuarios desde la interfaz:** los [roles](#roles-y-permisos) ya existen, pero los usuarios solo se crean con `php artisan users:create` → Configuración y usuarios.
 - **Datos del taller** (nombre, NIT, NRC, dirección, giro) → Configuración y usuarios.
 - **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
 
@@ -227,10 +227,32 @@ Comprobaciones rápidas:
 No hay usuarios de ejemplo ni contraseñas en el repositorio. Crea cada usuario desde la terminal:
 
 ```bash
-php artisan users:create
+php artisan users:create                       # administrador
+php artisan users:create --role=reception      # o mechanic, inventory_manager
 ```
 
-El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres.
+El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres. Sin `--role` crea un administrador.
+
+Un usuario desactivado no puede iniciar sesión, y si tenía una sesión abierta, se cierra en su siguiente petición.
+
+### Roles y permisos
+
+Cada usuario tiene uno de cuatro roles fijos. Ver cualquier módulo no pide permiso; lo que modifica datos sí:
+
+| Acción | Administrador | Recepción | Mecánico | Encargado de inventario |
+|---|:-:|:-:|:-:|:-:|
+| Ver Panel, clientes, vehículos, órdenes e inventario | ✅ | ✅ | ✅ | ✅ |
+| Crear, editar y dar de baja clientes y vehículos | ✅ | ✅ | — | — |
+| Abrir órdenes; editar la falla y la fecha prometida | ✅ | ✅ | — | — |
+| Editar el diagnóstico y las notas | ✅ | ✅ | ✅ | — |
+| Iniciar y terminar órdenes | ✅ | ✅ | ✅ | — |
+| Entregar y cancelar órdenes | ✅ | ✅ | — | — |
+| Agregar, editar y quitar líneas | ✅ | ✅ | — | — |
+| Crear, editar, desactivar y reactivar productos | ✅ | — | — | ✅ |
+| Registrar entradas y ajustes por conteo | ✅ | — | — | ✅ |
+| Datos del taller y usuarios | ✅ | — | — | — |
+
+La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
 
 La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 - El frontend y la API deben abrirse con el mismo host: `localhost` en ambos. Si uno usa `localhost` y el otro `127.0.0.1`, la cookie no se comparte.
@@ -284,13 +306,13 @@ Las pruebas viven junto al código que prueban, en carpetas `__tests__` con arch
 
 ## API
 
-Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
+Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Ver no pide permiso; lo que modifica datos pide el del [rol](#roles-y-permisos) del usuario. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
 
 | Método   | Ruta                           | Descripción                                   |
 |----------|--------------------------------|-----------------------------------------------|
 | `POST`   | `/auth/login`                  | Iniciar sesión con `email` y `password`; máximo 5 intentos por minuto |
 | `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
-| `GET`    | `/auth/me`                     | Usuario de la sesión                          |
+| `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
 | `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
@@ -360,7 +382,8 @@ Códigos HTTP que usa la API:
 | `201`  | Recurso creado                                             |
 | `204`  | Recurso eliminado o sesión cerrada                         |
 | `400`  | Login fuera del frontend, sin cookie de sesión (`SESSION_UNAVAILABLE`) |
-| `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
+| `401`  | Sin sesión (`UNAUTHENTICATED`), o la cuenta se desactivó con la sesión abierta (`ACCOUNT_DISABLED`) |
+| `403`  | El rol no permite la acción (`FORBIDDEN`); si el mecánico cambia algo más que el diagnóstico y las notas, `details` dice qué campo. Al iniciar sesión, una cuenta desactivada (`ACCOUNT_DISABLED`) |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
 | `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
@@ -378,6 +401,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 |-------------------|-------------------------------------------------------------------|
 | `Http/Controllers` | Recibe la petición y delega; sin consultas ni reglas de negocio  |
 | `Http/Requests`   | Validación y normalización de la entrada (Form Requests)          |
+| `Http/Middleware` | Filtros de la petición del módulo, como rechazar a un usuario desactivado |
 | `Services`        | Reglas de negocio; no conoce la petición HTTP                     |
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |

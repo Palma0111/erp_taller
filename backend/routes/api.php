@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\Enums\Permission;
 use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
@@ -21,14 +22,18 @@ Route::prefix('auth')->name('auth.')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
-        Route::get('me', [AuthController::class, 'me'])->name('me');
+        Route::get('me', [AuthController::class, 'me'])->middleware('active')->name('me');
     });
 });
 
 /*
-| Rutas de negocio: todas exigen sesión. Sin ella responden 401 UNAUTHENTICATED.
+| Rutas de negocio: todas exigen sesión. Sin ella responden 401 UNAUTHENTICATED;
+| un usuario desactivado, 401 ACCOUNT_DISABLED.
+|
+| Ver no pide permiso. Lo que modifica datos pide el suyo con ->can(): sin él
+| responde 403 FORBIDDEN. La matriz de permisos vive en Role::permissions().
 */
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     /*
     | En los módulos, la actualización es solo PUT (reemplazo completo); no se
     | expone PATCH. Los ids de ruta son numéricos.
@@ -39,8 +44,10 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::apiResource('clients', ClientController::class)
         ->except('update')
+        ->middlewareFor(['store', 'destroy'], 'can:'.Permission::ClientsManage->value)
         ->whereNumber('client');
     Route::put('clients/{client}', [ClientController::class, 'update'])
+        ->can(Permission::ClientsManage->value)
         ->whereNumber('client')
         ->name('clients.update');
 
@@ -53,26 +60,37 @@ Route::middleware('auth:sanctum')->group(function () {
         ->name('vehicles.search');
     Route::apiResource('vehicles', VehicleController::class)
         ->except('update')
+        ->middlewareFor(['store', 'destroy'], 'can:'.Permission::VehiclesManage->value)
         ->whereNumber('vehicle');
     Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])
+        ->can(Permission::VehiclesManage->value)
         ->whereNumber('vehicle')
         ->name('vehicles.update');
 
     /*
     | Módulo de órdenes de trabajo
     | No hay DELETE: las órdenes se cancelan con un cambio de estado.
+    | Editar pide al menos el permiso de diagnóstico: quien solo tiene ese
+    | permiso cambia el diagnóstico y las notas, nada más (lo revisa el
+    | controlador). El permiso de un cambio de estado depende del estado al que va.
     */
     Route::prefix('work-orders')->name('work-orders.')->whereNumber(['workOrder', 'item'])->group(function () {
         Route::get('/', [WorkOrderController::class, 'index'])->name('index');
-        Route::post('/', [WorkOrderController::class, 'store'])->name('store');
+        Route::post('/', [WorkOrderController::class, 'store'])
+            ->can(Permission::WorkOrdersManage->value)
+            ->name('store');
         Route::get('{workOrder}', [WorkOrderController::class, 'show'])->name('show');
-        Route::put('{workOrder}', [WorkOrderController::class, 'update'])->name('update');
+        Route::put('{workOrder}', [WorkOrderController::class, 'update'])
+            ->can(Permission::WorkOrdersDiagnose->value)
+            ->name('update');
         Route::post('{workOrder}/status', [WorkOrderController::class, 'changeStatus'])->name('status');
 
         // Las líneas responden con la orden completa, para devolver el total recalculado.
-        Route::post('{workOrder}/items', [WorkOrderItemController::class, 'store'])->name('items.store');
-        Route::put('{workOrder}/items/{item}', [WorkOrderItemController::class, 'update'])->name('items.update');
-        Route::delete('{workOrder}/items/{item}', [WorkOrderItemController::class, 'destroy'])->name('items.destroy');
+        Route::middleware('can:'.Permission::WorkOrdersItems->value)->group(function () {
+            Route::post('{workOrder}/items', [WorkOrderItemController::class, 'store'])->name('items.store');
+            Route::put('{workOrder}/items/{item}', [WorkOrderItemController::class, 'update'])->name('items.update');
+            Route::delete('{workOrder}/items/{item}', [WorkOrderItemController::class, 'destroy'])->name('items.destroy');
+        });
     });
 
     /*
@@ -82,12 +100,18 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::prefix('products')->name('products.')->whereNumber('product')->group(function () {
         Route::get('/', [ProductController::class, 'index'])->name('index');
-        Route::post('/', [ProductController::class, 'store'])->name('store');
+        Route::post('/', [ProductController::class, 'store'])
+            ->can(Permission::ProductsManage->value)
+            ->name('store');
         Route::get('{product}', [ProductController::class, 'show'])->name('show');
-        Route::put('{product}', [ProductController::class, 'update'])->name('update');
+        Route::put('{product}', [ProductController::class, 'update'])
+            ->can(Permission::ProductsManage->value)
+            ->name('update');
 
-        Route::post('{product}/entries', [ProductStockController::class, 'storeEntry'])->name('entries.store');
-        Route::post('{product}/adjustments', [ProductStockController::class, 'storeAdjustment'])->name('adjustments.store');
+        Route::middleware('can:'.Permission::StockManage->value)->group(function () {
+            Route::post('{product}/entries', [ProductStockController::class, 'storeEntry'])->name('entries.store');
+            Route::post('{product}/adjustments', [ProductStockController::class, 'storeAdjustment'])->name('adjustments.store');
+        });
         Route::get('{product}/movements', [ProductStockController::class, 'movements'])->name('movements.index');
     });
 });
