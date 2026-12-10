@@ -5,6 +5,7 @@ namespace App\Modules\WorkOrders\Services;
 use App\Modules\Inventory\Exceptions\InsufficientStockException;
 use App\Modules\Inventory\Exceptions\ProductInactiveException;
 use App\Modules\Inventory\Exceptions\ProductNotFoundException;
+use App\Modules\Inventory\Models\Product;
 use App\Modules\Inventory\Services\StockService;
 use App\Modules\Vehicles\Exceptions\VehicleNotFoundException;
 use App\Modules\Vehicles\Repositories\VehicleRepository;
@@ -195,7 +196,7 @@ class WorkOrderService
                     throw new LaborItemWithProductException;
                 }
 
-                $this->stock->lockForNewItem((int) $productId);
+                $attributes = $this->withProductDefaults($attributes, $this->stock->lockForNewItem((int) $productId));
             }
 
             $item = $this->orders->createItem($order, $attributes);
@@ -229,6 +230,10 @@ class WorkOrderService
 
             $this->assertProductUnchanged($item, $attributes);
             unset($attributes['product_id']);
+
+            if ($item->product_id !== null) {
+                $attributes = $this->withProductDefaults($attributes, $item->product);
+            }
 
             $previousQuantity = $item->quantity;
             $item = $this->orders->updateItem($item, $attributes);
@@ -300,6 +305,21 @@ class WorkOrderService
         if ($item->product_id !== null && $type !== WorkOrderItemType::Part) {
             throw new ItemProductLockedException($item->id);
         }
+    }
+
+    /**
+     * Una línea del catálogo sin descripción o sin precio toma los del producto.
+     * Si se envían, se respetan: por ejemplo, un descuento.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function withProductDefaults(array $attributes, Product $product): array
+    {
+        $attributes['description'] ??= $product->name;
+        $attributes['unit_price'] ??= $product->price;
+
+        return $attributes;
     }
 
     private function typeOf(WorkOrderItemType|string|null $type): ?WorkOrderItemType

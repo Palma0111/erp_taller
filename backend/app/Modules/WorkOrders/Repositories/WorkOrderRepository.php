@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 class WorkOrderRepository
 {
     /** Relaciones que acompañan al detalle de una orden. */
-    private const DETAIL_RELATIONS = ['vehicle', 'client', 'creator', 'items'];
+    private const DETAIL_RELATIONS = ['vehicle', 'client', 'creator', 'items.product'];
 
     /**
      * De la más reciente a la más antigua. Las líneas se cargan (una consulta
