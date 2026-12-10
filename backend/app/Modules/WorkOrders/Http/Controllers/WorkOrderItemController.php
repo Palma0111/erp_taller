@@ -7,6 +7,7 @@ use App\Modules\WorkOrders\Http\Requests\SaveWorkOrderItemRequest;
 use App\Modules\WorkOrders\Http\Resources\WorkOrderResource;
 use App\Modules\WorkOrders\Services\WorkOrderService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
@@ -19,7 +20,7 @@ class WorkOrderItemController extends Controller
 
     public function store(SaveWorkOrderItemRequest $request, int $workOrder): JsonResponse
     {
-        $this->orders->addItem($workOrder, $request->validated());
+        $this->orders->addItem($workOrder, $request->validated(), $request->user()->id);
 
         return WorkOrderResource::make($this->orders->get($workOrder))
             ->response()
@@ -28,14 +29,14 @@ class WorkOrderItemController extends Controller
 
     public function update(SaveWorkOrderItemRequest $request, int $workOrder, int $item): WorkOrderResource
     {
-        $this->orders->updateItem($workOrder, $item, $request->validated());
+        $this->orders->updateItem($workOrder, $item, $request->validated(), $request->user()->id);
 
         return WorkOrderResource::make($this->orders->get($workOrder));
     }
 
-    public function destroy(int $workOrder, int $item): WorkOrderResource
+    public function destroy(Request $request, int $workOrder, int $item): WorkOrderResource
     {
-        $this->orders->removeItem($workOrder, $item);
+        $this->orders->removeItem($workOrder, $item, $request->user()->id);
 
         return WorkOrderResource::make($this->orders->get($workOrder));
     }

@@ -2,10 +2,17 @@
 
 namespace App\Modules\WorkOrders\Services;
 
+use App\Modules\Inventory\Exceptions\InsufficientStockException;
+use App\Modules\Inventory\Exceptions\ProductInactiveException;
+use App\Modules\Inventory\Exceptions\ProductNotFoundException;
+use App\Modules\Inventory\Services\StockService;
 use App\Modules\Vehicles\Exceptions\VehicleNotFoundException;
 use App\Modules\Vehicles\Repositories\VehicleRepository;
+use App\Modules\WorkOrders\Enums\WorkOrderItemType;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Exceptions\InvalidWorkOrderTransitionException;
+use App\Modules\WorkOrders\Exceptions\ItemProductLockedException;
+use App\Modules\WorkOrders\Exceptions\LaborItemWithProductException;
 use App\Modules\WorkOrders\Exceptions\MileageBelowVehicleException;
 use App\Modules\WorkOrders\Exceptions\VehicleHasOpenWorkOrderException;
 use App\Modules\WorkOrders\Exceptions\WorkOrderClosedException;
@@ -24,6 +31,10 @@ use Illuminate\Support\Facades\DB;
  * Las operaciones que leen y luego escriben bloquean la fila que protegen
  * (el vehículo al crear, la orden al cambiarla) para que dos peticiones
  * simultáneas no se salten una regla.
+ *
+ * Los repuestos del catálogo mueven el inventario: salen al agregar la línea
+ * y vuelven al quitarla o al cancelar la orden. La orden se bloquea primero y
+ * el producto después, siempre en la misma transacción.
  */
 class WorkOrderService
 {
@@ -31,11 +42,12 @@ class WorkOrderService
     private const EDITABLE_FIELDS = ['reported_issue', 'diagnosis', 'notes', 'promised_at'];
 
     /** Campos de una línea. */
-    private const ITEM_FIELDS = ['type', 'description', 'quantity', 'unit_price'];
+    private const ITEM_FIELDS = ['type', 'product_id', 'description', 'quantity', 'unit_price'];
 
     public function __construct(
         private readonly WorkOrderRepository $orders,
         private readonly VehicleRepository $vehicles,
+        private readonly StockService $stock,
     ) {}
 
     /**
@@ -124,14 +136,16 @@ class WorkOrderService
     }
 
     /**
-     * Pasa la orden a otro estado y guarda la fecha del cambio.
+     * Pasa la orden a otro estado y guarda la fecha del cambio. Al cancelarla,
+     * sus repuestos del catálogo vuelven al inventario; las líneas se quedan
+     * en la orden como historial.
      *
      * @throws WorkOrderNotFoundException
      * @throws InvalidWorkOrderTransitionException
      */
-    public function changeStatus(int $id, WorkOrderStatus $target): WorkOrder
+    public function changeStatus(int $id, WorkOrderStatus $target, int $userId): WorkOrder
     {
-        $order = DB::transaction(function () use ($id, $target): WorkOrder {
+        $order = DB::transaction(function () use ($id, $target, $userId): WorkOrder {
             $order = $this->lockOrder($id);
 
             if (! $order->status->canTransitionTo($target)) {
@@ -144,6 +158,10 @@ class WorkOrderService
                 $attributes[$column] = now();
             }
 
+            if ($target === WorkOrderStatus::Cancelled) {
+                $this->returnStock($order, $userId);
+            }
+
             $this->orders->update($order, $attributes);
 
             return $order;
@@ -153,48 +171,140 @@ class WorkOrderService
     }
 
     /**
+     * Agrega una línea. Si es un repuesto del catálogo, lo saca del inventario;
+     * si no alcanza la existencia, la línea no se agrega.
+     *
      * @param  array<string, mixed>  $data
      *
      * @throws WorkOrderNotFoundException
      * @throws WorkOrderItemsLockedException
+     * @throws LaborItemWithProductException
+     * @throws ProductNotFoundException
+     * @throws ProductInactiveException
+     * @throws InsufficientStockException
      */
-    public function addItem(int $orderId, array $data): WorkOrderItem
+    public function addItem(int $orderId, array $data, int $userId): WorkOrderItem
     {
-        return DB::transaction(function () use ($orderId, $data): WorkOrderItem {
+        return DB::transaction(function () use ($orderId, $data, $userId): WorkOrderItem {
             $order = $this->lockOrderForItemChanges($orderId);
+            $attributes = $this->itemAttributes($data);
+            $productId = $attributes['product_id'] ?? null;
 
-            return $this->orders->createItem($order, $this->itemAttributes($data));
+            if ($productId !== null) {
+                if ($this->typeOf($attributes['type'] ?? null) !== WorkOrderItemType::Part) {
+                    throw new LaborItemWithProductException;
+                }
+
+                $this->stock->lockForNewItem((int) $productId);
+            }
+
+            $item = $this->orders->createItem($order, $attributes);
+
+            if ($productId !== null) {
+                $this->stock->takeForItem($item, $userId);
+            }
+
+            return $item;
         });
     }
 
     /**
+     * Cambia una línea. Si es del catálogo, saca o devuelve la diferencia de
+     * cantidad; su producto y su tipo no cambian.
+     *
      * @param  array<string, mixed>  $data
      *
      * @throws WorkOrderNotFoundException
      * @throws WorkOrderItemNotFoundException
      * @throws WorkOrderItemsLockedException
+     * @throws ItemProductLockedException
+     * @throws InsufficientStockException
      */
-    public function updateItem(int $orderId, int $itemId, array $data): WorkOrderItem
+    public function updateItem(int $orderId, int $itemId, array $data, int $userId): WorkOrderItem
     {
-        return DB::transaction(function () use ($orderId, $itemId, $data): WorkOrderItem {
+        return DB::transaction(function () use ($orderId, $itemId, $data, $userId): WorkOrderItem {
             $order = $this->lockOrderForItemChanges($orderId);
+            $item = $this->item($order, $itemId);
+            $attributes = $this->itemAttributes($data);
 
-            return $this->orders->updateItem($this->item($order, $itemId), $this->itemAttributes($data));
+            $this->assertProductUnchanged($item, $attributes);
+            unset($attributes['product_id']);
+
+            $previousQuantity = $item->quantity;
+            $item = $this->orders->updateItem($item, $attributes);
+
+            if ($item->product_id !== null) {
+                $this->stock->changeItemQuantity($item, $previousQuantity, $userId);
+            }
+
+            return $item;
         });
     }
 
     /**
+     * Quita una línea. Si es del catálogo, su repuesto vuelve al inventario.
+     *
      * @throws WorkOrderNotFoundException
      * @throws WorkOrderItemNotFoundException
      * @throws WorkOrderItemsLockedException
      */
-    public function removeItem(int $orderId, int $itemId): void
+    public function removeItem(int $orderId, int $itemId, int $userId): void
     {
-        DB::transaction(function () use ($orderId, $itemId): void {
+        DB::transaction(function () use ($orderId, $itemId, $userId): void {
             $order = $this->lockOrderForItemChanges($orderId);
+            $item = $this->item($order, $itemId);
 
-            $this->orders->deleteItem($this->item($order, $itemId));
+            if ($item->product_id !== null) {
+                $this->stock->returnItem($item, $userId);
+            }
+
+            $this->orders->deleteItem($item);
         });
+    }
+
+    /** Devuelve al inventario los repuestos del catálogo de la orden. */
+    private function returnStock(WorkOrder $order, int $userId): void
+    {
+        $items = $this->orders->itemsWithProduct($order);
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $this->stock->lockProducts($items->pluck('product_id')->all());
+
+        foreach ($items as $item) {
+            $this->stock->returnItem($item, $userId);
+        }
+    }
+
+    /**
+     * Una línea del catálogo no cambia de producto ni pasa a mano de obra, y
+     * una línea sin producto no pasa a tenerlo.
+     *
+     * @param  array<string, mixed>  $attributes
+     *
+     * @throws ItemProductLockedException
+     */
+    private function assertProductUnchanged(WorkOrderItem $item, array $attributes): void
+    {
+        if (array_key_exists('product_id', $attributes)) {
+            // Desde la API puede llegar como texto.
+            $requested = $attributes['product_id'] === null ? null : (int) $attributes['product_id'];
+
+            if ($requested !== $item->product_id) {
+                throw new ItemProductLockedException($item->id);
+            }
+        }
+
+        $type = $this->typeOf($attributes['type'] ?? $item->type);
+        if ($item->product_id !== null && $type !== WorkOrderItemType::Part) {
+            throw new ItemProductLockedException($item->id);
+        }
+    }
+
+    private function typeOf(WorkOrderItemType|string|null $type): ?WorkOrderItemType
+    {
+        return is_string($type) ? WorkOrderItemType::tryFrom($type) : $type;
     }
 
     /**

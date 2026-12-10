@@ -32,11 +32,15 @@ class WorkOrderServiceTest extends TestCase
 
     private WorkOrderService $service;
 
+    /** Quien hace los cambios; lo exigen las operaciones que pueden mover inventario. */
+    private int $userId;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->service = $this->app->make(WorkOrderService::class);
+        $this->userId = User::factory()->create()->id;
     }
 
     // --- Crear -------------------------------------------------------------
@@ -176,7 +180,7 @@ class WorkOrderServiceTest extends TestCase
         $order = $this->orderIn($state);
         Carbon::setTestNow('2026-12-10 09:30:00');
 
-        $updated = $this->service->changeStatus($order->id, $target);
+        $updated = $this->service->changeStatus($order->id, $target, $this->userId);
 
         $this->assertSame($target, $updated->status);
         $this->assertSame('2026-12-10 09:30:00', $updated->{$column}?->format('Y-m-d H:i:s'));
@@ -208,7 +212,7 @@ class WorkOrderServiceTest extends TestCase
         $before = $order->fresh()->getAttributes();
 
         try {
-            $this->service->changeStatus($order->id, $target);
+            $this->service->changeStatus($order->id, $target, $this->userId);
             $this->fail('Se esperaba InvalidWorkOrderTransitionException.');
         } catch (InvalidWorkOrderTransitionException $e) {
             $this->assertSame(409, $e->status());
@@ -223,14 +227,14 @@ class WorkOrderServiceTest extends TestCase
 
         $this->expectExceptionMessage('Una orden recibida no puede pasar a entregada.');
 
-        $this->service->changeStatus($order->id, WorkOrderStatus::Delivered);
+        $this->service->changeStatus($order->id, WorkOrderStatus::Delivered, $this->userId);
     }
 
     public function test_change_status_fails_for_a_missing_order(): void
     {
         $this->expectException(WorkOrderNotFoundException::class);
 
-        $this->service->changeStatus(999_999, WorkOrderStatus::InProgress);
+        $this->service->changeStatus(999_999, WorkOrderStatus::InProgress, $this->userId);
     }
 
     // --- Editar ------------------------------------------------------------
@@ -295,14 +299,14 @@ class WorkOrderServiceTest extends TestCase
             'quantity' => '2',
             'unit_price' => '35.50',
             'work_order_id' => 999_999,
-        ]);
+        ], $this->userId);
         $this->assertSame($order->id, $item->work_order_id);
 
-        $this->service->updateItem($order->id, $item->id, ['quantity' => '1', 'unit_price' => '40']);
+        $this->service->updateItem($order->id, $item->id, ['quantity' => '1', 'unit_price' => '40'], $this->userId);
         $this->assertSame('1.00', $item->fresh()->quantity);
         $this->assertSame('40.00', $item->fresh()->unit_price);
 
-        $this->service->removeItem($order->id, $item->id);
+        $this->service->removeItem($order->id, $item->id, $this->userId);
         $this->assertDatabaseCount('work_order_items', 0);
     }
 
@@ -328,9 +332,9 @@ class WorkOrderServiceTest extends TestCase
                 'description' => 'Revisión',
                 'quantity' => 1,
                 'unit_price' => 1,
-            ]),
-            'editar' => fn () => $this->service->updateItem($order->id, $item->id, ['quantity' => 3]),
-            'quitar' => fn () => $this->service->removeItem($order->id, $item->id),
+            ], $this->userId),
+            'editar' => fn () => $this->service->updateItem($order->id, $item->id, ['quantity' => 3], $this->userId),
+            'quitar' => fn () => $this->service->removeItem($order->id, $item->id, $this->userId),
         ];
 
         foreach ($attempts as $name => $attempt) {
@@ -353,7 +357,7 @@ class WorkOrderServiceTest extends TestCase
 
         $this->expectException(WorkOrderItemNotFoundException::class);
 
-        $this->service->updateItem($order->id, $foreign->id, ['quantity' => 5]);
+        $this->service->updateItem($order->id, $foreign->id, ['quantity' => 5], $this->userId);
     }
 
     public function test_removing_a_missing_item_fails(): void
@@ -362,14 +366,14 @@ class WorkOrderServiceTest extends TestCase
 
         $this->expectException(WorkOrderItemNotFoundException::class);
 
-        $this->service->removeItem($order->id, 999_999);
+        $this->service->removeItem($order->id, 999_999, $this->userId);
     }
 
     public function test_item_changes_on_a_missing_order_fail(): void
     {
         $this->expectException(WorkOrderNotFoundException::class);
 
-        $this->service->addItem(999_999, ['type' => WorkOrderItemType::Labor, 'description' => 'x', 'quantity' => 1, 'unit_price' => 1]);
+        $this->service->addItem(999_999, ['type' => WorkOrderItemType::Labor, 'description' => 'x', 'quantity' => 1, 'unit_price' => 1], $this->userId);
     }
 
     // --- Ayudantes ---------------------------------------------------------
