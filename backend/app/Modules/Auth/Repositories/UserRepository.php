@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Repositories;
 
 use App\Models\User;
+use App\Modules\Auth\Enums\Role;
 
 /**
  * Acceso a datos de usuarios. No contiene reglas de negocio.
@@ -10,7 +11,7 @@ use App\Models\User;
 class UserRepository
 {
     /**
-     * @param  array{name: string, email: string, password: string}  $attributes
+     * @param  array{name: string, email: string, password: string, role: Role, is_active: bool}  $attributes
      */
     public function create(array $attributes): User
     {

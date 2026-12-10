@@ -155,6 +155,7 @@ class WorkOrdersSchemaTest extends TestCase
                 'name' => 'Recepción',
                 'email' => fake()->unique()->safeEmail(),
                 'password' => 'sin-uso',
+                'role' => 'reception',
                 'created_at' => now(),
                 'updated_at' => now(),
             ]),

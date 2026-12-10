@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\User;
+use App\Modules\Auth\Enums\Role;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -30,7 +31,35 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Administrador por defecto: puede hacer todo, como antes de los roles.
+            'role' => Role::Admin,
+            'is_active' => true,
         ];
+    }
+
+    public function role(Role $role): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => $role]);
+    }
+
+    public function reception(): static
+    {
+        return $this->role(Role::Reception);
+    }
+
+    public function mechanic(): static
+    {
+        return $this->role(Role::Mechanic);
+    }
+
+    public function inventoryManager(): static
+    {
+        return $this->role(Role::InventoryManager);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => ['is_active' => false]);
     }
 
     /**
