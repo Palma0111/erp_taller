@@ -22,13 +22,14 @@ El sistema se construye por módulos, en sprints:
 
 - **Sprint 1:** la base, con clientes, vehículos y la interfaz que los gestiona.
 - **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
+- **Sprint 3 (en curso):** inventario de repuestos, conectado a las órdenes. Los siguientes están en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
 | Clientes                | ✅ Disponible  | Registro, edición, baja y búsqueda de clientes por nombre o teléfono |
 | Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
 | Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
-| Inventario              | 🔜 Próximamente | Repuestos y existencias                                       |
+| Inventario              | 🚧 En curso     | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
 | Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
@@ -66,6 +67,30 @@ Las reglas que aplica el sistema:
 - El VIN es opcional; si se registra, debe ser único y tener 17 caracteres válidos.
 - Todos los mensajes, incluidos los errores, están en español.
 - Un vehículo solo puede tener una orden abierta (recibida o en proceso). Si ya tiene una, el sistema lo dice con su folio.
+
+## Hoja de ruta
+
+Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores:
+
+| Orden | Módulo | Qué entrega | Por qué va ahí |
+|-------|--------|-------------|----------------|
+| 1 · Sprint 3 | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
+| 2 | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y roles (administrador, recepción, mecánico). Primera versión del panel: órdenes por estado, atrasadas y entregadas en el mes | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
+| 3 | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
+| 4 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
+| 5 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
+| Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
+
+Lo que todavía falta en la base y qué módulo lo resuelve:
+- **Roles:** hoy todos los usuarios pueden hacer todo, y solo se crean con `php artisan users:create` → Configuración y usuarios.
+- **Datos del taller** (nombre, NIT, NRC, dirección, giro) → Configuración y usuarios.
+- **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
+
+Decisiones pendientes, a tomar antes del sprint que las necesita:
+- **Facturación electrónica:** si el taller ya emite DTE y con qué sistema. Si ya lo hace, podría bastar con exportar los datos.
+- **IVA:** si los precios de las líneas y del catálogo lo incluyen o se suma al cobrar.
+- **Mecánicos:** si registran sus tiempos ellos mismos o lo hace recepción.
+- **Licencia:** el repositorio todavía no tiene `LICENSE`; hay que decidirla antes de compartirlo.
 
 ## Requisitos
 
