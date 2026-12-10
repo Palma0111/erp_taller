@@ -97,7 +97,7 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 | Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
 
 Lo que todavía falta en la base y qué módulo lo resuelve:
-- **Usuarios desde la interfaz:** los [roles](#roles-y-permisos) ya existen, pero los usuarios solo se crean con `php artisan users:create` → Configuración y usuarios.
+- **Usuarios desde la interfaz:** los [roles](#roles-y-permisos) y [su API](#api) ya existen, pero todavía no hay pantallas; hoy se crean con `php artisan users:create` → Configuración y usuarios.
 - **Datos del taller** (nombre, NIT, NRC, dirección, giro) → Configuración y usuarios.
 - **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
 
@@ -235,6 +235,12 @@ El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, 
 
 Un usuario desactivado no puede iniciar sesión, y si tenía una sesión abierta, se cierra en su siguiente petición.
 
+Reglas de los usuarios (`UserService`):
+- No se borran, porque las órdenes y los movimientos guardan quién los registró: se desactivan y se pueden reactivar.
+- El correo se guarda en minúsculas y no se repite. La contraseña tiene al menos 8 caracteres, la misma regla para el comando y para la API.
+- El administrador no puede desactivarse ni cambiarse el rol, y siempre queda al menos un administrador activo. Para que dos cambios simultáneos no dejen cero, la revisión bloquea las filas de los administradores activos.
+- Desactivar a un usuario o asignarle una contraseña nueva cierra todas sus sesiones. Cambiar la propia contraseña («Mi cuenta») cierra las demás y deja abierta la actual. Las sesiones se cierran borrando sus filas de `sessions`, porque `SESSION_DRIVER=database`.
+
 ### Roles y permisos
 
 Cada usuario tiene uno de cuatro roles fijos. Ver cualquier módulo no pide permiso; lo que modifica datos sí:
@@ -313,6 +319,12 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/auth/login`                  | Iniciar sesión con `email` y `password`; máximo 5 intentos por minuto |
 | `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
 | `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
+| `PUT`    | `/auth/password`               | Mi cuenta: cambiar la propia contraseña con `current_password`, `password` y `password_confirmation`; responde `204` |
+| `GET`    | `/users?search={texto}&include_inactive=1` | Usuarios, solo el administrador. Listado paginado por nombre; `search` busca por nombre o correo; sin `include_inactive`, solo los activos |
+| `POST`   | `/users`                       | Crear un usuario: `name`, `email`, `role`, `password` y `password_confirmation`; nace activo |
+| `GET`    | `/users/{id}`                  | Detalle de un usuario; nunca incluye la contraseña |
+| `PUT`    | `/users/{id}`                  | Reemplazar `name`, `email`, `role` e `is_active`; no hay `DELETE`, un usuario se desactiva |
+| `PUT`    | `/users/{id}/password`         | Asignar una contraseña nueva a otro usuario y cerrar sus sesiones |
 | `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
@@ -385,9 +397,9 @@ Códigos HTTP que usa la API:
 | `401`  | Sin sesión (`UNAUTHENTICATED`), o la cuenta se desactivó con la sesión abierta (`ACCOUNT_DISABLED`) |
 | `403`  | El rol no permite la acción (`FORBIDDEN`); si el mecánico cambia algo más que el diagnóstico y las notas, `details` dice qué campo. Al iniciar sesión, una cuenta desactivada (`ACCOUNT_DISABLED`) |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) o un usuario (`USER_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)) |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)) |
 | `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) o mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
