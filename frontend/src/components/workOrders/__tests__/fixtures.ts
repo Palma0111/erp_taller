@@ -51,6 +51,7 @@ export function workOrderItem(id: number, overrides: Partial<WorkOrderItem> = {}
     quantity: '1.50',
     unit_price: '1000.00',
     subtotal: '1500.00',
+    product: null,
     created_at: '2026-12-09T15:00:00+00:00',
     updated_at: '2026-12-09T15:00:00+00:00',
     ...overrides,
