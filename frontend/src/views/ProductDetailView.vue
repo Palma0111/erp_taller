@@ -10,6 +10,7 @@ import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -32,6 +33,9 @@ const props = defineProps<{
 }>()
 
 const toast = useToast()
+
+// Mover existencias pide stock.manage; cambiar los datos del producto, products.manage.
+const { can } = usePermissions()
 
 const { data: product, error: loadError, run: load } = useRequest(getProduct)
 const movements = useTemplateRef<InstanceType<typeof StockMovements>>('movements')
@@ -166,7 +170,7 @@ function askDeactivate(): void {
             <StockLevelBadge :product="product" class="record-status" />
           </h1>
         </div>
-        <div class="page-actions">
+        <div v-if="can('stock.manage')" class="page-actions">
           <button type="button" class="btn btn-primary" @click="open('entry')">
             <AppIcon name="stock-in" :size="18" />
             Registrar entrada
@@ -206,7 +210,7 @@ function askDeactivate(): void {
           <section class="panel" aria-labelledby="product-data-title">
             <header class="panel-header">
               <h2 id="product-data-title" class="panel-title">Datos del producto</h2>
-              <div class="d-flex gap-2">
+              <div v-if="can('products.manage')" class="d-flex gap-2">
                 <button
                   type="button"
                   class="btn btn-sm btn-outline-secondary"

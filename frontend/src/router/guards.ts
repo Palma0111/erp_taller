@@ -1,6 +1,20 @@
 import type { Ref } from 'vue'
 import type { NavigationGuardWithThis, RouteLocationRaw, Router } from 'vue-router'
-import type { User } from '@/types/auth'
+import type { Permission, User } from '@/types/auth'
+
+// Lo que cada ruta declara en meta. Vive aquí, junto a la guardia que lo lee.
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Título de la vista; se usa en la pestaña del navegador. */
+    title?: string
+    /** Módulo de la sidebar que queda marcado como activo. */
+    module?: string
+    /** Se ve sin sesión, como el login. Por defecto, toda ruta exige sesión. */
+    public?: boolean
+    /** Permiso que exige la ruta; sin él se muestra «Sin acceso». */
+    permission?: Permission
+  }
+}
 
 /** Ruta a la que se entra cuando no hay otra pedida, o la pedida no es válida. */
 export const HOME_PATH = '/'
@@ -27,9 +41,13 @@ export function loginLocation(redirect: string): RouteLocationRaw {
   return { name: 'login', query: { redirect } }
 }
 
+/** Página que explica que el rol no permite entrar a una ruta. */
+export const FORBIDDEN_ROUTE = 'forbidden'
+
 /**
  * Sin sesión, ninguna vista del ERP se muestra: se va al login. Con sesión,
- * el login no tiene sentido: se va a la ruta pedida o al inicio.
+ * el login no tiene sentido: se va a la ruta pedida o al inicio. Una ruta con
+ * meta.permission exige ese permiso; sin él se muestra «Sin acceso».
  */
 export function createAuthGuard(session: SessionState): NavigationGuardWithThis<undefined> {
   return async (to) => {
@@ -40,7 +58,14 @@ export function createAuthGuard(session: SessionState): NavigationGuardWithThis<
       return signedIn && to.name === 'login' ? safeRedirect(to.query.redirect) : true
     }
 
-    return signedIn ? true : loginLocation(to.fullPath)
+    if (!signedIn) return loginLocation(to.fullPath)
+
+    const permission = to.meta.permission
+    if (permission && !session.user.value?.permissions.includes(permission)) {
+      return { name: FORBIDDEN_ROUTE }
+    }
+
+    return true
   }
 }
 

@@ -1,9 +1,12 @@
 import type { IconName } from '@/components/ui/icons'
+import type { Permission } from '@/types/auth'
 
 interface NavigationItemBase {
   id: string
   label: string
   icon: IconName
+  /** Permiso para ver el módulo en el menú. Sin él, lo ven todos los roles. */
+  permission?: Permission
 }
 
 /** Módulo disponible: navega a su ruta. */
@@ -36,5 +39,11 @@ export const navigationItems: readonly NavigationItem[] = [
     status: 'available',
     routeName: 'products',
   },
-  { id: 'settings', label: 'Configuración', icon: 'settings', status: 'upcoming' },
+  {
+    id: 'settings',
+    label: 'Configuración',
+    icon: 'settings',
+    status: 'upcoming',
+    permission: 'settings.manage',
+  },
 ]

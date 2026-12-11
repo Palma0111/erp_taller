@@ -47,6 +47,16 @@ export function onUnauthenticated(handler: (() => void) | null): void {
   unauthenticatedHandler = handler
 }
 
+let forbiddenHandler: (() => void) | null = null
+
+/**
+ * Registra qué hacer cuando la API niega una acción (un 403). El error sigue
+ * llegando a quien hizo la petición, que muestra su mensaje.
+ */
+export function onForbidden(handler: (() => void) | null): void {
+  forbiddenHandler = handler
+}
+
 type RetriableConfig = InternalAxiosRequestConfig & { csrfRetried?: boolean }
 
 // Toda petición fallida se rechaza con un ApiError con mensaje en español.
@@ -70,6 +80,10 @@ http.interceptors.response.use(
 
       if (status === 401 && !EXPECTED_401_URLS.includes(config.url ?? '')) {
         unauthenticatedHandler?.()
+      }
+
+      if (status === 403) {
+        forbiddenHandler?.()
       }
     }
 

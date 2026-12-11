@@ -8,6 +8,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import WorkOrderDetailsForm from '@/components/workOrders/WorkOrderDetailsForm.vue'
 import WorkOrderItems from '@/components/workOrders/WorkOrderItems.vue'
 import WorkOrderStatusBadge from '@/components/workOrders/WorkOrderStatusBadge.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -26,6 +27,10 @@ const props = defineProps<{
 }>()
 
 const toast = useToast()
+
+// Editar pide work_orders.diagnose. Sin work_orders.manage solo se cambian el
+// diagnóstico y las notas. Los cambios de estado ya vienen filtrados por la API.
+const { can } = usePermissions()
 
 const { data: order, error: loadError, run: load } = useRequest(getWorkOrder)
 
@@ -159,7 +164,7 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
             <header class="panel-header">
               <h2 id="work-title" class="panel-title">Trabajo</h2>
               <button
-                v-if="order.editable"
+                v-if="order.editable && can('work_orders.diagnose')"
                 type="button"
                 class="btn btn-sm btn-outline-secondary"
                 @click="openEdit"
@@ -271,6 +276,7 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
         <WorkOrderDetailsForm
           form-id="work-order-details-form"
           :order="order"
+          :diagnosis-only="!can('work_orders.manage')"
           :error="saveError"
           @submit="save"
         />
