@@ -41,7 +41,13 @@ El siguiente módulo es Configuración y usuarios, con la primera versión del P
 - **Iniciar sesión** (`/login`):
   - sin sesión no se ve ninguna vista del ERP, y al entrar se vuelve a la página pedida;
   - si la sesión vence a mitad del uso, se vuelve al login con un aviso;
-  - el usuario y «Cerrar sesión» están al pie de la barra lateral.
+  - el nombre, el rol, «Mi cuenta» y «Cerrar sesión» están al pie de la barra lateral.
+- **Cada rol ve solo lo que puede hacer** (ver [Roles y permisos](#roles-y-permisos)):
+  - los botones de acciones que su rol no permite no aparecen; ver los datos siempre se puede;
+  - el mecánico edita el diagnóstico y las notas de una orden; la falla y la fecha prometida se ven en solo lectura;
+  - si la API niega una acción (por ejemplo, porque el administrador cambió el rol a mitad del uso), se muestra su mensaje y los botones se actualizan con los permisos nuevos;
+  - una página que el rol no puede abrir muestra «Sin acceso» (`/sin-acceso`) en lugar de un error.
+- **Mi cuenta** (`/mi-cuenta`): ver tu nombre, correo y rol, y cambiar tu contraseña. Al cambiarla se cierran tus sesiones en otros equipos.
 - **Clientes** (`/clientes`):
   - ver el listado paginado y buscar por nombre o teléfono;
   - registrar, editar y eliminar clientes;
@@ -268,6 +274,8 @@ Cada usuario tiene uno de cuatro roles fijos. Ver cualquier módulo no pide perm
 | Datos del taller y usuarios | ✅ | — | — | — |
 
 La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
+
+En el frontend, `usePermissions().can('clients.manage')` consulta esa lista para mostrar u ocultar cada botón, y una ruta puede exigir un permiso con `meta.permission`. Los cambios de estado de una orden (`allowed_transitions`) ya vienen filtrados por la API según quién pregunta: el permiso que pide cada estado está en `WorkOrderStatus::permissionToMoveHere()`. Ocultar un botón no protege nada: la API vuelve a revisar cada acción.
 
 La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 - El frontend y la API deben abrirse con el mismo host: `localhost` en ambos. Si uno usa `localhost` y el otro `127.0.0.1`, la cookie no se comparte.

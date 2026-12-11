@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { page, product } from '@/components/inventory/__tests__/fixtures'
 import { createProduct, listProducts } from '@/services/products'
 import ProductsView from '../ProductsView.vue'
+import { signInAs } from '@/composables/__tests__/session'
 
 vi.mock('@/services/products', () => ({
   listProducts: vi.fn(),
@@ -39,6 +40,9 @@ async function setup(url = '/inventario') {
   await flushPromises()
   return { router, wrapper }
 }
+
+// Las acciones solo se muestran con sesión y permiso: se entra como administrador.
+beforeEach(() => signInAs('admin'))
 
 describe('ProductsView', () => {
   beforeEach(() => {

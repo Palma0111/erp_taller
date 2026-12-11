@@ -7,6 +7,7 @@ import { useToast } from '@/composables/useToast'
 import { ApiError } from '@/services/apiError'
 import { addWorkOrderItem, changeWorkOrderStatus, getWorkOrder, updateWorkOrder } from '@/services/workOrders'
 import WorkOrderDetailView from '../WorkOrderDetailView.vue'
+import { signInAs } from '@/composables/__tests__/session'
 
 vi.mock('@/services/workOrders', () => ({
   getWorkOrder: vi.fn(),
@@ -65,6 +66,9 @@ function dataValue(wrapper: Awaited<ReturnType<typeof mountDetail>>, label: stri
 function buttonByText(wrapper: Awaited<ReturnType<typeof mountDetail>>, text: string) {
   return wrapper.findAll('button').find((button) => button.text() === text)
 }
+
+// Las acciones solo se muestran con sesión y permiso: se entra como administrador.
+beforeEach(() => signInAs('admin'))
 
 describe('WorkOrderDetailView: datos', () => {
   beforeEach(() => {
