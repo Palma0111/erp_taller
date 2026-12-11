@@ -8,6 +8,9 @@ import ForbiddenView from '@/views/ForbiddenView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ProductDetailView from '@/views/ProductDetailView.vue'
 import ProductsView from '@/views/ProductsView.vue'
+import SettingsView from '@/views/settings/SettingsView.vue'
+import UsersView from '@/views/settings/UsersView.vue'
+import WorkshopSettingsView from '@/views/settings/WorkshopSettingsView.vue'
 import VehicleRecordView from '@/views/VehicleRecordView.vue'
 import WorkOrderDetailView from '@/views/WorkOrderDetailView.vue'
 import WorkOrdersView from '@/views/WorkOrdersView.vue'
@@ -77,6 +80,27 @@ const router = createRouter({
           component: ProductDetailView,
           props: idProp,
           meta: { title: 'Producto', module: 'inventory' },
+        },
+        {
+          // Solo el administrador: cada pestaña pide su permiso.
+          path: 'configuracion',
+          component: SettingsView,
+          meta: { module: 'settings' },
+          children: [
+            { path: '', redirect: { name: 'settings-workshop' } },
+            {
+              path: 'taller',
+              name: 'settings-workshop',
+              component: WorkshopSettingsView,
+              meta: { title: 'Datos del taller', permission: 'settings.manage' },
+            },
+            {
+              path: 'usuarios',
+              name: 'settings-users',
+              component: UsersView,
+              meta: { title: 'Usuarios', permission: 'users.manage' },
+            },
+          ],
         },
         {
           path: 'mi-cuenta',

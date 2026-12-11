@@ -14,6 +14,7 @@ async function mountAs(role: Role) {
       { path: '/clientes', name: 'clients', component: stub },
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/inventario', name: 'products', component: stub },
+      { path: '/configuracion/taller', name: 'settings-workshop', component: stub },
       { path: '/mi-cuenta', name: 'account', component: stub, meta: { module: 'account' } },
       { path: '/login', name: 'login', component: stub },
     ],

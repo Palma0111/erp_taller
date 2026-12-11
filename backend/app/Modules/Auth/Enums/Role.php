@@ -15,6 +15,17 @@ enum Role: string
     case Mechanic = 'mechanic';
     case InventoryManager = 'inventory_manager';
 
+    /** Qué hace el rol, en una línea, para elegirlo al crear un usuario. */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Admin => 'Todo el sistema, incluidos los datos del taller y los usuarios.',
+            self::Reception => 'Clientes, vehículos y órdenes: las abre, les agrega líneas, las entrega y las cancela.',
+            self::Mechanic => 'Diagnostica las órdenes y las inicia y termina.',
+            self::InventoryManager => 'Productos y existencias: entradas y ajustes por conteo.',
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {

@@ -34,7 +34,8 @@ El siguiente módulo es Configuración y usuarios, con la primera versión del P
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
+| Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
+| Panel                   | 🔜 Próximamente | Resumen del taller                                            |
 
 ### Qué se puede hacer hoy
 
@@ -81,6 +82,12 @@ El siguiente módulo es Configuración y usuarios, con la primera versión del P
   - «Ajustar por conteo» con lo contado y el motivo; antes de guardar dice la diferencia que se va a registrar;
   - editar sus datos, y desactivarlo (pide confirmación) o reactivarlo;
   - ver el historial de existencias: fecha, movimiento, cantidad con signo, lo que quedó, la nota o la orden, y quién lo registró.
+- **Configuración** (`/configuracion`), solo el administrador, en dos pestañas:
+  - **Datos del taller** (`/configuracion/taller`): ver y editar el nombre comercial, la razón social, el NIT, el NRC, el giro, la dirección, el teléfono y el correo. El NIT y el NRC se muestran con guiones (`0614-123456-102-3`, `123456-7`). Mientras no tenga nombre comercial, invita a llenarlos. Al pie dice quién los cambió por última vez;
+  - **Usuarios** (`/configuracion/usuarios`): listado con nombre, correo, rol y estado; buscar por nombre o correo e incluir los desactivados (la búsqueda y el filtro quedan en la URL);
+  - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
+  - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
+  - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
@@ -103,8 +110,6 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 | Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
 
 Lo que todavía falta en la base y qué módulo lo resuelve:
-- **Usuarios desde la interfaz:** los [roles](#roles-y-permisos) y [su API](#api) ya existen, pero todavía no hay pantallas; hoy se crean con `php artisan users:create` → Configuración y usuarios.
-- **Datos del taller en la interfaz:** ya existen [la tabla](#datos-del-taller) y [su API](#api), pero todavía no hay pantalla → Configuración y usuarios.
 - **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
 
 Decisiones pendientes, a tomar antes del sprint que las necesita:
@@ -239,7 +244,7 @@ Comprobaciones rápidas:
 
 ### Usuarios y sesión
 
-No hay usuarios de ejemplo ni contraseñas en el repositorio. Crea cada usuario desde la terminal:
+No hay usuarios de ejemplo ni contraseñas en el repositorio. El primer administrador se crea desde la terminal; los demás, desde la terminal o en Configuración → Usuarios:
 
 ```bash
 php artisan users:create                       # administrador
@@ -338,6 +343,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
 | `PUT`    | `/auth/password`               | Mi cuenta: cambiar la propia contraseña con `current_password`, `password` y `password_confirmation`; responde `204` |
 | `GET`    | `/users?search={texto}&include_inactive=1` | Usuarios, solo el administrador. Listado paginado por nombre; `search` busca por nombre o correo; sin `include_inactive`, solo los activos |
+| `GET`    | `/users/roles`                 | Los roles que se pueden asignar, con su nombre y qué hace cada uno (`value`, `label`, `description`) |
 | `POST`   | `/users`                       | Crear un usuario: `name`, `email`, `role`, `password` y `password_confirmation`; nace activo |
 | `GET`    | `/users/{id}`                  | Detalle de un usuario; nunca incluye la contraseña |
 | `PUT`    | `/users/{id}`                  | Reemplazar `name`, `email`, `role` e `is_active`; no hay `DELETE`, un usuario se desactiva |
