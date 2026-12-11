@@ -4,7 +4,6 @@ namespace App\Modules\WorkOrders\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Auth\Enums\Permission;
-use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Http\Requests\ChangeWorkOrderStatusRequest;
 use App\Modules\WorkOrders\Http\Requests\ListWorkOrdersRequest;
 use App\Modules\WorkOrders\Http\Requests\StoreWorkOrderRequest;
@@ -60,19 +59,8 @@ class WorkOrderController extends Controller
     public function changeStatus(ChangeWorkOrderStatusRequest $request, int $workOrder): WorkOrderResource
     {
         $status = $request->status();
-        Gate::authorize(self::permissionToMoveTo($status)->value);
+        Gate::authorize($status->permissionToMoveHere()->value);
 
         return WorkOrderResource::make($this->orders->changeStatus($workOrder, $status, $request->user()->id));
-    }
-
-    /** Iniciar y terminar es parte del trabajo; entregar y cancelar cierran la orden. */
-    private static function permissionToMoveTo(WorkOrderStatus $status): Permission
-    {
-        return match ($status) {
-            WorkOrderStatus::InProgress, WorkOrderStatus::Completed => Permission::WorkOrdersProgress,
-            WorkOrderStatus::Delivered, WorkOrderStatus::Cancelled => Permission::WorkOrdersClose,
-            // Nunca es un destino válido; la regla de transiciones lo rechaza.
-            WorkOrderStatus::Received => Permission::WorkOrdersManage,
-        };
     }
 }
