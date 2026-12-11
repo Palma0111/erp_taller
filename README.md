@@ -98,7 +98,7 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 
 Lo que todavía falta en la base y qué módulo lo resuelve:
 - **Usuarios desde la interfaz:** los [roles](#roles-y-permisos) y [su API](#api) ya existen, pero todavía no hay pantallas; hoy se crean con `php artisan users:create` → Configuración y usuarios.
-- **Datos del taller** (nombre, NIT, NRC, dirección, giro) → Configuración y usuarios.
+- **Datos del taller en la interfaz:** ya existen [la tabla](#datos-del-taller) y [su API](#api), pero todavía no hay pantalla → Configuración y usuarios.
 - **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
 
 Decisiones pendientes, a tomar antes del sprint que las necesita:
@@ -202,6 +202,15 @@ Reglas de existencia (`StockService`):
 - **Dos salidas simultáneas no comparten existencia:** cada operación bloquea la fila del producto, después de la de la orden. Al cancelar, los productos se bloquean en orden de id, para que dos cancelaciones con piezas en común no se bloqueen entre sí.
 - **Si algo falla, no queda nada a medias:** la línea, el movimiento y la existencia se guardan en la misma transacción.
 - **Catálogo de ejemplo:** `db:seed` crea 10 repuestos con su existencia inicial como entradas, a nombre del primer usuario. Algunos quedan en su mínimo o sin existencia, para probar los avisos.
+
+### Datos del taller
+
+`workshop_settings` guarda el nombre comercial, la razón social, el NIT, el NRC, el giro, la dirección, el teléfono y el correo del taller. El cobro y la factura los usarán.
+
+- **Es una sola fila, con id 1,** y la crea su migración. La API solo la lee y la reemplaza: no hay ruta para crear ni borrar, así que nunca hay dos. Si la fila faltara (por ejemplo, una tabla vaciada a mano), se vuelve a crear vacía. Mientras no tenga nombre comercial, el taller está sin configurar (`configured: false`).
+- **NIT y NRC se guardan solo con dígitos,** como los pide Hacienda en los DTE. Se aceptan escritos con guiones o espacios. El NIT tiene 14 dígitos, o 9 si es un DUI homologado; el NRC, de 2 a 8.
+- **`updated_by`** guarda quién los cambió por última vez; como en las órdenes, ese usuario no se puede borrar.
+- **Más adelante:** el logo llegará con el cobro, y el código de actividad económica, el departamento y el municipio que exige el DTE, con la facturación electrónica. Por ahora, el giro y la dirección son texto libre.
 
 ## Backend
 
@@ -325,6 +334,8 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/users/{id}`                  | Detalle de un usuario; nunca incluye la contraseña |
 | `PUT`    | `/users/{id}`                  | Reemplazar `name`, `email`, `role` e `is_active`; no hay `DELETE`, un usuario se desactiva |
 | `PUT`    | `/users/{id}/password`         | Asignar una contraseña nueva a otro usuario y cerrar sus sesiones |
+| `GET`    | `/settings/workshop`           | [Datos del taller](#datos-del-taller), para todos; `configured` dice si ya tiene nombre comercial y `updated_by`, quién los cambió |
+| `PUT`    | `/settings/workshop`           | Reemplazar los datos del taller; solo el administrador |
 | `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
@@ -421,7 +432,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Support`         | Reglas sin estado del módulo, como normalizar una placa o un código |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
-Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
+Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory` y `Settings` (datos del taller). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 
