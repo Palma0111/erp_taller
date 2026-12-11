@@ -11,6 +11,7 @@ async function mountAs(role: Role) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/', name: 'dashboard', component: stub },
       { path: '/clientes', name: 'clients', component: stub },
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/inventario', name: 'products', component: stub },
