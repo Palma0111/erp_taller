@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import AccountView from '@/views/AccountView.vue'
 import ClientDetailView from '@/views/ClientDetailView.vue'
 import ClientsView from '@/views/ClientsView.vue'
+import DashboardView from '@/views/DashboardView.vue'
 import ForbiddenView from '@/views/ForbiddenView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ProductDetailView from '@/views/ProductDetailView.vue'
@@ -34,7 +35,12 @@ const router = createRouter({
       path: '/',
       component: AppLayout,
       children: [
-        { path: '', redirect: { name: 'clients' } },
+        {
+          path: '',
+          name: 'dashboard',
+          component: DashboardView,
+          meta: { title: 'Panel', module: 'dashboard' },
+        },
         {
           path: 'clientes',
           name: 'clients',

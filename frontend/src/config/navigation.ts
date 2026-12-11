@@ -23,7 +23,7 @@ export interface UpcomingNavigationItem extends NavigationItemBase {
 export type NavigationItem = AvailableNavigationItem | UpcomingNavigationItem
 
 export const navigationItems: readonly NavigationItem[] = [
-  { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'upcoming' },
+  { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'available', routeName: 'dashboard' },
   { id: 'clients', label: 'Clientes', icon: 'users', status: 'available', routeName: 'clients' },
   {
     id: 'orders',
