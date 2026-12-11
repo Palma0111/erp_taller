@@ -43,7 +43,8 @@ export const navigationItems: readonly NavigationItem[] = [
     id: 'settings',
     label: 'Configuración',
     icon: 'settings',
-    status: 'upcoming',
+    status: 'available',
+    routeName: 'settings-workshop',
     permission: 'settings.manage',
   },
 ]
