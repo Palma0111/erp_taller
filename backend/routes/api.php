@@ -7,6 +7,7 @@ use App\Modules\Auth\Http\Controllers\UserController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
 use App\Modules\Inventory\Http\Controllers\ProductStockController;
+use App\Modules\Settings\Http\Controllers\WorkshopSettingsController;
 use App\Modules\Vehicles\Http\Controllers\VehicleController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderItemController;
@@ -56,6 +57,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::put('{user}', [UserController::class, 'update'])->name('update');
             Route::put('{user}/password', [UserController::class, 'setPassword'])->name('password');
         });
+
+    /*
+    | Datos del taller: una sola fila, que existe desde la migración. No hay
+    | POST ni DELETE.
+    */
+    Route::prefix('settings')->name('settings.')->group(function () {
+        Route::get('workshop', [WorkshopSettingsController::class, 'show'])->name('workshop.show');
+        Route::put('workshop', [WorkshopSettingsController::class, 'update'])
+            ->can(Permission::SettingsManage->value)
+            ->name('workshop.update');
+    });
 
     /*
     | Módulo de clientes
