@@ -292,6 +292,8 @@ La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 | `SANCTUM_STATEFUL_DOMAINS` | `localhost:5173`         | Orígenes que reciben la cookie de sesión         |
 | `SESSION_DOMAIN`           | `null`                   | Vacío en local; en producción, el dominio común  |
 
+`WORKSHOP_TIMEZONE` (por defecto `America/El_Salvador`) es la zona horaria del taller: define qué es «este mes» en el Panel. La base y la API siguen en UTC.
+
 Pruebas:
 
 ```bash
@@ -342,6 +344,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
 | `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
 | `PUT`    | `/auth/password`               | Mi cuenta: cambiar la propia contraseña con `current_password`, `password` y `password_confirmation`; responde `204` |
+| `GET`    | `/dashboard`                   | [Panel](#panel), para todos los roles: órdenes por estado, atrasadas, entregadas en el mes con su total y productos bajo el mínimo |
 | `GET`    | `/users?search={texto}&include_inactive=1` | Usuarios, solo el administrador. Listado paginado por nombre; `search` busca por nombre o correo; sin `include_inactive`, solo los activos |
 | `GET`    | `/users/roles`                 | Los roles que se pueden asignar, con su nombre y qué hace cada uno (`value`, `label`, `description`) |
 | `POST`   | `/users`                       | Crear un usuario: `name`, `email`, `role`, `password` y `password_confirmation`; nace activo |
@@ -361,7 +364,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
 | `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
 | `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
-| `GET`    | `/work-orders?status={estado}&vehicle_id={id}` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas |
+| `GET`    | `/work-orders?status={estado}&vehicle_id={id}&overdue=1` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas; `overdue=1` deja solo las [atrasadas](#panel) |
 | `POST`   | `/work-orders`                 | Abrir una orden con `vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
 | `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas, total y lo que se puede hacer |
 | `PUT`    | `/work-orders/{id}`            | Reemplazar falla, diagnóstico, notas y fecha prometida |
@@ -398,6 +401,27 @@ Sobre el inventario:
 - **Entradas y ajustes responden con el producto,** con su existencia nueva: `201`, o `200` si el conteo coincidía con la existencia y no se registró nada.
 - **Cada producto trae `low_stock`,** que dice si la existencia está en su mínimo o por debajo, para que el frontend no repita la regla.
 - **Cada movimiento del historial** trae su tipo, la cantidad con signo, la existencia que quedó, el usuario y, si salió o volvió de una orden, su `id` y su folio.
+
+### Panel
+
+`GET /dashboard` responde:
+
+```json
+{
+  "data": {
+    "work_orders": { "received": 3, "in_progress": 2, "completed": 1, "overdue": 1 },
+    "delivered_this_month": { "month": "2026-12", "count": 5, "total": "1234.50" },
+    "low_stock_products": 4,
+    "timezone": "America/El_Salvador"
+  }
+}
+```
+
+- **Por estado** cuenta las recibidas, en proceso y terminadas (por entregar). Un estado sin órdenes sale en 0.
+- **Atrasada** es una orden con fecha prometida anterior a este momento que todavía no se entrega ni se cancela. Una orden sin fecha prometida nunca está atrasada. `GET /work-orders?overdue=1` usa la misma regla.
+- **Entregadas en el mes** va del día 1 a las 00:00 al día 1 del mes siguiente, en la [zona horaria del taller](#backend). El total suma el de cada orden con la misma regla que su detalle: cada línea se redondea a 2 decimales y luego se suman.
+- **Bajo el mínimo** cuenta los productos activos en su mínimo o por debajo: los mismos que lista `GET /products?low_stock=1`.
+- **Son cuatro consultas fijas,** sin importar cuántas órdenes o productos haya.
 
 Los errores siempre tienen la misma forma:
 
@@ -446,7 +470,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Support`         | Reglas sin estado del módulo, como normalizar una placa o un código |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
-Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory` y `Settings` (datos del taller). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
+Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 

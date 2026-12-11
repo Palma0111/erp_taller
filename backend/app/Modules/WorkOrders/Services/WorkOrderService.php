@@ -58,11 +58,14 @@ class WorkOrderService
     ) {}
 
     /**
+     * Con overdue, solo las atrasadas en este momento: la misma regla que
+     * cuenta el Panel.
+     *
      * @return LengthAwarePaginator<int, WorkOrder>
      */
-    public function list(int $perPage, ?WorkOrderStatus $status = null, ?int $vehicleId = null): LengthAwarePaginator
+    public function list(int $perPage, ?WorkOrderStatus $status = null, ?int $vehicleId = null, bool $overdue = false): LengthAwarePaginator
     {
-        return $this->orders->paginate($perPage, $status, $vehicleId);
+        return $this->orders->paginate($perPage, $status, $vehicleId, $overdue ? Carbon::now() : null);
     }
 
     /**

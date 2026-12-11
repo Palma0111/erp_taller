@@ -27,7 +27,7 @@ class WorkOrderController extends Controller
     public function index(ListWorkOrdersRequest $request): AnonymousResourceCollection
     {
         return WorkOrderSummaryResource::collection(
-            $this->orders->list($request->perPage(), $request->status(), $request->vehicleId()),
+            $this->orders->list($request->perPage(), $request->status(), $request->vehicleId(), $request->overdue()),
         );
     }
 
