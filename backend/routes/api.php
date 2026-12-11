@@ -5,6 +5,7 @@ use App\Modules\Auth\Http\Controllers\AccountController;
 use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Auth\Http\Controllers\UserController;
 use App\Modules\Clients\Http\Controllers\ClientController;
+use App\Modules\Dashboard\Http\Controllers\DashboardController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
 use App\Modules\Inventory\Http\Controllers\ProductStockController;
 use App\Modules\Settings\Http\Controllers\WorkshopSettingsController;
@@ -43,6 +44,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     | En los módulos, la actualización es solo PUT (reemplazo completo); no se
     | expone PATCH. Los ids de ruta son numéricos.
     */
+
+    /*
+    | Panel: indicadores del taller, para todos los roles.
+    */
+    Route::get('dashboard', [DashboardController::class, 'show'])->name('dashboard');
 
     /*
     | Usuarios: solo el administrador. No hay DELETE: un usuario se desactiva

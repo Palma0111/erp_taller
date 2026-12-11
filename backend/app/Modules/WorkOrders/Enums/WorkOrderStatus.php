@@ -72,6 +72,20 @@ enum WorkOrderStatus: string
         ));
     }
 
+    /**
+     * Valores guardados de los estados que aún no se entregan ni se cancelan:
+     * recibida, en proceso y terminada. Son los que pueden estar atrasados.
+     *
+     * @return list<string>
+     */
+    public static function notFinalValues(): array
+    {
+        return array_values(array_map(
+            fn (self $status): string => $status->value,
+            array_filter(self::cases(), fn (self $status): bool => ! $status->isFinal()),
+        ));
+    }
+
     /** Las líneas solo se agregan, editan o quitan mientras se trabaja en la orden. */
     public function allowsItemChanges(): bool
     {
