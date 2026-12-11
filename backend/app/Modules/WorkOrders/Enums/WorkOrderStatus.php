@@ -2,6 +2,8 @@
 
 namespace App\Modules\WorkOrders\Enums;
 
+use App\Modules\Auth\Enums\Permission;
+
 /**
  * Estados de una orden de trabajo. El valor es el que se guarda en
  * work_orders.status.
@@ -32,6 +34,20 @@ enum WorkOrderStatus: string
         };
     }
 
+    /**
+     * Permiso para pasar una orden a este estado. Iniciar y terminar es parte
+     * del trabajo; entregar y cancelar cierran la orden.
+     */
+    public function permissionToMoveHere(): Permission
+    {
+        return match ($this) {
+            self::InProgress, self::Completed => Permission::WorkOrdersProgress,
+            self::Delivered, self::Cancelled => Permission::WorkOrdersClose,
+            // Nunca es un destino válido; la regla de transiciones lo rechaza.
+            self::Received => Permission::WorkOrdersManage,
+        };
+    }
+
     public function canTransitionTo(self $target): bool
     {
         return in_array($target, $this->allowedTransitions(), true);
@@ -53,6 +69,20 @@ enum WorkOrderStatus: string
         return array_values(array_map(
             fn (self $status): string => $status->value,
             array_filter(self::cases(), fn (self $status): bool => $status->isOpen()),
+        ));
+    }
+
+    /**
+     * Valores guardados de los estados que aún no se entregan ni se cancelan:
+     * recibida, en proceso y terminada. Son los que pueden estar atrasados.
+     *
+     * @return list<string>
+     */
+    public static function notFinalValues(): array
+    {
+        return array_values(array_map(
+            fn (self $status): string => $status->value,
+            array_filter(self::cases(), fn (self $status): bool => ! $status->isFinal()),
         ));
     }
 

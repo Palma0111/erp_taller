@@ -23,8 +23,9 @@ El sistema se construye por módulos, en sprints:
 - **Sprint 1:** la base, con clientes, vehículos y la interfaz que los gestiona.
 - **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
 - **Sprint 3:** inventario de repuestos, con entradas, ajustes e historial, conectado a las órdenes: el repuesto se descuenta al agregarlo y vuelve si se quita la línea o se cancela la orden.
+- **Sprint 4:** cuatro roles con sus permisos en la API y en la interfaz, Configuración (datos del taller y usuarios), «Mi cuenta» y la primera versión del Panel como página de inicio.
 
-El siguiente módulo es Configuración y usuarios, con la primera versión del Panel; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
+El siguiente módulo es Facturación: cobro; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
@@ -34,14 +35,26 @@ El siguiente módulo es Configuración y usuarios, con la primera versión del P
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Panel y Configuración   | 🔜 Próximamente | Resumen del taller y ajustes del sistema                      |
+| Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
+| Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
 ### Qué se puede hacer hoy
 
 - **Iniciar sesión** (`/login`):
-  - sin sesión no se ve ninguna vista del ERP, y al entrar se vuelve a la página pedida;
+  - sin sesión no se ve ninguna vista del ERP; al entrar se vuelve a la página pedida o, si no había ninguna, al Panel;
   - si la sesión vence a mitad del uso, se vuelve al login con un aviso;
-  - el usuario y «Cerrar sesión» están al pie de la barra lateral.
+  - el nombre, el rol, «Mi cuenta» y «Cerrar sesión» están al pie de la barra lateral.
+- **Cada rol ve solo lo que puede hacer** (ver [Roles y permisos](#roles-y-permisos)):
+  - los botones de acciones que su rol no permite no aparecen; ver los datos siempre se puede;
+  - el mecánico edita el diagnóstico y las notas de una orden; la falla y la fecha prometida se ven en solo lectura;
+  - si la API niega una acción (por ejemplo, porque el administrador cambió el rol a mitad del uso), se muestra su mensaje y los botones se actualizan con los permisos nuevos;
+  - una página que el rol no puede abrir muestra «Sin acceso» (`/sin-acceso`) en lugar de un error.
+- **Panel** (`/`), la página de inicio, para todos los roles:
+  - tarjetas con las órdenes recibidas, en proceso, terminadas por entregar y atrasadas; cada una lleva a su lista filtrada;
+  - las entregadas en el mes en curso y su total;
+  - los repuestos bajo el mínimo, que llevan al inventario filtrado;
+  - las atrasadas y los repuestos bajo el mínimo se resaltan cuando hay alguno.
+- **Mi cuenta** (`/mi-cuenta`): ver tu nombre, correo y rol, y cambiar tu contraseña. Al cambiarla se cierran tus sesiones en otros equipos.
 - **Clientes** (`/clientes`):
   - ver el listado paginado y buscar por nombre o teléfono;
   - registrar, editar y eliminar clientes;
@@ -54,7 +67,7 @@ El siguiente módulo es Configuración y usuarios, con la primera versión del P
   - ver su historial de órdenes, de la más reciente a la más antigua, con estado, kilometraje y total.
 - **Órdenes de trabajo** (`/ordenes`):
   - ver todas las órdenes con folio, placa, cliente, estado, fecha de apertura y total;
-  - filtrar por estado; el filtro y la página quedan en la URL (`/ordenes?estado=en_proceso&pagina=2`);
+  - filtrar por estado y ver solo las atrasadas; los filtros y la página quedan en la URL (`/ordenes?estado=en_proceso&atrasadas=1&pagina=2`);
   - el folio lleva al detalle de la orden, la placa al expediente del vehículo y el cliente a su ficha.
 - **Detalle de la orden** (`/ordenes/:id`):
   - ver la falla, el diagnóstico, las notas, el vehículo, el cliente, quién la abrió y las fechas de cada paso;
@@ -75,6 +88,12 @@ El siguiente módulo es Configuración y usuarios, con la primera versión del P
   - «Ajustar por conteo» con lo contado y el motivo; antes de guardar dice la diferencia que se va a registrar;
   - editar sus datos, y desactivarlo (pide confirmación) o reactivarlo;
   - ver el historial de existencias: fecha, movimiento, cantidad con signo, lo que quedó, la nota o la orden, y quién lo registró.
+- **Configuración** (`/configuracion`), solo el administrador, en dos pestañas:
+  - **Datos del taller** (`/configuracion/taller`): ver y editar el nombre comercial, la razón social, el NIT, el NRC, el giro, la dirección, el teléfono y el correo. El NIT y el NRC se muestran con guiones (`0614-123456-102-3`, `123456-7`). Mientras no tenga nombre comercial, invita a llenarlos. Al pie dice quién los cambió por última vez;
+  - **Usuarios** (`/configuracion/usuarios`): listado con nombre, correo, rol y estado; buscar por nombre o correo e incluir los desactivados (la búsqueda y el filtro quedan en la URL);
+  - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
+  - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
+  - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
@@ -90,15 +109,13 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 | Orden | Módulo | Qué entrega | Por qué va ahí |
 |-------|--------|-------------|----------------|
 | 1 · Sprint 3 ✅ | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
-| 2 · siguiente | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y roles (administrador, recepción, mecánico). Primera versión del panel: órdenes por estado, atrasadas y entregadas en el mes | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
-| 3 | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
+| 2 · Sprint 4 ✅ | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y cuatro roles (administrador, recepción, mecánico y encargado de inventario). Primera versión del panel: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
+| 3 · siguiente | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
 | 4 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
 | 5 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
 | Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
 
 Lo que todavía falta en la base y qué módulo lo resuelve:
-- **Roles:** hoy todos los usuarios pueden hacer todo, y solo se crean con `php artisan users:create` → Configuración y usuarios.
-- **Datos del taller** (nombre, NIT, NRC, dirección, giro) → Configuración y usuarios.
 - **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
 
 Decisiones pendientes, a tomar antes del sprint que las necesita:
@@ -203,6 +220,15 @@ Reglas de existencia (`StockService`):
 - **Si algo falla, no queda nada a medias:** la línea, el movimiento y la existencia se guardan en la misma transacción.
 - **Catálogo de ejemplo:** `db:seed` crea 10 repuestos con su existencia inicial como entradas, a nombre del primer usuario. Algunos quedan en su mínimo o sin existencia, para probar los avisos.
 
+### Datos del taller
+
+`workshop_settings` guarda el nombre comercial, la razón social, el NIT, el NRC, el giro, la dirección, el teléfono y el correo del taller. El cobro y la factura los usarán.
+
+- **Es una sola fila, con id 1,** y la crea su migración. La API solo la lee y la reemplaza: no hay ruta para crear ni borrar, así que nunca hay dos. Si la fila faltara (por ejemplo, una tabla vaciada a mano), se vuelve a crear vacía. Mientras no tenga nombre comercial, el taller está sin configurar (`configured: false`).
+- **NIT y NRC se guardan solo con dígitos,** como los pide Hacienda en los DTE. Se aceptan escritos con guiones o espacios. El NIT tiene 14 dígitos, o 9 si es un DUI homologado; el NRC, de 2 a 8.
+- **`updated_by`** guarda quién los cambió por última vez; como en las órdenes, ese usuario no se puede borrar.
+- **Más adelante:** el logo llegará con el cobro, y el código de actividad económica, el departamento y el municipio que exige el DTE, con la facturación electrónica. Por ahora, el giro y la dirección son texto libre.
+
 ## Backend
 
 ```bash
@@ -224,13 +250,43 @@ Comprobaciones rápidas:
 
 ### Usuarios y sesión
 
-No hay usuarios de ejemplo ni contraseñas en el repositorio. Crea cada usuario desde la terminal:
+No hay usuarios de ejemplo ni contraseñas en el repositorio. El primer administrador se crea desde la terminal; los demás, desde la terminal o en Configuración → Usuarios:
 
 ```bash
-php artisan users:create
+php artisan users:create                       # administrador
+php artisan users:create --role=reception      # o mechanic, inventory_manager
 ```
 
-El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres.
+El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres. Sin `--role` crea un administrador.
+
+Un usuario desactivado no puede iniciar sesión, y si tenía una sesión abierta, se cierra en su siguiente petición.
+
+Reglas de los usuarios (`UserService`):
+- No se borran, porque las órdenes y los movimientos guardan quién los registró: se desactivan y se pueden reactivar.
+- El correo se guarda en minúsculas y no se repite. La contraseña tiene al menos 8 caracteres, la misma regla para el comando y para la API.
+- El administrador no puede desactivarse ni cambiarse el rol, y siempre queda al menos un administrador activo. Para que dos cambios simultáneos no dejen cero, la revisión bloquea las filas de los administradores activos.
+- Desactivar a un usuario o asignarle una contraseña nueva cierra todas sus sesiones. Cambiar la propia contraseña («Mi cuenta») cierra las demás y deja abierta la actual. Las sesiones se cierran borrando sus filas de `sessions`, porque `SESSION_DRIVER=database`.
+
+### Roles y permisos
+
+Cada usuario tiene uno de cuatro roles fijos. Ver cualquier módulo no pide permiso; lo que modifica datos sí:
+
+| Acción | Administrador | Recepción | Mecánico | Encargado de inventario |
+|---|:-:|:-:|:-:|:-:|
+| Ver Panel, clientes, vehículos, órdenes e inventario | ✅ | ✅ | ✅ | ✅ |
+| Crear, editar y dar de baja clientes y vehículos | ✅ | ✅ | — | — |
+| Abrir órdenes; editar la falla y la fecha prometida | ✅ | ✅ | — | — |
+| Editar el diagnóstico y las notas | ✅ | ✅ | ✅ | — |
+| Iniciar y terminar órdenes | ✅ | ✅ | ✅ | — |
+| Entregar y cancelar órdenes | ✅ | ✅ | — | — |
+| Agregar, editar y quitar líneas | ✅ | ✅ | — | — |
+| Crear, editar, desactivar y reactivar productos | ✅ | — | — | ✅ |
+| Registrar entradas y ajustes por conteo | ✅ | — | — | ✅ |
+| Datos del taller y usuarios | ✅ | — | — | — |
+
+La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
+
+En el frontend, `usePermissions().can('clients.manage')` consulta esa lista para mostrar u ocultar cada botón, y una ruta puede exigir un permiso con `meta.permission`. Los cambios de estado de una orden (`allowed_transitions`) ya vienen filtrados por la API según quién pregunta: el permiso que pide cada estado está en `WorkOrderStatus::permissionToMoveHere()`. Ocultar un botón no protege nada: la API vuelve a revisar cada acción.
 
 La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 - El frontend y la API deben abrirse con el mismo host: `localhost` en ambos. Si uno usa `localhost` y el otro `127.0.0.1`, la cookie no se comparte.
@@ -241,6 +297,8 @@ La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 | `FRONTEND_URL`             | `http://localhost:5173`  | Único origen que CORS deja llamar a la API       |
 | `SANCTUM_STATEFUL_DOMAINS` | `localhost:5173`         | Orígenes que reciben la cookie de sesión         |
 | `SESSION_DOMAIN`           | `null`                   | Vacío en local; en producción, el dominio común  |
+
+`WORKSHOP_TIMEZONE` (por defecto `America/El_Salvador`) es la zona horaria del taller: define qué es «este mes» en el Panel. La base y la API siguen en UTC.
 
 Pruebas:
 
@@ -284,13 +342,23 @@ Las pruebas viven junto al código que prueban, en carpetas `__tests__` con arch
 
 ## API
 
-Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
+Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Ver no pide permiso; lo que modifica datos pide el del [rol](#roles-y-permisos) del usuario. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
 
 | Método   | Ruta                           | Descripción                                   |
 |----------|--------------------------------|-----------------------------------------------|
 | `POST`   | `/auth/login`                  | Iniciar sesión con `email` y `password`; máximo 5 intentos por minuto |
 | `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
-| `GET`    | `/auth/me`                     | Usuario de la sesión                          |
+| `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
+| `PUT`    | `/auth/password`               | Mi cuenta: cambiar la propia contraseña con `current_password`, `password` y `password_confirmation`; responde `204` |
+| `GET`    | `/dashboard`                   | [Panel](#panel), para todos los roles: órdenes por estado, atrasadas, entregadas en el mes con su total y productos bajo el mínimo |
+| `GET`    | `/users?search={texto}&include_inactive=1` | Usuarios, solo el administrador. Listado paginado por nombre; `search` busca por nombre o correo; sin `include_inactive`, solo los activos |
+| `GET`    | `/users/roles`                 | Los roles que se pueden asignar, con su nombre y qué hace cada uno (`value`, `label`, `description`) |
+| `POST`   | `/users`                       | Crear un usuario: `name`, `email`, `role`, `password` y `password_confirmation`; nace activo |
+| `GET`    | `/users/{id}`                  | Detalle de un usuario; nunca incluye la contraseña |
+| `PUT`    | `/users/{id}`                  | Reemplazar `name`, `email`, `role` e `is_active`; no hay `DELETE`, un usuario se desactiva |
+| `PUT`    | `/users/{id}/password`         | Asignar una contraseña nueva a otro usuario y cerrar sus sesiones |
+| `GET`    | `/settings/workshop`           | [Datos del taller](#datos-del-taller), para todos; `configured` dice si ya tiene nombre comercial y `updated_by`, quién los cambió |
+| `PUT`    | `/settings/workshop`           | Reemplazar los datos del taller; solo el administrador |
 | `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
 | `POST`   | `/clients`                     | Registrar un cliente                          |
 | `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
@@ -302,7 +370,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
 | `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
 | `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
-| `GET`    | `/work-orders?status={estado}&vehicle_id={id}` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas |
+| `GET`    | `/work-orders?status={estado}&vehicle_id={id}&overdue=1` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas; `overdue=1` deja solo las [atrasadas](#panel) |
 | `POST`   | `/work-orders`                 | Abrir una orden con `vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
 | `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas, total y lo que se puede hacer |
 | `PUT`    | `/work-orders/{id}`            | Reemplazar falla, diagnóstico, notas y fecha prometida |
@@ -340,6 +408,27 @@ Sobre el inventario:
 - **Cada producto trae `low_stock`,** que dice si la existencia está en su mínimo o por debajo, para que el frontend no repita la regla.
 - **Cada movimiento del historial** trae su tipo, la cantidad con signo, la existencia que quedó, el usuario y, si salió o volvió de una orden, su `id` y su folio.
 
+### Panel
+
+`GET /dashboard` responde:
+
+```json
+{
+  "data": {
+    "work_orders": { "received": 3, "in_progress": 2, "completed": 1, "overdue": 1 },
+    "delivered_this_month": { "month": "2026-12", "count": 5, "total": "1234.50" },
+    "low_stock_products": 4,
+    "timezone": "America/El_Salvador"
+  }
+}
+```
+
+- **Por estado** cuenta las recibidas, en proceso y terminadas (por entregar). Un estado sin órdenes sale en 0.
+- **Atrasada** es una orden con fecha prometida anterior a este momento que todavía no se entrega ni se cancela. Una orden sin fecha prometida nunca está atrasada. `GET /work-orders?overdue=1` usa la misma regla.
+- **Entregadas en el mes** va del día 1 a las 00:00 al día 1 del mes siguiente, en la [zona horaria del taller](#backend). El total suma el de cada orden con la misma regla que su detalle: cada línea se redondea a 2 decimales y luego se suman.
+- **Bajo el mínimo** cuenta los productos activos en su mínimo o por debajo: los mismos que lista `GET /products?low_stock=1`.
+- **Son cuatro consultas fijas,** sin importar cuántas órdenes o productos haya.
+
 Los errores siempre tienen la misma forma:
 
 ```json
@@ -360,11 +449,12 @@ Códigos HTTP que usa la API:
 | `201`  | Recurso creado                                             |
 | `204`  | Recurso eliminado o sesión cerrada                         |
 | `400`  | Login fuera del frontend, sin cookie de sesión (`SESSION_UNAVAILABLE`) |
-| `401`  | Sin sesión (`UNAUTHENTICATED`)                             |
+| `401`  | Sin sesión (`UNAUTHENTICATED`), o la cuenta se desactivó con la sesión abierta (`ACCOUNT_DISABLED`) |
+| `403`  | El rol no permite la acción (`FORBIDDEN`); si el mecánico cambia algo más que el diagnóstico y las notas, `details` dice qué campo. Al iniciar sesión, una cuenta desactivada (`ACCOUNT_DISABLED`) |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) o un usuario (`USER_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)) |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)) |
 | `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) o mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
@@ -378,6 +468,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 |-------------------|-------------------------------------------------------------------|
 | `Http/Controllers` | Recibe la petición y delega; sin consultas ni reglas de negocio  |
 | `Http/Requests`   | Validación y normalización de la entrada (Form Requests)          |
+| `Http/Middleware` | Filtros de la petición del módulo, como rechazar a un usuario desactivado |
 | `Services`        | Reglas de negocio; no conoce la petición HTTP                     |
 | `Repositories`    | Acceso a datos con Eloquent                                       |
 | `Models`          | Modelos y relaciones                                              |
@@ -385,7 +476,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Support`         | Reglas sin estado del módulo, como normalizar una placa o un código |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 
-Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
+Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 

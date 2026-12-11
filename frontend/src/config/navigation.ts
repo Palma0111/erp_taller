@@ -1,9 +1,12 @@
 import type { IconName } from '@/components/ui/icons'
+import type { Permission } from '@/types/auth'
 
 interface NavigationItemBase {
   id: string
   label: string
   icon: IconName
+  /** Permiso para ver el módulo en el menú. Sin él, lo ven todos los roles. */
+  permission?: Permission
 }
 
 /** Módulo disponible: navega a su ruta. */
@@ -20,7 +23,7 @@ export interface UpcomingNavigationItem extends NavigationItemBase {
 export type NavigationItem = AvailableNavigationItem | UpcomingNavigationItem
 
 export const navigationItems: readonly NavigationItem[] = [
-  { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'upcoming' },
+  { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'available', routeName: 'dashboard' },
   { id: 'clients', label: 'Clientes', icon: 'users', status: 'available', routeName: 'clients' },
   {
     id: 'orders',
@@ -36,5 +39,12 @@ export const navigationItems: readonly NavigationItem[] = [
     status: 'available',
     routeName: 'products',
   },
-  { id: 'settings', label: 'Configuración', icon: 'settings', status: 'upcoming' },
+  {
+    id: 'settings',
+    label: 'Configuración',
+    icon: 'settings',
+    status: 'available',
+    routeName: 'settings-workshop',
+    permission: 'settings.manage',
+  },
 ]

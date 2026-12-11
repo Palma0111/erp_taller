@@ -17,6 +17,7 @@ class ListWorkOrdersRequest extends PaginatedRequest
             ...parent::rules(),
             'status' => ['sometimes', Rule::enum(WorkOrderStatus::class)],
             'vehicle_id' => ['sometimes', 'integer', 'exists:vehicles,id'],
+            'overdue' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -29,6 +30,7 @@ class ListWorkOrdersRequest extends PaginatedRequest
             ...parent::attributes(),
             'status' => 'estado',
             'vehicle_id' => 'vehículo',
+            'overdue' => 'atrasadas',
         ];
     }
 
@@ -44,5 +46,11 @@ class ListWorkOrdersRequest extends PaginatedRequest
         $vehicleId = $this->validated('vehicle_id');
 
         return $vehicleId === null ? null : (int) $vehicleId;
+    }
+
+    /** Solo las atrasadas: con fecha prometida vencida y sin entregar ni cancelar. */
+    public function overdue(): bool
+    {
+        return $this->boolean('overdue');
     }
 }

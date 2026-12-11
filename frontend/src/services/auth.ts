@@ -1,5 +1,5 @@
 import type { Resource } from '@/types/api'
-import type { LoginPayload, User } from '@/types/auth'
+import type { ChangePasswordPayload, LoginPayload, User } from '@/types/auth'
 import { http, refreshCsrfCookie } from './http'
 
 /** Cookie CSRF de Sanctum; debe pedirse antes de iniciar sesión. */
@@ -20,4 +20,9 @@ export async function logout(): Promise<void> {
 export async function getCurrentUser(): Promise<User> {
   const { data } = await http.get<Resource<User>>('/auth/me')
   return data.data
+}
+
+/** Cambia la propia contraseña; la API cierra las demás sesiones. */
+export async function changePassword(payload: ChangePasswordPayload): Promise<void> {
+  await http.put('/auth/password', payload)
 }

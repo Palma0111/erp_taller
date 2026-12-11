@@ -13,6 +13,7 @@ import {
   updateProduct,
 } from '@/services/products'
 import ProductDetailView from '../ProductDetailView.vue'
+import { signInAs } from '@/composables/__tests__/session'
 
 vi.mock('@/services/products', () => ({
   getProduct: vi.fn(),
@@ -71,6 +72,9 @@ function buttonByText(wrapper: Wrapper, text: string) {
 function toastMessages(): string[] {
   return useToast().toasts.value.map((toast) => toast.message)
 }
+
+// Las acciones solo se muestran con sesión y permiso: se entra como administrador.
+beforeEach(() => signInAs('admin'))
 
 describe('ProductDetailView', () => {
   beforeEach(() => {

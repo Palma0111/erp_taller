@@ -1,26 +1,21 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import AppLayout from '@/layouts/AppLayout.vue'
+import AccountView from '@/views/AccountView.vue'
 import ClientDetailView from '@/views/ClientDetailView.vue'
 import ClientsView from '@/views/ClientsView.vue'
+import DashboardView from '@/views/DashboardView.vue'
+import ForbiddenView from '@/views/ForbiddenView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ProductDetailView from '@/views/ProductDetailView.vue'
 import ProductsView from '@/views/ProductsView.vue'
+import SettingsView from '@/views/settings/SettingsView.vue'
+import UsersView from '@/views/settings/UsersView.vue'
+import WorkshopSettingsView from '@/views/settings/WorkshopSettingsView.vue'
 import VehicleRecordView from '@/views/VehicleRecordView.vue'
 import WorkOrderDetailView from '@/views/WorkOrderDetailView.vue'
 import WorkOrdersView from '@/views/WorkOrdersView.vue'
-import { createAuthGuard } from './guards'
-
-declare module 'vue-router' {
-  interface RouteMeta {
-    /** Título de la vista; se usa en la pestaña del navegador. */
-    title?: string
-    /** Módulo de la sidebar que queda marcado como activo. */
-    module?: string
-    /** Se ve sin sesión, como el login. Por defecto, toda ruta exige sesión. */
-    public?: boolean
-  }
-}
+import { createAuthGuard, FORBIDDEN_ROUTE } from './guards'
 
 const APP_NAME = 'ERP Taller'
 
@@ -40,7 +35,12 @@ const router = createRouter({
       path: '/',
       component: AppLayout,
       children: [
-        { path: '', redirect: { name: 'clients' } },
+        {
+          path: '',
+          name: 'dashboard',
+          component: DashboardView,
+          meta: { title: 'Panel', module: 'dashboard' },
+        },
         {
           path: 'clientes',
           name: 'clients',
@@ -86,6 +86,39 @@ const router = createRouter({
           component: ProductDetailView,
           props: idProp,
           meta: { title: 'Producto', module: 'inventory' },
+        },
+        {
+          // Solo el administrador: cada pestaña pide su permiso.
+          path: 'configuracion',
+          component: SettingsView,
+          meta: { module: 'settings' },
+          children: [
+            { path: '', redirect: { name: 'settings-workshop' } },
+            {
+              path: 'taller',
+              name: 'settings-workshop',
+              component: WorkshopSettingsView,
+              meta: { title: 'Datos del taller', permission: 'settings.manage' },
+            },
+            {
+              path: 'usuarios',
+              name: 'settings-users',
+              component: UsersView,
+              meta: { title: 'Usuarios', permission: 'users.manage' },
+            },
+          ],
+        },
+        {
+          path: 'mi-cuenta',
+          name: 'account',
+          component: AccountView,
+          meta: { title: 'Mi cuenta', module: 'account' },
+        },
+        {
+          path: 'sin-acceso',
+          name: FORBIDDEN_ROUTE,
+          component: ForbiddenView,
+          meta: { title: 'Sin acceso' },
         },
       ],
     },

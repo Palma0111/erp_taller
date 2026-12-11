@@ -17,13 +17,16 @@ use App\Modules\WorkOrders\Exceptions\LaborItemWithProductException;
 use App\Modules\WorkOrders\Exceptions\MileageBelowVehicleException;
 use App\Modules\WorkOrders\Exceptions\VehicleHasOpenWorkOrderException;
 use App\Modules\WorkOrders\Exceptions\WorkOrderClosedException;
+use App\Modules\WorkOrders\Exceptions\WorkOrderFieldsForbiddenException;
 use App\Modules\WorkOrders\Exceptions\WorkOrderItemNotFoundException;
 use App\Modules\WorkOrders\Exceptions\WorkOrderItemsLockedException;
 use App\Modules\WorkOrders\Exceptions\WorkOrderNotFoundException;
 use App\Modules\WorkOrders\Models\WorkOrder;
 use App\Modules\WorkOrders\Models\WorkOrderItem;
 use App\Modules\WorkOrders\Repositories\WorkOrderRepository;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,6 +45,9 @@ class WorkOrderService
     /** Campos que se editan con update(); el estado tiene su propia operación. */
     private const EDITABLE_FIELDS = ['reported_issue', 'diagnosis', 'notes', 'promised_at'];
 
+    /** Lo único que cambia quien solo diagnostica (el mecánico). */
+    private const DIAGNOSIS_FIELDS = ['diagnosis', 'notes'];
+
     /** Campos de una línea. */
     private const ITEM_FIELDS = ['type', 'product_id', 'description', 'quantity', 'unit_price'];
 
@@ -52,11 +58,14 @@ class WorkOrderService
     ) {}
 
     /**
+     * Con overdue, solo las atrasadas en este momento: la misma regla que
+     * cuenta el Panel.
+     *
      * @return LengthAwarePaginator<int, WorkOrder>
      */
-    public function list(int $perPage, ?WorkOrderStatus $status = null, ?int $vehicleId = null): LengthAwarePaginator
+    public function list(int $perPage, ?WorkOrderStatus $status = null, ?int $vehicleId = null, bool $overdue = false): LengthAwarePaginator
     {
-        return $this->orders->paginate($perPage, $status, $vehicleId);
+        return $this->orders->paginate($perPage, $status, $vehicleId, $overdue ? Carbon::now() : null);
     }
 
     /**
@@ -129,6 +138,46 @@ class WorkOrderService
             }
 
             $this->orders->update($order, array_intersect_key($data, array_flip(self::EDITABLE_FIELDS)));
+
+            return $order;
+        });
+
+        return $this->orders->loadDetail($order);
+    }
+
+    /**
+     * Como update(), para quien solo puede cambiar el diagnóstico y las notas.
+     * Recibe la orden completa (PUT): la falla y la fecha prometida deben
+     * venir sin cambios. La fecha se compara al minuto, la precisión con la
+     * que se captura.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws WorkOrderNotFoundException
+     * @throws WorkOrderClosedException
+     * @throws WorkOrderFieldsForbiddenException
+     */
+    public function updateDiagnosis(int $id, array $data): WorkOrder
+    {
+        $order = DB::transaction(function () use ($id, $data): WorkOrder {
+            $order = $this->lockOrder($id);
+
+            if ($order->status->isFinal()) {
+                throw new WorkOrderClosedException($order->id, $order->status);
+            }
+
+            $changed = [];
+            if (array_key_exists('reported_issue', $data) && $data['reported_issue'] !== $order->reported_issue) {
+                $changed[] = 'reported_issue';
+            }
+            if (array_key_exists('promised_at', $data) && ! $this->sameMinute($order->promised_at, $data['promised_at'])) {
+                $changed[] = 'promised_at';
+            }
+            if ($changed !== []) {
+                throw new WorkOrderFieldsForbiddenException($changed);
+            }
+
+            $this->orders->update($order, array_intersect_key($data, array_flip(self::DIAGNOSIS_FIELDS)));
 
             return $order;
         });
@@ -367,5 +416,15 @@ class WorkOrderService
     private function itemAttributes(array $data): array
     {
         return array_intersect_key($data, array_flip(self::ITEM_FIELDS));
+    }
+
+    private function sameMinute(?CarbonInterface $current, mixed $value): bool
+    {
+        if ($value === null || $value === '') {
+            return $current === null;
+        }
+
+        return $current !== null
+            && $current->copy()->startOfMinute()->equalTo(Carbon::parse((string) $value)->startOfMinute());
     }
 }
