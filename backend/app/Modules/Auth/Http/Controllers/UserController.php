@@ -22,6 +22,16 @@ class UserController extends Controller
 {
     public function __construct(private readonly UserService $users) {}
 
+    /** Roles que se pueden asignar, con su nombre y lo que hacen. */
+    public function roles(): JsonResponse
+    {
+        return response()->json(['data' => array_map(fn (Role $role): array => [
+            'value' => $role->value,
+            'label' => $role->label(),
+            'description' => $role->description(),
+        ], Role::cases())]);
+    }
+
     public function index(ListUsersRequest $request): AnonymousResourceCollection
     {
         return ManagedUserResource::collection(

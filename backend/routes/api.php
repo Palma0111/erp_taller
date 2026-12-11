@@ -52,6 +52,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         ->middleware('can:'.Permission::UsersManage->value)
         ->group(function () {
             Route::get('/', [UserController::class, 'index'])->name('index');
+            Route::get('roles', [UserController::class, 'roles'])->name('roles');
             Route::post('/', [UserController::class, 'store'])->name('store');
             Route::get('{user}', [UserController::class, 'show'])->name('show');
             Route::put('{user}', [UserController::class, 'update'])->name('update');
