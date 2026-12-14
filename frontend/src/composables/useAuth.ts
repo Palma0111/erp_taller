@@ -50,6 +50,21 @@ async function logout(): Promise<void> {
   sessionExpired.value = false
 }
 
+/**
+ * Vuelve a pedir el usuario a la API, sin cerrar la sesión local. Se usa
+ * cuando la API niega una acción (403): quizá el administrador cambió el rol,
+ * y así los botones muestran lo que ahora se puede hacer. Si falla, se deja
+ * todo como estaba; un 401 lo atiende la próxima petición.
+ */
+async function refreshSession(): Promise<void> {
+  if (user.value === null) return
+  try {
+    user.value = await authService.getCurrentUser()
+  } catch {
+    // Sin cambios: ver arriba.
+  }
+}
+
 /** La API respondió 401 a mitad del uso: la sesión venció. */
 function expireSession(): void {
   user.value = null
@@ -65,5 +80,6 @@ export function useAuth() {
     login,
     logout,
     expireSession,
+    refreshSession,
   }
 }

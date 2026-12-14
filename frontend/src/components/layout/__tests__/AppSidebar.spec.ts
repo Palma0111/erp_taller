@@ -1,0 +1,63 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { signInAs } from '@/composables/__tests__/session'
+import type { Role } from '@/types/auth'
+import AppSidebar from '../AppSidebar.vue'
+
+async function mountAs(role: Role) {
+  await signInAs(role)
+  const stub = { render: () => null }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'dashboard', component: stub },
+      { path: '/clientes', name: 'clients', component: stub },
+      { path: '/ordenes', name: 'work-orders', component: stub },
+      { path: '/inventario', name: 'products', component: stub },
+      { path: '/configuracion/taller', name: 'settings-workshop', component: stub },
+      { path: '/mi-cuenta', name: 'account', component: stub, meta: { module: 'account' } },
+      { path: '/login', name: 'login', component: stub },
+    ],
+  })
+  await router.push('/mi-cuenta')
+  await router.isReady()
+  const wrapper = mount(AppSidebar, { props: { open: false }, global: { plugins: [router] } })
+  await flushPromises()
+  return wrapper
+}
+
+function moduleLabels(wrapper: Awaited<ReturnType<typeof mountAs>>): string[] {
+  return wrapper.findAll('.sidebar-nav .sidebar-label').map((label) => label.text())
+}
+
+describe('AppSidebar', () => {
+  it('muestra el nombre y el rol de la sesión', async () => {
+    const wrapper = await mountAs('inventory_manager')
+
+    expect(wrapper.get('.sidebar-user').text()).toContain('Ana Gómez')
+    expect(wrapper.get('.sidebar-user').text()).toContain('Encargado de inventario')
+  })
+
+  it('enlaza a Mi cuenta y la marca activa en su ruta', async () => {
+    const wrapper = await mountAs('mechanic')
+
+    const link = wrapper.findAll('a.sidebar-link').find((a) => a.text() === 'Mi cuenta')!
+    expect(link.attributes('href')).toBe('/mi-cuenta')
+    expect(link.classes()).toContain('is-active')
+  })
+
+  it('el administrador ve Configuración', async () => {
+    expect(moduleLabels(await mountAs('admin'))).toContain('Configuración')
+  })
+
+  it.each<Role>(['reception', 'mechanic', 'inventory_manager'])(
+    '%s no ve Configuración, pero sí los módulos de consulta',
+    async (role) => {
+      const labels = moduleLabels(await mountAs(role))
+
+      expect(labels).not.toContain('Configuración')
+      expect(labels).toEqual(expect.arrayContaining(['Clientes', 'Órdenes', 'Inventario']))
+    },
+  )
+})

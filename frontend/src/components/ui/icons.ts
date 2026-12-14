@@ -39,6 +39,8 @@ export const icons = {
   // Ajuste por conteo: lista con marcas.
   'stock-count': ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4 6l1 1 2-2', 'M4 12l1 1 2-2', 'M4 18l1 1 2-2'],
   power: ['M12 3v8', 'M7 6.3a7.5 7.5 0 1 0 10 0'],
+  lock: ['M5.5 11h13v9.5h-13z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
+  user: ['M8 7.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0', 'M5 20.5a7 7 0 0 1 14 0'],
 } as const satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof icons

@@ -10,7 +10,15 @@ vi.mock('@/services/auth', () => ({
   getCurrentUser: vi.fn(),
 }))
 
-const ana: User = { id: 1, name: 'Ana Gómez', email: 'ana@taller.test' }
+// role, role_label y permissions completan el usuario que devuelve me (Issue #55).
+const ana: User = {
+  id: 1,
+  name: 'Ana Gómez',
+  email: 'ana@taller.test',
+  role: 'admin',
+  role_label: 'Administrador',
+  permissions: [],
+}
 const Empty = { render: () => null }
 
 // La sesión vive a nivel de módulo: cada prueba carga módulos nuevos.

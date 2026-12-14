@@ -1,11 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/services/apiError'
 import { addWorkOrderItem } from '@/services/workOrders'
 import WorkOrderItems from '../WorkOrderItems.vue'
 import { workOrder, workOrderItem } from './fixtures'
+import { signInAs } from '@/composables/__tests__/session'
 
 vi.mock('@/services/workOrders', () => ({
   addWorkOrderItem: vi.fn(),
@@ -57,6 +58,9 @@ async function setup() {
     global: { plugins: [router], stubs: { AppModal: AppModalStub } },
   })
 }
+
+// Las acciones solo se muestran con sesión y permiso: se entra como administrador.
+beforeEach(() => signInAs('admin'))
 
 describe('WorkOrderItems: repuestos del inventario', () => {
   it('una línea del inventario enlaza a su producto', async () => {

@@ -4,7 +4,15 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { User } from '@/types/auth'
 import { createAuthGuard, handleSessionExpired, safeRedirect, type SessionState } from '../guards'
 
-const ana: User = { id: 1, name: 'Ana Gómez', email: 'ana@taller.test' }
+// role, role_label y permissions completan el usuario que devuelve me (Issue #55).
+const ana: User = {
+  id: 1,
+  name: 'Ana Gómez',
+  email: 'ana@taller.test',
+  role: 'admin',
+  role_label: 'Administrador',
+  permissions: [],
+}
 const Empty = { render: () => null }
 
 // La prueba cambia el usuario a mano; la app lo hace con useAuth.

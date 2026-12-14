@@ -26,11 +26,28 @@ class ProductRepository
                 $term = '%'.addcslashes((string) $search, '\\%_').'%';
                 $query->where(fn (Builder $query) => $query->where('code', 'like', $term)->orWhere('name', 'like', $term));
             })
-            ->when($lowStock, fn (Builder $query) => $query->whereColumn('stock', '<=', 'min_stock'))
+            ->when($lowStock, fn (Builder $query) => $this->whereLowStock($query))
             ->when(! $includeInactive, fn (Builder $query) => $query->where('is_active', true))
             ->orderBy('name')
             ->orderBy('id')
             ->paginate($perPage);
+    }
+
+    /** Productos activos en su mínimo o por debajo: los mismos que lista low_stock. */
+    public function countActiveLowStock(): int
+    {
+        return $this->whereLowStock(Product::query())->where('is_active', true)->count();
+    }
+
+    /**
+     * En su mínimo o por debajo.
+     *
+     * @param  Builder<Product>  $query
+     * @return Builder<Product>
+     */
+    private function whereLowStock(Builder $query): Builder
+    {
+        return $query->whereColumn('stock', '<=', 'min_stock');
     }
 
     public function find(int $id): ?Product

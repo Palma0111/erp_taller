@@ -9,6 +9,7 @@ import { getVehicle } from '@/services/vehicles'
 import { createWorkOrder, listWorkOrders } from '@/services/workOrders'
 import type { Vehicle } from '@/types/vehicle'
 import VehicleRecordView from '../VehicleRecordView.vue'
+import { signInAs } from '@/composables/__tests__/session'
 
 vi.mock('@/services/vehicles', () => ({
   getVehicle: vi.fn(),
@@ -84,6 +85,9 @@ async function openAndSubmit(wrapper: Awaited<ReturnType<typeof setup>>) {
   await modal.get('form').trigger('submit')
   await flushPromises()
 }
+
+// Las acciones solo se muestran con sesión y permiso: se entra como administrador.
+beforeEach(() => signInAs('admin'))
 
 describe('VehicleRecordView: nueva orden', () => {
   beforeEach(() => {

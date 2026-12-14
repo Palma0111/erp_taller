@@ -8,6 +8,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import VehicleForm from '@/components/vehicles/VehicleForm.vue'
 import VehicleWorkOrders from '@/components/workOrders/VehicleWorkOrders.vue'
 import WorkOrderForm from '@/components/workOrders/WorkOrderForm.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -23,6 +24,9 @@ const props = defineProps<{
 
 const router = useRouter()
 const toast = useToast()
+
+// Ver no pide permiso; abrir órdenes y cambiar el vehículo, sí.
+const { can } = usePermissions()
 
 const { data: vehicle, error: loadError, run: load } = useRequest(getVehicle)
 
@@ -141,19 +145,29 @@ async function confirmDelete(): Promise<void> {
             <span>{{ vehicle.brand }} {{ vehicle.model }}</span>
           </h1>
         </div>
-        <div class="page-actions">
-          <button type="button" class="btn btn-primary" @click="openNewOrder">
+        <div
+          v-if="can('work_orders.manage') || can('vehicles.manage')"
+          class="page-actions"
+        >
+          <button
+            v-if="can('work_orders.manage')"
+            type="button"
+            class="btn btn-primary"
+            @click="openNewOrder"
+          >
             <AppIcon name="plus" :size="18" />
             Nueva orden
           </button>
-          <button type="button" class="btn btn-outline-secondary" @click="openEdit">
-            <AppIcon name="edit" :size="18" />
-            Editar
-          </button>
-          <button type="button" class="btn btn-outline-danger" @click="askDelete">
-            <AppIcon name="trash" :size="18" />
-            Eliminar
-          </button>
+          <template v-if="can('vehicles.manage')">
+            <button type="button" class="btn btn-outline-secondary" @click="openEdit">
+              <AppIcon name="edit" :size="18" />
+              Editar
+            </button>
+            <button type="button" class="btn btn-outline-danger" @click="askDelete">
+              <AppIcon name="trash" :size="18" />
+              Eliminar
+            </button>
+          </template>
         </div>
       </header>
 

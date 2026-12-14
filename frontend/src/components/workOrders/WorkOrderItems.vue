@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
 import { addWorkOrderItem, removeWorkOrderItem, updateWorkOrderItem } from '@/services/workOrders'
@@ -28,6 +29,10 @@ const emit = defineEmits<{
 }>()
 
 const toast = useToast()
+const { can } = usePermissions()
+
+/** Se pueden tocar las líneas: el estado lo permite y el rol también. */
+const editable = computed(() => props.order.items_editable && can('work_orders.items'))
 
 /** La orden cambió de estado mientras se editaba: lo que se ve ya no es actual. */
 const ITEMS_LOCKED = 'WORK_ORDER_ITEMS_LOCKED'
@@ -97,7 +102,7 @@ async function confirmRemove(): Promise<void> {
     <header class="panel-header">
       <h2 id="items-title" class="panel-title">Mano de obra y repuestos</h2>
       <button
-        v-if="order.items_editable"
+        v-if="editable"
         type="button"
         class="btn btn-sm btn-primary"
         @click="openCreate"
@@ -110,7 +115,7 @@ async function confirmRemove(): Promise<void> {
 
     <p v-if="order.items.length === 0" class="empty-state mb-0">
       {{
-        order.items_editable
+        editable
           ? 'Aún no hay líneas. Agrega la mano de obra y los repuestos de esta orden.'
           : 'Esta orden no tiene líneas.'
       }}
@@ -125,7 +130,7 @@ async function confirmRemove(): Promise<void> {
             <th scope="col" class="d-none d-md-table-cell text-end">Cantidad</th>
             <th scope="col" class="d-none d-md-table-cell text-end">Precio unit.</th>
             <th scope="col" class="text-end">Subtotal</th>
-            <th v-if="order.items_editable" scope="col" class="text-end">
+            <th v-if="editable" scope="col" class="text-end">
               <span class="visually-hidden">Acciones</span>
             </th>
           </tr>
@@ -158,7 +163,7 @@ async function confirmRemove(): Promise<void> {
               {{ formatMoney(item.unit_price) }}
             </td>
             <td class="text-data text-end text-nowrap">{{ formatMoney(item.subtotal) }}</td>
-            <td v-if="order.items_editable">
+            <td v-if="editable">
               <div class="table-actions">
                 <button
                   type="button"

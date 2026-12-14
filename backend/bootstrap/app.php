@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\Http\Middleware\EnsureUserIsActive;
 use App\Shared\Exceptions\DomainException;
 use App\Shared\Http\ApiError;
 use Illuminate\Auth\AuthenticationException;
@@ -30,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // No existe una página de login en el backend: un invitado nunca se
         // redirige, recibe un 401 en el formato de error común.
         $middleware->redirectGuestsTo(fn () => null);
+
+        // Un usuario desactivado pierde su sesión en la siguiente petición.
+        $middleware->alias(['active' => EnsureUserIsActive::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

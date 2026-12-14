@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Services;
 
 use App\Models\User;
+use App\Modules\Auth\Exceptions\AccountDisabledException;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\StatefulGuard;
@@ -17,7 +18,11 @@ class AuthService
     public function __construct(private readonly AuthFactory $auth) {}
 
     /**
+     * Un usuario desactivado con la contraseña correcta no entra: se cierra
+     * la sesión recién abierta y se dice por qué.
+     *
      * @throws InvalidCredentialsException
+     * @throws AccountDisabledException
      */
     public function login(string $email, string $password): User
     {
@@ -29,6 +34,12 @@ class AuthService
 
         /** @var User $user */
         $user = $guard->user();
+
+        if (! $user->is_active) {
+            $guard->logout();
+
+            throw new AccountDisabledException;
+        }
 
         return $user;
     }

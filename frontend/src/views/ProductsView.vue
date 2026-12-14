@@ -7,6 +7,7 @@ import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -17,6 +18,9 @@ import { formatMoney, formatQuantity } from '@/utils/format'
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+
+// Dar de alta productos pide products.manage; consultar el catálogo, no.
+const { can } = usePermissions()
 
 // Página, búsqueda y filtros viven en la URL
 // (?buscar=filtro&bajo_minimo=1&desactivados=1&pagina=2) para que "atrás" los conserve.
@@ -113,7 +117,7 @@ async function save(payload: ProductPayload): Promise<void> {
         <h1 id="products-title" class="page-title">Inventario</h1>
         <p class="page-subtitle">Catálogo de repuestos y sus existencias.</p>
       </div>
-      <div class="page-actions">
+      <div v-if="can('products.manage')" class="page-actions">
         <button type="button" class="btn btn-primary" @click="openCreate">
           <AppIcon name="plus" :size="18" />
           Nuevo producto

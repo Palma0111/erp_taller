@@ -7,6 +7,7 @@ import { addWorkOrderItem, removeWorkOrderItem, updateWorkOrderItem } from '@/se
 import type { WorkOrder } from '@/types/workOrder'
 import WorkOrderItems from '../WorkOrderItems.vue'
 import { workOrder, workOrderItem } from './fixtures'
+import { signInAs } from '@/composables/__tests__/session'
 
 vi.mock('@/services/workOrders', () => ({
   addWorkOrderItem: vi.fn(),
@@ -57,6 +58,9 @@ function button(wrapper: ReturnType<typeof setup>, text: string) {
 function toastMessages(): string[] {
   return useToast().toasts.value.map((toast) => toast.message)
 }
+
+// Las acciones solo se muestran con sesión y permiso: se entra como administrador.
+beforeEach(() => signInAs('admin'))
 
 describe('WorkOrderItems', () => {
   beforeEach(() => {

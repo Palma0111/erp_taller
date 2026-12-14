@@ -12,8 +12,9 @@ import { formatDate, formatMoney } from '@/utils/format'
 const route = useRoute()
 const router = useRouter()
 
-// Página y estado viven en la URL (?estado=en_proceso&pagina=2) para que
-// "atrás" los conserve. Un estado desconocido en la URL se ignora.
+// Página, estado y atrasadas viven en la URL (?estado=en_proceso&atrasadas=1&pagina=2)
+// para que "atrás" los conserve. Un estado desconocido en la URL se ignora.
+// El Panel enlaza aquí con esos mismos filtros.
 const { data: orders, loading, error: loadError, run: load } = useRequest(listWorkOrders)
 
 const currentPage = computed(() => {
@@ -22,12 +23,18 @@ const currentPage = computed(() => {
 })
 
 const currentStatus = computed(() => workOrderStatusFromSlug(route.query.estado))
+const overdueOnly = computed(() => route.query.atrasadas === '1')
 
 function reload(): void {
-  load({ status: currentStatus.value, page: currentPage.value })
+  load({
+    status: currentStatus.value,
+    page: currentPage.value,
+    // Solo cuando filtra: sin él, la petición queda como siempre.
+    ...(overdueOnly.value ? { overdue: true } : {}),
+  })
 }
 
-watch([currentPage, currentStatus], reload, { immediate: true })
+watch([currentPage, currentStatus, overdueOnly], reload, { immediate: true })
 
 function goToPage(page: number): void {
   router.push({ query: { ...route.query, pagina: page > 1 ? String(page) : undefined } })
@@ -37,6 +44,11 @@ function goToPage(page: number): void {
 function onStatusChange(event: Event): void {
   const slug = (event.target as HTMLSelectElement).value
   router.push({ query: { ...route.query, estado: slug || undefined, pagina: undefined } })
+}
+
+function onOverdueChange(event: Event): void {
+  const checked = (event.target as HTMLInputElement).checked
+  router.push({ query: { ...route.query, atrasadas: checked ? '1' : undefined, pagina: undefined } })
 }
 
 const selectedSlug = computed(() =>
@@ -69,6 +81,16 @@ const selectedSlug = computed(() =>
             </option>
           </select>
         </div>
+        <div class="form-check mb-0">
+          <input
+            id="filter-overdue"
+            class="form-check-input"
+            type="checkbox"
+            :checked="overdueOnly"
+            @change="onOverdueChange"
+          />
+          <label class="form-check-label" for="filter-overdue">Solo atrasadas</label>
+        </div>
       </div>
 
       <div v-if="loadError" class="panel-body">
@@ -81,6 +103,11 @@ const selectedSlug = computed(() =>
       </div>
 
       <p v-else-if="!orders" class="empty-state mb-0">Cargando órdenes…</p>
+
+      <p v-else-if="orders.data.length === 0 && overdueOnly" class="empty-state mb-0">
+        No hay órdenes atrasadas{{ currentStatus ? ` en estado «${workOrderStatusInfo(currentStatus).label}»` : '' }}.
+        Una orden se atrasa cuando pasa su fecha prometida sin entregarse.
+      </p>
 
       <p v-else-if="orders.data.length === 0 && currentStatus" class="empty-state mb-0">
         No hay órdenes en estado «{{ workOrderStatusInfo(currentStatus).label }}».

@@ -8,6 +8,7 @@ import AppModal from '@/components/ui/AppModal.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import VehicleForm from '@/components/vehicles/VehicleForm.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -23,6 +24,9 @@ const props = defineProps<{
 
 const router = useRouter()
 const toast = useToast()
+
+// Ver no pide permiso; editar el cliente y registrar vehículos, sí.
+const { can } = usePermissions()
 
 const { data: client, error: clientError, run: loadClient } = useRequest(getClient)
 const {
@@ -140,7 +144,7 @@ async function saveVehicle(payload: VehiclePayload): Promise<void> {
           <h1 id="client-title" class="page-title">{{ client.name }}</h1>
           <p class="page-subtitle text-data">{{ client.phone }}</p>
         </div>
-        <div class="page-actions">
+        <div v-if="can('clients.manage')" class="page-actions">
           <button type="button" class="btn btn-outline-secondary" @click="openEdit">
             <AppIcon name="edit" :size="18" />
             Editar
@@ -183,7 +187,12 @@ async function saveVehicle(payload: VehiclePayload): Promise<void> {
           <section class="panel" aria-labelledby="vehicles-title">
             <header class="panel-header">
               <h2 id="vehicles-title" class="panel-title">Vehículos</h2>
-              <button type="button" class="btn btn-sm btn-primary" @click="openVehicleForm">
+              <button
+                v-if="can('vehicles.manage')"
+                type="button"
+                class="btn btn-sm btn-primary"
+                @click="openVehicleForm"
+              >
                 <AppIcon name="plus" :size="16" />
                 Registrar vehículo
               </button>

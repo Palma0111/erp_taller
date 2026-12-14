@@ -7,6 +7,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import { usePermissions } from '@/composables/usePermissions'
 import { useRequest } from '@/composables/useRequest'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -16,6 +17,9 @@ import type { Client, ClientPayload } from '@/types/client'
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+
+// Crear, editar y eliminar clientes pide clients.manage; ver, no.
+const { can } = usePermissions()
 
 // Listado: página y búsqueda viven en la URL (?pagina=2&buscar=ana)
 // para que "atrás" las conserve.
@@ -136,7 +140,7 @@ async function confirmDelete(): Promise<void> {
         <h1 id="clients-title" class="page-title">Clientes</h1>
         <p class="page-subtitle">Registro de clientes y sus vehículos.</p>
       </div>
-      <div class="page-actions">
+      <div v-if="can('clients.manage')" class="page-actions">
         <button type="button" class="btn btn-primary" @click="openCreate">
           <AppIcon name="plus" :size="18" />
           Nuevo cliente
@@ -190,7 +194,7 @@ async function confirmDelete(): Promise<void> {
               <th scope="col">Nombre</th>
               <th scope="col">Teléfono</th>
               <th scope="col" class="d-none d-md-table-cell">Correo</th>
-              <th scope="col" class="text-end">
+              <th v-if="can('clients.manage')" scope="col" class="text-end">
                 <span class="visually-hidden">Acciones</span>
               </th>
             </tr>
@@ -204,7 +208,7 @@ async function confirmDelete(): Promise<void> {
               </td>
               <td class="text-data text-nowrap">{{ client.phone }}</td>
               <td class="d-none d-md-table-cell">{{ client.email ?? '—' }}</td>
-              <td>
+              <td v-if="can('clients.manage')">
                 <div class="table-actions">
                   <button
                     type="button"

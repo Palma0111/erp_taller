@@ -3,6 +3,7 @@
 namespace App\Shared\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Enum;
 
 /**
  * Base de los Form Requests de la API: mensajes de validación en español.
@@ -40,12 +41,18 @@ abstract class ApiFormRequest extends FormRequest
             'decimal' => 'El campo :attribute tiene más decimales de los permitidos.',
             'date' => 'El campo :attribute debe ser una fecha válida.',
             'after_or_equal' => 'El campo :attribute no puede ser anterior a :date.',
+            // Rule::enum() es una regla objeto: Laravel busca su mensaje por el
+            // nombre de la clase, no por "enum".
+            Enum::class => 'El valor del campo :attribute no es válido.',
             'enum' => 'El valor del campo :attribute no es válido.',
             'size' => 'El campo :attribute debe tener exactamente :size caracteres.',
             'regex' => 'El formato del campo :attribute no es válido.',
             'exists' => 'El :attribute seleccionado no existe.',
             'boolean' => 'El campo :attribute debe ser verdadero o falso.',
             'required_without' => 'El campo :attribute es obligatorio cuando no se indica :values.',
+            'confirmed' => 'La confirmación de :attribute no coincide.',
+            'different' => 'El campo :attribute debe ser distinto de :other.',
+            'current_password' => 'La contraseña actual no es correcta.',
         ];
     }
 }

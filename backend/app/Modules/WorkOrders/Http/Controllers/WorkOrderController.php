@@ -3,6 +3,7 @@
 namespace App\Modules\WorkOrders\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Auth\Enums\Permission;
 use App\Modules\WorkOrders\Http\Requests\ChangeWorkOrderStatusRequest;
 use App\Modules\WorkOrders\Http\Requests\ListWorkOrdersRequest;
 use App\Modules\WorkOrders\Http\Requests\StoreWorkOrderRequest;
@@ -13,6 +14,7 @@ use App\Modules\WorkOrders\Services\WorkOrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Recibe las peticiones de órdenes de trabajo y delega en WorkOrderService.
@@ -25,7 +27,7 @@ class WorkOrderController extends Controller
     public function index(ListWorkOrdersRequest $request): AnonymousResourceCollection
     {
         return WorkOrderSummaryResource::collection(
-            $this->orders->list($request->perPage(), $request->status(), $request->vehicleId()),
+            $this->orders->list($request->perPage(), $request->status(), $request->vehicleId(), $request->overdue()),
         );
     }
 
@@ -41,13 +43,24 @@ class WorkOrderController extends Controller
         return WorkOrderResource::make($this->orders->get($workOrder));
     }
 
+    /**
+     * La ruta pide al menos el permiso de diagnóstico; sin el de gestión, solo
+     * cambian el diagnóstico y las notas.
+     */
     public function update(UpdateWorkOrderRequest $request, int $workOrder): WorkOrderResource
     {
-        return WorkOrderResource::make($this->orders->update($workOrder, $request->validated()));
+        $order = $request->user()->can(Permission::WorkOrdersManage->value)
+            ? $this->orders->update($workOrder, $request->validated())
+            : $this->orders->updateDiagnosis($workOrder, $request->validated());
+
+        return WorkOrderResource::make($order);
     }
 
     public function changeStatus(ChangeWorkOrderStatusRequest $request, int $workOrder): WorkOrderResource
     {
-        return WorkOrderResource::make($this->orders->changeStatus($workOrder, $request->status(), $request->user()->id));
+        $status = $request->status();
+        Gate::authorize($status->permissionToMoveHere()->value);
+
+        return WorkOrderResource::make($this->orders->changeStatus($workOrder, $status, $request->user()->id));
     }
 }

@@ -13,12 +13,19 @@ export interface WorkOrderFilters {
   status?: WorkOrderStatus
   vehicleId?: number
   page?: number
+  /** Solo las atrasadas: fecha prometida vencida, sin entregar ni cancelar. */
+  overdue?: boolean
 }
 
 /** De la más reciente a la más antigua. */
 export async function listWorkOrders(filters: WorkOrderFilters = {}): Promise<Paginated<WorkOrderSummary>> {
   const { data } = await http.get<Paginated<WorkOrderSummary>>('/work-orders', {
-    params: { status: filters.status, vehicle_id: filters.vehicleId, page: filters.page ?? 1 },
+    params: {
+      status: filters.status,
+      vehicle_id: filters.vehicleId,
+      overdue: filters.overdue ? 1 : undefined,
+      page: filters.page ?? 1,
+    },
   })
   return data
 }

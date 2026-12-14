@@ -9,14 +9,17 @@ import { fromDateTimeInput, toDateTimeInput } from '@/utils/dateTimeInput'
 /**
  * Datos editables de una orden: falla, diagnóstico, notas y fecha prometida.
  * Emite todos los campos, porque el PUT los reemplaza; lo vacío va como null.
+ * Con diagnosisOnly (el mecánico), la falla y la fecha se ven pero no se
+ * cambian, y se envían tal como vinieron.
  */
 const props = withDefaults(
   defineProps<{
     formId: string
     order: Pick<WorkOrder, 'reported_issue' | 'diagnosis' | 'notes' | 'promised_at'>
     error?: ApiError | null
+    diagnosisOnly?: boolean
   }>(),
-  { error: null },
+  { error: null, diagnosisOnly: false },
 )
 
 const emit = defineEmits<{
@@ -25,6 +28,7 @@ const emit = defineEmits<{
 
 const FIELDS = ['reported_issue', 'diagnosis', 'notes', 'promised_at'] as const
 const TEXT_MAX_LENGTH = 2000
+const LOCKED_HINT = 'Tu rol no permite cambiarla.'
 
 const values = reactive({
   reportedIssue: props.order.reported_issue,
@@ -61,6 +65,7 @@ function onSubmit(): void {
       class="col-12"
       label="Falla reportada"
       required
+      :hint="diagnosisOnly ? LOCKED_HINT : undefined"
       :error="fieldErrors.reported_issue"
     >
       <textarea
@@ -72,6 +77,7 @@ function onSubmit(): void {
         :aria-describedby="field.describedBy"
         rows="3"
         :maxlength="TEXT_MAX_LENGTH"
+        :readonly="diagnosisOnly"
         required
       ></textarea>
     </FormField>
@@ -113,13 +119,14 @@ function onSubmit(): void {
       v-slot="field"
       class="col-sm-6"
       label="Fecha prometida"
-      hint="Opcional. Déjala vacía si no hay una."
+      :hint="diagnosisOnly ? LOCKED_HINT : 'Opcional. Déjala vacía si no hay una.'"
       :error="fieldErrors.promised_at"
     >
       <input
         :id="field.id"
         v-model="values.promisedAt"
         type="datetime-local"
+        :readonly="diagnosisOnly"
         class="form-control"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"

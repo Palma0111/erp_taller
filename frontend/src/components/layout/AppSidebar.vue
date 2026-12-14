@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { useAuth } from '@/composables/useAuth'
+import { usePermissions } from '@/composables/usePermissions'
 import { useToast } from '@/composables/useToast'
 import { navigationItems } from '@/config/navigation'
 import { toApiError } from '@/services/apiError'
@@ -21,6 +22,13 @@ const emit = defineEmits<{
 // El módulo activo sale de la ruta: el detalle de un cliente o el
 // expediente de un vehículo siguen marcando Clientes.
 const route = useRoute()
+const { can } = usePermissions()
+
+// Cada rol ve solo los módulos que puede abrir.
+const visibleItems = computed(() =>
+  navigationItems.filter((item) => !item.permission || can(item.permission)),
+)
+
 const closeButton = ref<HTMLButtonElement | null>(null)
 
 watch(
@@ -75,7 +83,7 @@ async function onLogout(): Promise<void> {
     <nav class="sidebar-nav" aria-label="Módulos">
       <p class="sidebar-section" aria-hidden="true">Módulos</p>
       <ul class="sidebar-list">
-        <li v-for="item in navigationItems" :key="item.id">
+        <li v-for="item in visibleItems" :key="item.id">
           <RouterLink
             v-if="item.status === 'available'"
             :to="{ name: item.routeName }"
@@ -105,9 +113,20 @@ async function onLogout(): Promise<void> {
         <span class="sidebar-avatar" aria-hidden="true">{{ initial }}</span>
         <span class="sidebar-user-text">
           <span class="sidebar-user-name">{{ auth.user.value.name }}</span>
-          <span class="sidebar-user-email">{{ auth.user.value.email }}</span>
+          <span class="sidebar-user-role">{{ auth.user.value.role_label }}</span>
         </span>
       </div>
+      <RouterLink
+        :to="{ name: 'account' }"
+        class="sidebar-link"
+        :class="{ 'is-active': route.meta.module === 'account' }"
+        @click="emit('navigate')"
+      >
+        <AppIcon name="user" class="sidebar-icon" />
+        <span class="sidebar-text">
+          <span class="sidebar-label">Mi cuenta</span>
+        </span>
+      </RouterLink>
       <button
         type="button"
         class="sidebar-link sidebar-logout"
@@ -316,7 +335,7 @@ a.sidebar-link:hover {
 }
 
 .sidebar-user-name,
-.sidebar-user-email {
+.sidebar-user-role {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -327,7 +346,7 @@ a.sidebar-link:hover {
   font-size: 0.875rem;
 }
 
-.sidebar-user-email {
+.sidebar-user-role {
   font-size: 0.75rem;
 }
 
