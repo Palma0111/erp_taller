@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, y los tanques con sus entradas y ajustes |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, y los despachos con su anulación |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -344,6 +344,42 @@ Reglas (`FuelStockService` y `FuelTankService`):
 
 - **Dos entradas simultáneas no comparten existencia:** cada operación, también editar el tanque, bloquea su fila dentro de una transacción. La segunda espera a la primera y no se pierden galones.
 
+### Combustible: despachos
+
+Un despacho saca combustible de un tanque para un vehículo de la flota, con su conductor.
+
+**`fuel_dispatches`** guarda:
+- el tanque, el vehículo y el conductor;
+- los galones (3 decimales) y el kilometraje;
+- la distancia y el rendimiento desde el despacho anterior del vehículo;
+- las lecturas del medidor (opcionales, van juntas);
+- el costo por galón y el total (4 decimales);
+- quién despachó y cuándo;
+- `source` (`manual` ahora y `pump` cuando llegue la bomba) y `external_ref`, único, para que la bomba no registre dos veces el mismo despacho;
+- los datos de la anulación.
+
+Cada despacho tiene su movimiento `dispatch` en el historial del tanque (`fuel_movements.fuel_dispatch_id`). No se edita ni se borra.
+
+Reglas (`FuelDispatchService`):
+
+| Regla | Si no se cumple |
+|---|---|
+| Los galones no pasan de la existencia del tanque | `409 INSUFFICIENT_FUEL`, con lo disponible |
+| El combustible del tanque es el del vehículo | `409 FUEL_TYPE_MISMATCH` |
+| El vehículo y el conductor están activos | `409 FLEET_VEHICLE_INACTIVE` / `409 DRIVER_INACTIVE` |
+| El tanque está activo | `409 FUEL_TANK_INACTIVE` |
+| El kilometraje no es menor que el último registrado: el del despacho vigente anterior o, en el primero, el del proveedor | `422 MILEAGE_BELOW_LAST`, con el último kilometraje |
+| Los galones caben en el tanque del vehículo (la capacidad del proveedor o, si no la trae, la propia; sin capacidad, no se revisa) | `422 EXCEEDS_TANK_CAPACITY` |
+
+- **Costo:** el costo promedio del tanque en ese momento; total = galones × costo, a 4 decimales. Despachar no cambia el costo promedio.
+- **Rendimiento:** km recorridos desde el despacho vigente anterior ÷ galones de este despacho. Si el vehículo tiene rendimiento esperado y el resultado se sale de ±`FUEL_EFFICIENCY_TOLERANCE` % (20 por defecto, en `config/fuel.php`), el despacho se guarda igual y la respuesta trae el aviso `EFFICIENCY_OUT_OF_RANGE` en `warnings`, con el rango.
+- **Anulación** (`fuel.manage`):
+  - solo el mismo día del despacho, en la zona horaria del taller (`WORKSHOP_TIMEZONE`), y el motivo es obligatorio;
+  - devuelve exactamente los galones al tanque con un movimiento `void`, a su mismo costo; el costo promedio se recalcula como en una entrada;
+  - un despacho anulado no cuenta como el anterior para el kilometraje ni el rendimiento;
+  - **errores:** anular dos veces responde `409 DISPATCH_VOIDED`, otro día `409 VOID_WINDOW_CLOSED`, y si los galones ya no caben en el tanque, `422 TANK_OVER_CAPACITY`.
+- **Dos despachos simultáneos no dejan el tanque en negativo:** cada despacho bloquea el tanque y el vehículo dentro de una transacción. El segundo espera al primero y revisa las reglas con la existencia y el kilometraje vigentes.
+
 ## Backend
 
 ```bash
@@ -416,9 +452,11 @@ La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 | `SANCTUM_STATEFUL_DOMAINS` | `localhost:5173`         | Orígenes que reciben la cookie de sesión         |
 | `SESSION_DOMAIN`           | `null`                   | Vacío en local; en producción, el dominio común  |
 
-`WORKSHOP_TIMEZONE` (por defecto `America/El_Salvador`) es la zona horaria del taller: define qué es «este mes» en el Panel. La base y la API siguen en UTC.
+`WORKSHOP_TIMEZONE` (por defecto `America/El_Salvador`) es la zona horaria del taller: define qué es «este mes» en el Panel y hasta cuándo se puede anular un despacho de combustible. La base y la API siguen en UTC.
 
 `FLEET_PROVIDER` (por defecto `fake`) elige de dónde salen la flota y los conductores; ver [Combustible: proveedor de la flota](#combustible-proveedor-de-la-flota).
+
+`FUEL_EFFICIENCY_TOLERANCE` (por defecto `20`) es el porcentaje alrededor del rendimiento esperado de un vehículo fuera del cual un despacho trae un aviso; ver [Combustible: despachos](#combustible-despachos).
 
 Pruebas:
 
@@ -518,6 +556,10 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/fuel/tanks/{id}/entries`     | Registrar una entrada con `gallons` (hasta 3 decimales), `unit_cost` (hasta 4), y `supplier` e `invoice_number` opcionales. Pide `fuel.stock` |
 | `POST`   | `/fuel/tanks/{id}/adjustments` | Ajustar con una medición: `measured_stock` y `reason`. Responde `201`, o `200` si la medición coincidía. Pide `fuel.stock` |
 | `GET`    | `/fuel/tanks/{id}/movements`   | Historial del tanque, del más reciente al más antiguo |
+| `GET`    | `/fuel/dispatches?from={AAAA-MM-DD}&to={AAAA-MM-DD}&fleet_vehicle_id={id}&driver_id={id}&fuel_tank_id={id}&voided={0\|1}` | Despachos, del más reciente al más antiguo; las fechas son días del taller, incluidos; `voided=1` solo anulados y `voided=0` solo vigentes |
+| `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
+| `GET`    | `/fuel/dispatches/{id}`        | Detalle de un despacho, con `voidable` si todavía se puede anular |
+| `POST`   | `/fuel/dispatches/{id}/void`   | Anular con `reason`, el mismo día; devuelve los galones al tanque. Pide `fuel.manage` |
 
 Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
@@ -585,10 +627,10 @@ Códigos HTTP que usa la API:
 | `401`  | Sin sesión (`UNAUTHENTICATED`), o la cuenta se desactivó con la sesión abierta (`ACCOUNT_DISABLED`) |
 | `403`  | El rol no permite la acción (`FORBIDDEN`); si el mecánico cambia algo más que el diagnóstico y las notas, `details` dice qué campo. Al iniciar sesión, una cuenta desactivada (`ACCOUNT_DISABLED`) |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`), un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`) o un tanque (`FUEL_TANK_NOT_FOUND`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`), un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`), un tanque (`FUEL_TANK_NOT_FOUND`) o un despacho (`FUEL_DISPATCH_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`); en los tanques, un nombre repetido (`FUEL_TANK_NAME_TAKEN`), un tanque desactivado (`FUEL_TANK_INACTIVE`) o cambiar el combustible de un tanque con movimientos (`TANK_FUEL_TYPE_LOCKED`) ([ver reglas](#combustible-tanques)) |
-| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) o combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`); en los tanques, un nombre repetido (`FUEL_TANK_NAME_TAKEN`), un tanque desactivado (`FUEL_TANK_INACTIVE`) o cambiar el combustible de un tanque con movimientos (`TANK_FUEL_TYPE_LOCKED`) ([ver reglas](#combustible-tanques)); en los despachos, combustible insuficiente (`INSUFFICIENT_FUEL`), otro combustible (`FUEL_TYPE_MISMATCH`), un vehículo o conductor inactivo (`FLEET_VEHICLE_INACTIVE`, `DRIVER_INACTIVE`), un despacho ya anulado (`DISPATCH_VOIDED`) o anularlo otro día (`VOID_WINDOW_CLOSED`) ([ver reglas](#combustible-despachos)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) o en el del vehículo (`EXCEEDS_TANK_CAPACITY`), o un kilometraje menor que el último del vehículo (`MILEAGE_BELOW_LAST`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura

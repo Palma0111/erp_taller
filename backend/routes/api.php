@@ -9,6 +9,7 @@ use App\Modules\Dashboard\Http\Controllers\DashboardController;
 use App\Modules\Fuel\Http\Controllers\DriverController;
 use App\Modules\Fuel\Http\Controllers\FleetSyncController;
 use App\Modules\Fuel\Http\Controllers\FleetVehicleController;
+use App\Modules\Fuel\Http\Controllers\FuelDispatchController;
 use App\Modules\Fuel\Http\Controllers\FuelTankController;
 use App\Modules\Fuel\Http\Controllers\FuelTankStockController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
@@ -198,5 +199,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('{tank}/adjustments', [FuelTankStockController::class, 'storeAdjustment'])->name('adjustments.store');
         });
         Route::get('{tank}/movements', [FuelTankStockController::class, 'movements'])->name('movements.index');
+    });
+
+    /*
+    | Despachos de combustible
+    | No hay PUT ni DELETE: un despacho mal capturado se anula, el mismo día
+    | en la zona horaria del taller, y sus galones vuelven al tanque.
+    */
+    Route::prefix('fuel/dispatches')->name('fuel.dispatches.')->whereNumber('dispatch')->group(function () {
+        Route::get('/', [FuelDispatchController::class, 'index'])->name('index');
+        Route::post('/', [FuelDispatchController::class, 'store'])
+            ->can(Permission::FuelDispatch->value)
+            ->name('store');
+        Route::get('{dispatch}', [FuelDispatchController::class, 'show'])->name('show');
+        Route::post('{dispatch}/void', [FuelDispatchController::class, 'void'])
+            ->can(Permission::FuelManage->value)
+            ->name('void');
     });
 });
