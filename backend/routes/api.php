@@ -9,6 +9,8 @@ use App\Modules\Dashboard\Http\Controllers\DashboardController;
 use App\Modules\Fuel\Http\Controllers\DriverController;
 use App\Modules\Fuel\Http\Controllers\FleetSyncController;
 use App\Modules\Fuel\Http\Controllers\FleetVehicleController;
+use App\Modules\Fuel\Http\Controllers\FuelTankController;
+use App\Modules\Fuel\Http\Controllers\FuelTankStockController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
 use App\Modules\Inventory\Http\Controllers\ProductStockController;
 use App\Modules\Settings\Http\Controllers\WorkshopSettingsController;
@@ -174,5 +176,27 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             ->name('vehicles.update');
 
         Route::get('drivers', [DriverController::class, 'index'])->name('drivers.index');
+    });
+
+    /*
+    | Tanques de combustible
+    | No hay DELETE: un tanque se desactiva con PUT. La existencia y el costo
+    | promedio no se editan aquí; cambian con entradas, ajustes y despachos.
+    */
+    Route::prefix('fuel/tanks')->name('fuel.tanks.')->whereNumber('tank')->group(function () {
+        Route::get('/', [FuelTankController::class, 'index'])->name('index');
+        Route::post('/', [FuelTankController::class, 'store'])
+            ->can(Permission::FuelManage->value)
+            ->name('store');
+        Route::get('{tank}', [FuelTankController::class, 'show'])->name('show');
+        Route::put('{tank}', [FuelTankController::class, 'update'])
+            ->can(Permission::FuelManage->value)
+            ->name('update');
+
+        Route::middleware('can:'.Permission::FuelStock->value)->group(function () {
+            Route::post('{tank}/entries', [FuelTankStockController::class, 'storeEntry'])->name('entries.store');
+            Route::post('{tank}/adjustments', [FuelTankStockController::class, 'storeAdjustment'])->name('adjustments.store');
+        });
+        Route::get('{tank}/movements', [FuelTankStockController::class, 'movements'])->name('movements.index');
     });
 });

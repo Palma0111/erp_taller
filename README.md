@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador y la flota y los conductores sincronizados desde la API simulada |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, y los tanques con sus entradas y ajustes |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -314,6 +314,36 @@ Reglas (`FleetSyncService`):
 
 **Tarea programada:** `php artisan fleet:sync` sincroniza y muestra qué cambió, y termina con error si el proveedor falló. Está programado cada hora en `routes/console.php`, sin solaparse. Para que corra solo, el servidor debe ejecutar `php artisan schedule:run` cada minuto: con cron en Linux, o con el Programador de tareas en Windows. En local se puede dejar corriendo `php artisan schedule:work`.
 
+### Combustible: tanques
+
+Los tanques propios de la empresa, con su existencia y su costo promedio. Siguen el patrón del [inventario](#inventario): la existencia está guardada, cambia solo junto con un movimiento y siempre coincide con la suma del historial.
+
+- **`fuel_tanks`**: nombre único (sin distinguir mayúsculas ni tildes), combustible (diésel, regular o especial), capacidad, existencia mínima, `stock` (la existencia), `average_cost` (el costo promedio por galón) e `is_active`. Un tanque nuevo empieza vacío; no se borra, se desactiva.
+- **`fuel_movements`**, el historial:
+  - guarda el tipo (`entry` entrada, `adjustment` ajuste, `dispatch` despacho, `void` anulación), los galones con signo, el costo por galón y el total con signo;
+  - también la existencia y el costo promedio que quedaron, el proveedor y el número de factura en las entradas, el motivo en los ajustes, el usuario y la fecha;
+  - **no se edita ni se borra:** un error se corrige con otro movimiento;
+  - los despachos y las anulaciones llegan con S6-T5.
+
+**Precisión:** los galones llevan 3 decimales, y el costo por galón y los totales en dinero, 4. El resto del ERP sigue con 2. Los cálculos usan `bcmath` (`FuelDecimal`), redondean con la mitad hacia arriba y en la API viajan como texto (`"1500.000"`, `"3.9000"`).
+
+Reglas (`FuelStockService` y `FuelTankService`):
+
+| Operación | Efecto |
+|---|---|
+| Entrada (`fuel.stock`) | Suma los galones a su costo. El costo promedio pasa a ser el ponderado: (existencia × promedio + galones × costo) ÷ existencia nueva. Un tanque vacío toma el costo de la entrada |
+| Ajuste por medición (`fuel.stock`) | Registra la diferencia entre lo medido y la existencia al costo promedio, que no cambia; el motivo es obligatorio. Si coinciden, no registra nada |
+| Crear o editar un tanque (`fuel.manage`) | Cambia nombre, combustible, capacidad, mínimo y si está activo; nunca la existencia ni el costo |
+
+| Regla | Si no se cumple |
+|---|---|
+| La existencia nunca pasa la capacidad: ni con una entrada, ni con una medición, ni bajando la capacidad por debajo de lo que hay | `422 TANK_OVER_CAPACITY`, ligado al campo, con la capacidad y la existencia |
+| Un tanque desactivado no recibe movimientos | `409 FUEL_TANK_INACTIVE` |
+| El combustible de un tanque con movimientos no cambia, para no mezclar tipos en su costo | `409 TANK_FUEL_TYPE_LOCKED` |
+| El nombre no se repite | `409 FUEL_TANK_NAME_TAKEN` |
+
+- **Dos entradas simultáneas no comparten existencia:** cada operación, también editar el tanque, bloquea su fila dentro de una transacción. La segunda espera a la primera y no se pierden galones.
+
 ## Backend
 
 ```bash
@@ -481,6 +511,13 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/fleet/drivers?search={texto}&include_inactive=1` | Conductores por nombre; `search` busca por nombre, licencia o identificador externo |
 | `POST`   | `/fleet/sync`                  | Sincronizar en el momento; responde `200` con el resultado, también si el proveedor falló (`status: failed` y su `error`). Pide `fuel.manage` |
 | `GET`    | `/fleet/sync-runs`             | Bitácora de sincronizaciones, de la más reciente a la más antigua |
+| `GET`    | `/fuel/tanks?search={texto}&fuel_type={combustible}&include_inactive=1` | Tanques por nombre, con existencia, costo promedio, lo que cabe (`free_capacity`), lo que vale (`stock_value`), si están en su mínimo (`low_stock`) y si el combustible ya no se puede cambiar (`fuel_type_locked`) |
+| `POST`   | `/fuel/tanks`                  | Registrar un tanque, vacío: `name`, `fuel_type`, `capacity` y `min_stock` opcional. Pide `fuel.manage` |
+| `GET`    | `/fuel/tanks/{id}`             | Detalle de un tanque |
+| `PUT`    | `/fuel/tanks/{id}`             | Reemplazar los datos de un tanque, incluido `is_active` para desactivarlo. Pide `fuel.manage` |
+| `POST`   | `/fuel/tanks/{id}/entries`     | Registrar una entrada con `gallons` (hasta 3 decimales), `unit_cost` (hasta 4), y `supplier` e `invoice_number` opcionales. Pide `fuel.stock` |
+| `POST`   | `/fuel/tanks/{id}/adjustments` | Ajustar con una medición: `measured_stock` y `reason`. Responde `201`, o `200` si la medición coincidía. Pide `fuel.stock` |
+| `GET`    | `/fuel/tanks/{id}/movements`   | Historial del tanque, del más reciente al más antiguo |
 
 Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
@@ -548,10 +585,10 @@ Códigos HTTP que usa la API:
 | `401`  | Sin sesión (`UNAUTHENTICATED`), o la cuenta se desactivó con la sesión abierta (`ACCOUNT_DISABLED`) |
 | `403`  | El rol no permite la acción (`FORBIDDEN`); si el mecánico cambia algo más que el diagnóstico y las notas, `details` dice qué campo. Al iniciar sesión, una cuenta desactivada (`ACCOUNT_DISABLED`) |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`) o un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`), un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`) o un tanque (`FUEL_TANK_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`) |
-| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) o mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`); en los tanques, un nombre repetido (`FUEL_TANK_NAME_TAKEN`), un tanque desactivado (`FUEL_TANK_INACTIVE`) o cambiar el combustible de un tanque con movimientos (`TANK_FUEL_TYPE_LOCKED`) ([ver reglas](#combustible-tanques)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) o combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura
