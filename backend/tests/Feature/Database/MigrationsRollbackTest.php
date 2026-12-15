@@ -9,7 +9,8 @@ use Tests\TestCase;
  * Comprueba que los métodos down de clients, vehicles, las órdenes de trabajo
  * y el inventario funcionan y que el esquema se puede volver a crear. Cada
  * tabla se revierte junto con las que la referencian: las órdenes apuntan a
- * vehicles, y los movimientos de inventario a las órdenes. No usa
+ * vehicles, los movimientos de inventario a las órdenes y la flota del
+ * combustible a vehicles. No usa
  * RefreshDatabase porque los cambios de esquema no se pueden revertir con una
  * transacción; al terminar deja la base migrada para el resto de la suite.
  */
@@ -24,9 +25,10 @@ class MigrationsRollbackTest extends TestCase
         'database/migrations/2026_12_10_160000_create_products_table.php',
         'database/migrations/2026_12_10_160001_create_stock_movements_table.php',
         'database/migrations/2026_12_10_160002_add_product_id_to_work_order_items_table.php',
+        'database/migrations/2026_12_15_150001_create_fleet_vehicles_table.php',
     ];
 
-    private const TABLES = ['clients', 'vehicles', 'work_orders', 'work_order_items', 'products', 'stock_movements'];
+    private const TABLES = ['clients', 'vehicles', 'work_orders', 'work_order_items', 'products', 'stock_movements', 'fleet_vehicles'];
 
     public function test_clients_and_vehicles_migrations_can_be_rolled_back_and_reapplied(): void
     {
