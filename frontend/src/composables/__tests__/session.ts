@@ -21,6 +21,9 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
     'stock.manage',
     'settings.manage',
     'users.manage',
+    'fuel.dispatch',
+    'fuel.stock',
+    'fuel.manage',
   ],
   reception: [
     'clients.manage',
@@ -32,7 +35,8 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
     'work_orders.items',
   ],
   mechanic: ['work_orders.diagnose', 'work_orders.progress'],
-  inventory_manager: ['products.manage', 'stock.manage'],
+  inventory_manager: ['products.manage', 'stock.manage', 'fuel.stock'],
+  fuel_dispatcher: ['fuel.dispatch', 'fuel.stock'],
 }
 
 const LABELS: Record<Role, string> = {
@@ -40,6 +44,7 @@ const LABELS: Record<Role, string> = {
   reception: 'Recepción',
   mechanic: 'Mecánico',
   inventory_manager: 'Encargado de inventario',
+  fuel_dispatcher: 'Despachador de combustible',
 }
 
 /** Usuario de prueba con el rol dado. */

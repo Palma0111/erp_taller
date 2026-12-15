@@ -57,6 +57,11 @@ class UserFactory extends Factory
         return $this->role(Role::InventoryManager);
     }
 
+    public function fuelDispatcher(): static
+    {
+        return $this->role(Role::FuelDispatcher);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn (array $attributes) => ['is_active' => false]);

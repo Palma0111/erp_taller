@@ -191,6 +191,37 @@ describe('UsersView', () => {
     expect(listMock).toHaveBeenCalledTimes(2)
   })
 
+  it('crea un despachador de combustible con el rol que manda la API', async () => {
+    vi.mocked(listRoles).mockResolvedValue([
+      { value: 'admin', label: 'Administrador', description: 'Todo el sistema.' },
+      {
+        value: 'fuel_dispatcher',
+        label: 'Despachador de combustible',
+        description: 'Despacha combustible a los vehículos de la flota.',
+      },
+    ])
+    createMock.mockResolvedValue(
+      user(11, 'Eva Despacho', { role: 'fuel_dispatcher', role_label: 'Despachador de combustible' }),
+    )
+    const { wrapper } = await setup()
+
+    await wrapper.findAll('button').find((button) => button.text() === 'Nuevo usuario')!.trigger('click')
+    const modal = wrapper.get('[data-title="Nuevo usuario"]')
+    expect(modal.text()).toContain('Despachador de combustible')
+    expect(modal.text()).toContain('Despacha combustible a los vehículos de la flota.')
+    await modal.get('input[type="text"]').setValue('Eva Despacho')
+    await modal.get('input[type="email"]').setValue('eva@taller.test')
+    await modal.get('input[value="fuel_dispatcher"]').setValue(true)
+    const [password, confirmation] = modal.findAll('input[type="password"]')
+    await password!.setValue('clave-segura-1')
+    await confirmation!.setValue('clave-segura-1')
+    await modal.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ role: 'fuel_dispatcher' }))
+    expect(toastMessages()).toContain('Usuario Eva Despacho creado.')
+  })
+
   it('editar conserva el estado del usuario', async () => {
     updateMock.mockResolvedValue(beto)
     const { wrapper } = await setup()

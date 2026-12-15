@@ -68,6 +68,9 @@ class AuthApiTest extends TestCase
                         'stock.manage',
                         'settings.manage',
                         'users.manage',
+                        'fuel.dispatch',
+                        'fuel.stock',
+                        'fuel.manage',
                     ],
                 ],
             ]);
@@ -198,6 +201,9 @@ class AuthApiTest extends TestCase
                         'stock.manage',
                         'settings.manage',
                         'users.manage',
+                        'fuel.dispatch',
+                        'fuel.stock',
+                        'fuel.manage',
                     ],
                 ],
             ]);

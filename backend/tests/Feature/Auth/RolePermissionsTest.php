@@ -31,6 +31,8 @@ class RolePermissionsTest extends TestCase
 
     private const INVENTORY = 'inventory_manager';
 
+    private const FUEL = 'fuel_dispatcher';
+
     /**
      * Acción => [método, ruta, estado del permitido, roles permitidos, cuerpo].
      *
@@ -72,7 +74,7 @@ class RolePermissionsTest extends TestCase
     public static function actionByRole(): iterable
     {
         foreach (self::actions() as $action => [$method, $uri, $allowedStatus, $roles, $body]) {
-            foreach ([self::ADMIN, self::RECEPTION, self::MECHANIC, self::INVENTORY] as $role) {
+            foreach ([self::ADMIN, self::RECEPTION, self::MECHANIC, self::INVENTORY, self::FUEL] as $role) {
                 yield "{$action} · {$role}" => [$role, $method, $uri, $allowedStatus, in_array($role, $roles, true), $body];
             }
         }

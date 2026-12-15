@@ -42,6 +42,7 @@ class UserRolesApiTest extends TestCase
             'recepción' => [Role::Reception],
             'mecánico' => [Role::Mechanic],
             'inventario' => [Role::InventoryManager],
+            'despachador' => [Role::FuelDispatcher],
         ];
     }
 

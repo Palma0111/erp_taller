@@ -41,6 +41,13 @@ export const icons = {
   power: ['M12 3v8', 'M7 6.3a7.5 7.5 0 1 0 10 0'],
   lock: ['M5.5 11h13v9.5h-13z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
   user: ['M8 7.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0', 'M5 20.5a7 7 0 0 1 14 0'],
+  // Combustible: bomba con su manguera.
+  fuel: [
+    'M5 20.5V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15.5',
+    'M3.5 20.5h12',
+    'M7.5 7h4v3.5h-4z',
+    'M14 9h2.5l2 2v6.25a1.25 1.25 0 0 1-2.5 0V14H14',
+  ],
 } as const satisfies Record<string, readonly string[]>
 
 export type IconName = keyof typeof icons

@@ -14,6 +14,7 @@ enum Role: string
     case Reception = 'reception';
     case Mechanic = 'mechanic';
     case InventoryManager = 'inventory_manager';
+    case FuelDispatcher = 'fuel_dispatcher';
 
     /** Qué hace el rol, en una línea, para elegirlo al crear un usuario. */
     public function description(): string
@@ -22,7 +23,8 @@ enum Role: string
             self::Admin => 'Todo el sistema, incluidos los datos del taller y los usuarios.',
             self::Reception => 'Clientes, vehículos y órdenes: las abre, les agrega líneas, las entrega y las cancela.',
             self::Mechanic => 'Diagnostica las órdenes y las inicia y termina.',
-            self::InventoryManager => 'Productos y existencias: entradas y ajustes por conteo.',
+            self::InventoryManager => 'Productos y existencias: entradas y ajustes por conteo; también entradas y ajustes de los tanques de combustible.',
+            self::FuelDispatcher => 'Despacha combustible a los vehículos de la flota y registra las entradas y ajustes de los tanques.',
         };
     }
 
@@ -33,6 +35,7 @@ enum Role: string
             self::Reception => 'Recepción',
             self::Mechanic => 'Mecánico',
             self::InventoryManager => 'Encargado de inventario',
+            self::FuelDispatcher => 'Despachador de combustible',
         };
     }
 
@@ -59,6 +62,11 @@ enum Role: string
             self::InventoryManager => [
                 Permission::ProductsManage,
                 Permission::StockManage,
+                Permission::FuelStock,
+            ],
+            self::FuelDispatcher => [
+                Permission::FuelDispatch,
+                Permission::FuelStock,
             ],
         };
     }

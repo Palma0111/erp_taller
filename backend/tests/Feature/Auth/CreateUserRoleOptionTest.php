@@ -46,10 +46,17 @@ class CreateUserRoleOptionTest extends TestCase
         $this->assertSame(Role::InventoryManager, User::query()->sole()->role);
     }
 
+    public function test_creates_a_fuel_dispatcher(): void
+    {
+        $this->createUser('--role=fuel_dispatcher')->expectsOutput('Rol: Despachador de combustible.')->assertSuccessful();
+
+        $this->assertSame(Role::FuelDispatcher, User::query()->sole()->role);
+    }
+
     public function test_rejects_an_unknown_role_before_asking_anything(): void
     {
         $this->artisan('users:create', ['--role' => 'jefe'])
-            ->expectsOutput('El rol no es válido. Usa uno de estos: admin, reception, mechanic, inventory_manager.')
+            ->expectsOutput('El rol no es válido. Usa uno de estos: admin, reception, mechanic, inventory_manager, fuel_dispatcher.')
             ->assertFailed();
 
         $this->assertDatabaseCount('users', 0);

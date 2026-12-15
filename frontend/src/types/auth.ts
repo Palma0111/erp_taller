@@ -1,5 +1,5 @@
 /** Roles del taller; la API decide qué permite cada uno. */
-export type Role = 'admin' | 'reception' | 'mechanic' | 'inventory_manager'
+export type Role = 'admin' | 'reception' | 'mechanic' | 'inventory_manager' | 'fuel_dispatcher'
 
 /** Permisos que puede traer la sesión. La matriz por rol vive en la API. */
 export type Permission =
@@ -14,6 +14,9 @@ export type Permission =
   | 'stock.manage'
   | 'settings.manage'
   | 'users.manage'
+  | 'fuel.dispatch'
+  | 'fuel.stock'
+  | 'fuel.manage'
 
 /** Usuario de la sesión, tal como lo devuelve GET /api/auth/me. */
 export interface User {
