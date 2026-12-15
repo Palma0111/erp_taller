@@ -6,6 +6,9 @@ use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Auth\Http\Controllers\UserController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Dashboard\Http\Controllers\DashboardController;
+use App\Modules\Fuel\Http\Controllers\DriverController;
+use App\Modules\Fuel\Http\Controllers\FleetSyncController;
+use App\Modules\Fuel\Http\Controllers\FleetVehicleController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
 use App\Modules\Inventory\Http\Controllers\ProductStockController;
 use App\Modules\Settings\Http\Controllers\WorkshopSettingsController;
@@ -150,5 +153,26 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('{product}/adjustments', [ProductStockController::class, 'storeAdjustment'])->name('adjustments.store');
         });
         Route::get('{product}/movements', [ProductStockController::class, 'movements'])->name('movements.index');
+    });
+
+    /*
+    | Flota y conductores del combustible: copias del proveedor de la flota.
+    | No se crean ni se borran aquí; los trae la sincronización. El PATCH de un
+    | vehículo es la excepción a «solo PUT»: cambia únicamente los datos propios
+    | del ERP que se envían, porque los demás son del proveedor.
+    */
+    Route::prefix('fleet')->name('fleet.')->whereNumber('fleetVehicle')->group(function () {
+        Route::post('sync', [FleetSyncController::class, 'store'])
+            ->can(Permission::FuelManage->value)
+            ->name('sync');
+        Route::get('sync-runs', [FleetSyncController::class, 'index'])->name('sync-runs.index');
+
+        Route::get('vehicles', [FleetVehicleController::class, 'index'])->name('vehicles.index');
+        Route::get('vehicles/{fleetVehicle}', [FleetVehicleController::class, 'show'])->name('vehicles.show');
+        Route::patch('vehicles/{fleetVehicle}', [FleetVehicleController::class, 'update'])
+            ->can(Permission::FuelManage->value)
+            ->name('vehicles.update');
+
+        Route::get('drivers', [DriverController::class, 'index'])->name('drivers.index');
     });
 });

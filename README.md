@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador y sus permisos |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador y la flota y los conductores sincronizados desde la API simulada |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -233,7 +233,7 @@ Reglas de existencia (`StockService`):
 
 ### Combustible: proveedor de la flota
 
-Los vehículos de la flota y los conductores no se capturan en el ERP: vienen de una API externa, que se copiará a una base interna con la sincronización (S6-T3). Todavía no hay API real, así que el módulo `Fuel` lee la flota a través de una interfaz, `FleetProvider`, y por ahora la cumple un proveedor simulado. Cuando llegue la documentación de la API se programa su proveedor, y el resto del módulo no cambia.
+Los vehículos de la flota y los conductores no se capturan en el ERP: vienen de una API externa, que se copia a una base interna con la [sincronización](#combustible-sincronización-de-la-flota). Todavía no hay API real, así que el módulo `Fuel` lee la flota a través de una interfaz, `FleetProvider`, y por ahora la cumple un proveedor simulado. Cuando llegue la documentación de la API se programa su proveedor, y el resto del módulo no cambia.
 
 - **El proveedor se elige con `FLEET_PROVIDER`** (`config/fleet.php`). Por ahora el único valor es `fake`, que también es el valor por defecto.
 - **`FleetProvider`** tiene dos métodos, `vehicles()` y `drivers()`. Devuelven todos los registros tal como llegan, incluidos los incompletos: decidir qué se omite le toca a la sincronización.
@@ -280,6 +280,39 @@ Un registro al que le falta un dato obligatorio, o que trae un combustible desco
 
 - Con `--conductor`, `agregar`, `modificar`, `retirar` e `invalido` actúan sobre un conductor. `modificar` le cambia el número de licencia, e `invalido` agrega uno sin nombre.
 - Con `--id=FL-0003`, `modificar` y `retirar` actúan sobre ese registro. Sin `--id`, `modificar` toma el primero y `retirar`, el último.
+
+### Combustible: sincronización de la flota
+
+La sincronización copia la flota y los conductores del proveedor a tres tablas internas. Los despachos apuntarán a esa copia, así que se puede seguir despachando aunque la API esté caída.
+
+- **`drivers`**: el conductor del proveedor (`external_id` único, nombre y licencia).
+- **`fleet_vehicles`**: el vehículo del proveedor (`external_id` único, placa normalizada como en `vehicles`, marca, modelo, año, combustible, capacidad del tanque, odómetro y conductor), más dos datos propios del ERP:
+  - `local_tank_capacity`, que se usa cuando el proveedor no trae la capacidad;
+  - `expected_km_per_gallon`, el rendimiento esperado.
+- **`fleet_sync_runs`**: la bitácora. Guarda quién la inició (tarea programada o botón), el resultado, cuántos registros se crearon, actualizaron, reactivaron, desactivaron u omitieron, los omitidos con sus problemas y el error si lo hubo.
+
+Además:
+- **Enlaces que resuelve el ERP:** `driver_id` apunta al conductor por su `external_id`, y `vehicle_id` al expediente del taller con la misma placa, si existe. Se revisan en cada sincronización, porque el conductor o el expediente pueden aparecer después que el vehículo.
+- **Huella y fecha:** cada registro guarda su huella (`content_hash`) y `synced_at`, la última vez que se escribieron sus datos.
+
+Reglas (`FleetSyncService`):
+
+| Caso | Qué hace |
+|---|---|
+| Registro nuevo | Lo crea |
+| Registro que cambió (huella distinta) | Lo actualiza |
+| Registro que viene inactivo o que ya no viene | Lo desactiva; nunca lo borra |
+| Registro inactivo que vuelve activo | Lo reactiva |
+| Registro inválido: sin identificador, sin placa, con combustible desconocido, conductor sin nombre o identificador repetido | Lo omite, sin tocar su copia si ya existía, y lo anota en la bitácora |
+| El proveedor falla | No cambia nada y anota el error |
+
+- **Los datos del proveedor son de solo lectura;** la sincronización nunca toca los datos propios del ERP.
+- **Sincronizar dos veces sin cambios no escribe nada,** ni siquiera `updated_at`.
+- **Todo o nada:** se guarda en una transacción. Si algo falla al guardar, no queda nada a medias, el error se anota en la bitácora y el detalle va al registro del servidor.
+- **Nunca corren dos a la vez:** un candado de caché (`fleet-sync`) se lo impide. Si se pide una mientras corre otra, responde `409 FLEET_SYNC_IN_PROGRESS`.
+- **Lo que no cabe en la columna:** un texto que no cabe se recorta, y un año fuera de 1900–2100 queda vacío. Un identificador de más de 64 caracteres o una placa que solo trae separadores se omiten.
+
+**Tarea programada:** `php artisan fleet:sync` sincroniza y muestra qué cambió, y termina con error si el proveedor falló. Está programado cada hora en `routes/console.php`, sin solaparse. Para que corra solo, el servidor debe ejecutar `php artisan schedule:run` cada minuto: con cron en Linux, o con el Programador de tareas en Windows. En local se puede dejar corriendo `php artisan schedule:work`.
 
 ## Backend
 
@@ -399,7 +432,7 @@ Las pruebas viven junto al código que prueban, en carpetas `__tests__` con arch
 
 ## API
 
-Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Ver no pide permiso; lo que modifica datos pide el del [rol](#roles-y-permisos) del usuario. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es solo `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío.
+Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Ver no pide permiso; lo que modifica datos pide el del [rol](#roles-y-permisos) del usuario. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío. La única excepción es `PATCH /fleet/vehicles/{id}`, que cambia solo los datos propios del ERP que se envían, porque los demás son del proveedor.
 
 | Método   | Ruta                           | Descripción                                   |
 |----------|--------------------------------|-----------------------------------------------|
@@ -442,6 +475,12 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/products/{id}/entries`       | Registrar una entrada con `quantity`, `unit_cost` y `note` opcional |
 | `POST`   | `/products/{id}/adjustments`   | Ajustar con un conteo físico: `counted_stock` y `reason` |
 | `GET`    | `/products/{id}/movements`     | Historial de existencias, del más reciente al más antiguo |
+| `GET`    | `/fleet/vehicles?search={texto}&fuel_type={combustible}&include_inactive=1` | Flota por placa, con su conductor; `search` busca por placa (escrita como sea), marca, modelo o identificador externo; sin `include_inactive`, solo los activos |
+| `GET`    | `/fleet/vehicles/{id}`         | Detalle con conductor, expediente del taller (`workshop_vehicle`) y la capacidad del tanque que vale (`tank_capacity` y `tank_capacity_source`) |
+| `PATCH`  | `/fleet/vehicles/{id}`         | Cambiar los datos propios del ERP que se envían: `local_tank_capacity` (galones, hasta 3 decimales) y `expected_km_per_gallon` (hasta 2); `null` los vacía. Pide `fuel.manage` |
+| `GET`    | `/fleet/drivers?search={texto}&include_inactive=1` | Conductores por nombre; `search` busca por nombre, licencia o identificador externo |
+| `POST`   | `/fleet/sync`                  | Sincronizar en el momento; responde `200` con el resultado, también si el proveedor falló (`status: failed` y su `error`). Pide `fuel.manage` |
+| `GET`    | `/fleet/sync-runs`             | Bitácora de sincronizaciones, de la más reciente a la más antigua |
 
 Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
@@ -509,9 +548,9 @@ Códigos HTTP que usa la API:
 | `401`  | Sin sesión (`UNAUTHENTICATED`), o la cuenta se desactivó con la sesión abierta (`ACCOUNT_DISABLED`) |
 | `403`  | El rol no permite la acción (`FORBIDDEN`); si el mecánico cambia algo más que el diagnóstico y las notas, `details` dice qué campo. Al iniciar sesión, una cuenta desactivada (`ACCOUNT_DISABLED`) |
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
-| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`) o un usuario (`USER_NOT_FOUND`) |
+| `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`) o un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)) |
+| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`) |
 | `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) o mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
