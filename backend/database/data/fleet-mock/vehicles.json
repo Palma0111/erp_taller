@@ -1,0 +1,19 @@
+{
+    "data": [
+        { "external_id": "FL-0001", "plate": "C123456", "brand": "Isuzu", "model": "NPR", "year": 2019, "fuel_type": "diesel", "tank_capacity": "26.400", "odometer": 184250, "driver_external_id": "CD-0001", "active": true },
+        { "external_id": "FL-0002", "plate": "C 204-118", "brand": "Hino", "model": "300 Dutro", "year": 2021, "fuel_type": "diesel", "tank_capacity": "26.400", "odometer": 96410, "driver_external_id": "CD-0002", "active": true },
+        { "external_id": "FL-0003", "plate": "P512330", "brand": "Toyota", "model": "Hilux", "year": 2022, "fuel_type": "diesel", "tank_capacity": "21.100", "odometer": 58720, "driver_external_id": "CD-0003", "active": true },
+        { "external_id": "FL-0004", "plate": "P-487-201", "brand": "Nissan", "model": "Frontier", "year": 2020, "fuel_type": "diesel", "tank_capacity": "21.100", "odometer": 121300, "driver_external_id": "CD-0004", "active": true },
+        { "external_id": "FL-0005", "plate": "P390114", "brand": "Mitsubishi", "model": "L200", "year": 2018, "fuel_type": "diesel", "tank_capacity": "19.800", "odometer": 203115, "driver_external_id": "CD-0005", "active": true },
+        { "external_id": "FL-0006", "plate": "P601775", "brand": "Toyota", "model": "Hiace", "year": 2021, "fuel_type": "diesel", "tank_capacity": "18.500", "odometer": 87640, "driver_external_id": "CD-0006", "active": true },
+        { "external_id": "FL-0007", "plate": "C318902", "brand": "Isuzu", "model": "ELF 600", "year": 2017, "fuel_type": "diesel", "tank_capacity": "26.400", "odometer": 251980, "driver_external_id": "CD-0007", "active": true },
+        { "external_id": "FL-0008", "plate": "P733410", "brand": "Toyota", "model": "Land Cruiser 70", "year": 2023, "fuel_type": "diesel", "tank_capacity": "34.300", "odometer": 31220, "driver_external_id": null, "active": true },
+        { "external_id": "FL-0009", "plate": "P245610", "brand": "Toyota", "model": "Corolla", "year": 2020, "fuel_type": "regular", "tank_capacity": "13.200", "odometer": 74510, "driver_external_id": "CD-0008", "active": true },
+        { "external_id": "FL-0010", "plate": "P 318 455", "brand": "Nissan", "model": "Versa", "year": 2022, "fuel_type": "regular", "tank_capacity": "10.800", "odometer": 40215, "driver_external_id": "CD-0009", "active": true },
+        { "external_id": "FL-0011", "plate": "P520087", "brand": "Suzuki", "model": "Swift", "year": 2021, "fuel_type": "regular", "tank_capacity": "9.500", "odometer": 52300, "driver_external_id": null, "active": true },
+        { "external_id": "FL-0012", "plate": "P611208", "brand": "Kia", "model": "Rio", "year": 2019, "fuel_type": "regular", "tank_capacity": null, "odometer": null, "driver_external_id": null, "active": true },
+        { "external_id": "FL-0013", "plate": "P702391", "brand": "Honda", "model": "CR-V", "year": 2022, "fuel_type": "special", "tank_capacity": null, "odometer": 45890, "driver_external_id": null, "active": true },
+        { "external_id": "FL-0014", "plate": "P815046", "brand": "Toyota", "model": "Fortuner", "year": 2023, "fuel_type": "special", "tank_capacity": "21.100", "odometer": 22740, "driver_external_id": null, "active": true },
+        { "external_id": "FL-0015", "plate": "P190553", "brand": "Mazda", "model": "BT-50", "year": 2016, "fuel_type": "special", "tank_capacity": "19.800", "odometer": 238400, "driver_external_id": "CD-0010", "active": false }
+    ]
+}

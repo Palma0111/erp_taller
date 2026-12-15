@@ -231,6 +231,56 @@ Reglas de existencia (`StockService`):
 - **`updated_by`** guarda quién los cambió por última vez; como en las órdenes, ese usuario no se puede borrar.
 - **Más adelante:** el logo llegará con el cobro, y el código de actividad económica, el departamento y el municipio que exige el DTE, con la facturación electrónica. Por ahora, el giro y la dirección son texto libre.
 
+### Combustible: proveedor de la flota
+
+Los vehículos de la flota y los conductores no se capturan en el ERP: vienen de una API externa, que se copiará a una base interna con la sincronización (S6-T3). Todavía no hay API real, así que el módulo `Fuel` lee la flota a través de una interfaz, `FleetProvider`, y por ahora la cumple un proveedor simulado. Cuando llegue la documentación de la API se programa su proveedor, y el resto del módulo no cambia.
+
+- **El proveedor se elige con `FLEET_PROVIDER`** (`config/fleet.php`). Por ahora el único valor es `fake`, que también es el valor por defecto.
+- **`FleetProvider`** tiene dos métodos, `vehicles()` y `drivers()`. Devuelven todos los registros tal como llegan, incluidos los incompletos: decidir qué se omite le toca a la sincronización.
+- **Si el proveedor no responde,** o responde algo que no se puede leer, lanza `FleetProviderUnavailableException` (`FLEET_PROVIDER_UNAVAILABLE`).
+
+Contrato provisional, el formato que espera el ERP:
+
+| Vehículo | Tipo | Nota |
+|---|---|---|
+| `external_id` | texto | Identificador en la API; obligatorio |
+| `plate` | texto | Obligatoria; puede venir con espacios o guiones |
+| `brand`, `model` | texto | |
+| `year` | entero | |
+| `fuel_type` | texto | `diesel`, `regular` o `special`; obligatorio |
+| `tank_capacity` | texto o número | Galones; se guarda con 3 decimales, mitad hacia arriba. Opcional |
+| `odometer` | entero | Km; opcional |
+| `driver_external_id` | texto | Conductor asignado; opcional |
+| `active` | booleano | `true` si no viene |
+
+| Conductor | Tipo | Nota |
+|---|---|---|
+| `external_id` | texto | Obligatorio |
+| `name` | texto | Obligatorio |
+| `license_number` | texto | Opcional |
+| `active` | booleano | `true` si no viene |
+
+Un registro al que le falta un dato obligatorio, o que trae un combustible desconocido, sigue llegando con la lista de sus problemas (`problems()`), para que la sincronización lo omita y lo anote. Un texto vacío cuenta como faltante, y un número que no se puede leer queda vacío sin tumbar el registro.
+
+**Proveedor simulado (`FakeFleetProvider`):**
+- Lee `storage/app/fleet-mock/vehicles.json` y `drivers.json` en cada llamada, cada uno con la forma `{ "data": [ ... ] }`. La carpeta se cambia con `FLEET_MOCK_PATH`.
+- Los datos iniciales viven en el repositorio, en `database/data/fleet-mock/`: 15 vehículos con los tres combustibles y 10 conductores. Hay un vehículo y un conductor inactivos, y vehículos sin capacidad del tanque, sin odómetro o sin conductor.
+- Si la carpeta no tiene datos, la primera lectura copia los iniciales.
+
+`php artisan fleet:mock <acción>` cambia la API simulada para probar la sincronización. Solo funciona con `FLEET_PROVIDER=fake`; con otro valor termina con un error y no toca nada:
+
+| Acción | Qué hace |
+|---|---|
+| `agregar` | Un vehículo nuevo (`FL-0016`, `FL-0017`…) válido y activo |
+| `modificar` | Suma 250 km al odómetro del vehículo y le asigna el siguiente conductor activo |
+| `retirar` | Quita el vehículo de la lista: la sincronización lo desactivará |
+| `invalido` | Agrega dos vehículos inválidos: uno sin placa y otro con combustible `glp` |
+| `caida` | La API queda caída: cada lectura falla hasta `reiniciar` |
+| `reiniciar` | Vuelve a los datos iniciales y quita la caída |
+
+- Con `--conductor`, `agregar`, `modificar`, `retirar` e `invalido` actúan sobre un conductor. `modificar` le cambia el número de licencia, e `invalido` agrega uno sin nombre.
+- Con `--id=FL-0003`, `modificar` y `retirar` actúan sobre ese registro. Sin `--id`, `modificar` toma el primero y `retirar`, el último.
+
 ## Backend
 
 ```bash
@@ -304,6 +354,8 @@ La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 | `SESSION_DOMAIN`           | `null`                   | Vacío en local; en producción, el dominio común  |
 
 `WORKSHOP_TIMEZONE` (por defecto `America/El_Salvador`) es la zona horaria del taller: define qué es «este mes» en el Panel. La base y la API siguen en UTC.
+
+`FLEET_PROVIDER` (por defecto `fake`) elige de dónde salen la flota y los conductores; ver [Combustible: proveedor de la flota](#combustible-proveedor-de-la-flota).
 
 Pruebas:
 
@@ -480,8 +532,9 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Enums`           | Valores fijos de una columna, como el estado de una orden          |
 | `Support`         | Reglas sin estado del módulo, como normalizar una placa o un código |
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
+| `Integrations`    | Fuentes de datos externas detrás de una interfaz, como el proveedor de la flota |
 
-Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
+Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller), `Fuel` (combustible, en construcción) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 
