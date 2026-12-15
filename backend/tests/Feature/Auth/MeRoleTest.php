@@ -32,7 +32,8 @@ class MeRoleTest extends TestCase
                 'work_orders.items',
             ]],
             'mecánico' => ['mechanic', 'Mecánico', ['work_orders.diagnose', 'work_orders.progress']],
-            'encargado de inventario' => ['inventory_manager', 'Encargado de inventario', ['products.manage', 'stock.manage']],
+            'encargado de inventario' => ['inventory_manager', 'Encargado de inventario', ['products.manage', 'stock.manage', 'fuel.stock']],
+            'despachador de combustible' => ['fuel_dispatcher', 'Despachador de combustible', ['fuel.dispatch', 'fuel.stock']],
         ];
     }
 

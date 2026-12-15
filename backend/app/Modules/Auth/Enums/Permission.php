@@ -43,4 +43,16 @@ enum Permission: string
 
     /** Gestionar usuarios. */
     case UsersManage = 'users.manage';
+
+    /** Registrar despachos de combustible. */
+    case FuelDispatch = 'fuel.dispatch';
+
+    /** Registrar entradas de combustible y ajustes por medición del tanque. */
+    case FuelStock = 'fuel.stock';
+
+    /**
+     * Administrar tanques, sincronizar la flota, editar los datos propios de
+     * vehículos y conductores, y anular despachos.
+     */
+    case FuelManage = 'fuel.manage';
 }

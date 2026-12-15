@@ -39,6 +39,7 @@ export const navigationItems: readonly NavigationItem[] = [
     status: 'available',
     routeName: 'products',
   },
+  { id: 'fuel', label: 'Combustible', icon: 'fuel', status: 'upcoming' },
   {
     id: 'settings',
     label: 'Configuración',

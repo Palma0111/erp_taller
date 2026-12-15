@@ -21,7 +21,7 @@ class CreateUserCommand extends Command
     public const PASSWORD_MIN_LENGTH = PasswordRules::MIN_LENGTH;
 
     protected $signature = 'users:create
-        {--role=admin : Rol del usuario: admin, reception, mechanic o inventory_manager}';
+        {--role=admin : Rol del usuario: admin, reception, mechanic, inventory_manager o fuel_dispatcher}';
 
     protected $description = 'Crea un usuario que puede iniciar sesión en el ERP';
 

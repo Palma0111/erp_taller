@@ -51,7 +51,7 @@ describe('AppSidebar', () => {
     expect(moduleLabels(await mountAs('admin'))).toContain('Configuración')
   })
 
-  it.each<Role>(['reception', 'mechanic', 'inventory_manager'])(
+  it.each<Role>(['reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
     '%s no ve Configuración, pero sí los módulos de consulta',
     async (role) => {
       const labels = moduleLabels(await mountAs(role))
@@ -60,4 +60,22 @@ describe('AppSidebar', () => {
       expect(labels).toEqual(expect.arrayContaining(['Clientes', 'Órdenes', 'Inventario']))
     },
   )
+
+  it.each<Role>(['admin', 'reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
+    '%s ve Combustible como «Próximamente», sin enlace',
+    async (role) => {
+      const wrapper = await mountAs(role)
+
+      const item = wrapper.findAll('.sidebar-nav li').find((li) => li.text().includes('Combustible'))!
+      expect(item.find('a').exists()).toBe(false)
+      expect(item.get('.is-upcoming').attributes('aria-disabled')).toBe('true')
+      expect(item.text()).toContain('Próximamente')
+    },
+  )
+
+  it('muestra el rol del despachador al pie', async () => {
+    const wrapper = await mountAs('fuel_dispatcher')
+
+    expect(wrapper.get('.sidebar-user').text()).toContain('Despachador de combustible')
+  })
 })

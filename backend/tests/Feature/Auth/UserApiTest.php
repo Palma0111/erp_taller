@@ -434,7 +434,7 @@ class UserApiTest extends TestCase
         ];
 
         foreach ($routes as $action => [$method, $uri]) {
-            foreach (['reception', 'mechanic', 'inventory_manager'] as $role) {
+            foreach (['reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'] as $role) {
                 yield "{$action} · {$role}" => [$role, $method, $uri];
             }
         }

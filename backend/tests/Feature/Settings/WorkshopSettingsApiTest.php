@@ -223,7 +223,7 @@ class WorkshopSettingsApiTest extends TestCase
      */
     public static function nonAdminRoles(): array
     {
-        return ['recepción' => ['reception'], 'mecánico' => ['mechanic'], 'encargado de inventario' => ['inventory_manager']];
+        return ['recepción' => ['reception'], 'mecánico' => ['mechanic'], 'encargado de inventario' => ['inventory_manager'], 'despachador' => ['fuel_dispatcher']];
     }
 
     #[DataProvider('nonAdminRoles')]
