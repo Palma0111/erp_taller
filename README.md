@@ -128,7 +128,7 @@ Decisiones pendientes, a tomar antes del sprint que las necesita:
 
 ## Requisitos
 
-- PHP 8.3 o superior, con las extensiones `pdo_mysql`, `mbstring`, `openssl`, `fileinfo` y `curl`
+- PHP 8.4.1 o superior, con las extensiones `pdo_mysql`, `mbstring`, `bcmath`, `openssl`, `fileinfo` y `curl`
 - Composer 2
 - MySQL 8 o MariaDB 10.6+
 - Node.js 22.18+ o 24.12+ y npm
@@ -565,7 +565,7 @@ Montos y fechas:
 
 Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/) con descripción en español. Los archivos `.env` nunca se suben al repositorio.
 
-Antes de abrir un PR deben pasar:
+GitHub Actions corre estas comprobaciones en cada PR hacia `develop` o `main` (`.github/workflows/tests.yml`). Antes de abrirlo deben pasar también en local:
 - `php artisan test` en `backend/`;
 - `npm run test:unit` en `frontend/`;
 - `npm run build` en `frontend/`.
