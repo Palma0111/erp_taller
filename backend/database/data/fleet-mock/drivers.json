@@ -1,0 +1,14 @@
+{
+    "data": [
+        { "external_id": "CD-0001", "name": "José Antonio Martínez", "license_number": "LIC-0614-150380", "active": true },
+        { "external_id": "CD-0002", "name": "María Elena Hernández", "license_number": "LIC-0210-220791", "active": true },
+        { "external_id": "CD-0003", "name": "Carlos Alberto Rivas", "license_number": "LIC-1123-050685", "active": true },
+        { "external_id": "CD-0004", "name": "Ana Patricia López", "license_number": "LIC-0614-301189", "active": true },
+        { "external_id": "CD-0005", "name": "Luis Fernando Guevara", "license_number": "LIC-0511-120477", "active": true },
+        { "external_id": "CD-0006", "name": "Rosa Margarita Flores", "license_number": "LIC-0614-080993", "active": true },
+        { "external_id": "CD-0007", "name": "Mario Ernesto Castillo", "license_number": "LIC-1010-170282", "active": true },
+        { "external_id": "CD-0008", "name": "Jorge Luis Ramírez", "license_number": "LIC-0315-260788", "active": true },
+        { "external_id": "CD-0009", "name": "Sandra Beatriz Mejía", "license_number": "LIC-0614-140595", "active": true },
+        { "external_id": "CD-0010", "name": "Óscar Mauricio Pineda", "license_number": "LIC-0907-030379", "active": false }
+    ]
+}

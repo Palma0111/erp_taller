@@ -4,12 +4,16 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Modules\Auth\Enums\Permission;
+use App\Modules\Fuel\Integrations\FakeFleetProvider;
+use App\Modules\Fuel\Integrations\FleetProvider;
+use App\Modules\Fuel\Support\FleetMockStore;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +22,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Proveedor de la flota según FLEET_PROVIDER (config/fleet.php).
+        $this->app->bind(FleetProvider::class, fn (): FleetProvider => match (config('fleet.provider')) {
+            'fake' => new FakeFleetProvider(FleetMockStore::fromConfig()),
+            default => throw new InvalidArgumentException(sprintf(
+                'FLEET_PROVIDER «%s» no es válido. Por ahora el único valor es «fake».',
+                (string) config('fleet.provider'),
+            )),
+        });
     }
 
     /**
