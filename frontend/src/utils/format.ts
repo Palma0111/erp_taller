@@ -74,3 +74,28 @@ export function formatDate(iso: string | null | undefined): string {
 export function formatDateTime(iso: string | null | undefined): string {
   return iso ? dateTimeFormat.format(new Date(iso)) : '—'
 }
+
+const relativeTimeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' })
+
+const RELATIVE_STEPS: { unit: Intl.RelativeTimeFormatUnit; seconds: number }[] = [
+  { unit: 'day', seconds: 86_400 },
+  { unit: 'hour', seconds: 3_600 },
+  { unit: 'minute', seconds: 60 },
+]
+
+/**
+ * Hace cuánto pasó algo: "hace 5 minutos", "hace 2 horas", "ayer". Menos de
+ * un minuto es "hace un momento". Guion largo si falta.
+ */
+export function formatTimeAgo(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return '—'
+  const elapsed = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
+
+  for (const step of RELATIVE_STEPS) {
+    if (elapsed >= step.seconds) {
+      return relativeTimeFormat.format(-Math.floor(elapsed / step.seconds), step.unit)
+    }
+  }
+
+  return 'hace un momento'
+}

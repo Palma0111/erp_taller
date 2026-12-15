@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDateTime, formatMileage, formatMoney, formatQuantity, orDash } from '../format'
+import {
+  formatDate,
+  formatDateTime,
+  formatMileage,
+  formatMoney,
+  formatQuantity,
+  formatTimeAgo,
+  orDash,
+} from '../format'
 
 /** Intl usa espacios especiales (sin salto) antes de "p. m."; se comparan como espacios comunes. */
 function plainSpaces(text: string): string {
@@ -66,5 +74,27 @@ describe('formatos existentes', () => {
   it('orDash pone un guion si falta el valor', () => {
     expect(orDash(null)).toBe('—')
     expect(orDash(0)).toBe('0')
+  })
+})
+
+describe('formatTimeAgo', () => {
+  const now = new Date('2026-12-15T15:00:00Z').getTime()
+
+  it.each([
+    ['2026-12-15T14:59:30Z', 'hace un momento'],
+    ['2026-12-15T14:55:00Z', 'hace 5 minutos'],
+    ['2026-12-15T13:00:00Z', 'hace 2 horas'],
+    ['2026-12-14T14:00:00Z', 'ayer'],
+    ['2026-12-12T15:00:00Z', 'hace 3 días'],
+  ])('%s → %s', (iso, expected) => {
+    expect(formatTimeAgo(iso, now)).toBe(expected)
+  })
+
+  it('una fecha futura cuenta como recién', () => {
+    expect(formatTimeAgo('2026-12-15T15:01:00Z', now)).toBe('hace un momento')
+  })
+
+  it('sin fecha, guion largo', () => {
+    expect(formatTimeAgo(null, now)).toBe('—')
   })
 })

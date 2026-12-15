@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, y los despachos con su anulación |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, y las pantallas de flota, conductores y sincronizaciones |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -95,6 +95,17 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
   - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
   - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
+- **Combustible** (`/combustible`), para todos los roles, en tres pestañas bajo la barra de sincronización:
+  - la barra dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
+  - **Flota** (`/combustible/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/combustible/flota?combustible=diesel&inactivos=1`);
+  - **Conductores** (`/combustible/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
+  - **Sincronizaciones** (`/combustible/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
+  - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos hasta que el proveedor los vuelva a enviar activos.
+- **Vehículo de la flota** (`/combustible/flota/:id`):
+  - los datos del proveedor (marca, modelo, año, combustible, kilometraje, capacidad, conductor) son de solo lectura;
+  - con `fuel.manage` se editan los datos del ERP: la capacidad propia del tanque y el rendimiento esperado; un campo vacío se guarda vacío. Dice qué capacidad se usa en los despachos y de dónde sale;
+  - enlaza al expediente del taller si hay un vehículo con la misma placa;
+  - muestra sus últimos 5 despachos; los anulados se ven tachados.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:

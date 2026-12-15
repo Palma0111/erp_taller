@@ -1,0 +1,121 @@
+/**
+ * Combustible: flota, conductores, sincronización y despachos. Los galones
+ * llegan como texto con 3 decimales ("21.100") y el dinero con 4 ("3.8000").
+ */
+
+export type FuelType = 'diesel' | 'regular' | 'special'
+
+export const FUEL_TYPE_LABELS: Record<FuelType, string> = {
+  diesel: 'Diésel',
+  regular: 'Regular',
+  special: 'Especial',
+}
+
+/** Conductor del proveedor de la flota (DriverResource). */
+export interface Driver {
+  id: number
+  external_id: string
+  name: string
+  license_number: string | null
+  /** Inactivo: el proveedor lo dio de baja o dejó de enviarlo. */
+  is_active: boolean
+  synced_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Vehículo de la flota (FleetVehicleResource). */
+export interface FleetVehicle {
+  id: number
+  external_id: string
+  plate: string
+  brand: string | null
+  model: string | null
+  year: number | null
+  fuel_type: FuelType
+  fuel_type_label: string
+  odometer: number | null
+  driver_external_id: string | null
+  driver: { id: number; external_id: string; name: string; is_active: boolean } | null
+  /** Capacidad del tanque que trae el proveedor. */
+  provider_tank_capacity: string | null
+  /** Capacidad propia del ERP, para cuando el proveedor no la trae. */
+  local_tank_capacity: string | null
+  /** La que vale: la del proveedor y, si no la trae, la propia. */
+  tank_capacity: string | null
+  tank_capacity_source: 'provider' | 'local' | null
+  expected_km_per_gallon: string | null
+  /** Expediente del taller con la misma placa; solo en el detalle. */
+  workshop_vehicle?: { id: number; plate: string } | null
+  is_active: boolean
+  synced_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Datos propios del ERP de un vehículo de la flota (PATCH). null los vacía. */
+export interface FleetVehiclePayload {
+  local_tank_capacity: string | null
+  expected_km_per_gallon: string | null
+}
+
+export interface FleetSyncCounts {
+  created: number
+  updated: number
+  reactivated: number
+  deactivated: number
+  skipped: number
+}
+
+export interface FleetSyncSkipped {
+  type: 'vehicle' | 'driver'
+  external_id: string | null
+  problems: string[]
+}
+
+export type FleetSyncStatus = 'running' | 'succeeded' | 'failed'
+
+/** Una sincronización de la bitácora (FleetSyncRunResource). */
+export interface FleetSyncRun {
+  id: number
+  trigger: 'command' | 'manual'
+  trigger_label: string
+  triggered_by: { id: number; name: string } | null
+  status: FleetSyncStatus
+  status_label: string
+  started_at: string
+  finished_at: string | null
+  /** Vacío si falló o sigue en curso. */
+  summary: { vehicles: FleetSyncCounts; drivers: FleetSyncCounts } | null
+  skipped: FleetSyncSkipped[]
+  error: string | null
+}
+
+/** Despacho de combustible (FuelDispatchResource). */
+export interface FuelDispatch {
+  id: number
+  tank: { id: number; name: string; fuel_type: FuelType }
+  fleet_vehicle: { id: number; plate: string; brand: string | null; model: string | null }
+  driver: { id: number; name: string }
+  gallons: string
+  odometer: number
+  /** Km desde el despacho anterior del vehículo; vacío en el primero. */
+  distance: number | null
+  km_per_gallon: string | null
+  meter_start: string | null
+  meter_end: string | null
+  unit_cost: string
+  total: string
+  source: 'manual' | 'pump'
+  source_label: string
+  external_ref: string | null
+  dispatched_by: { id: number; name: string }
+  dispatched_at: string
+  is_voided: boolean
+  /** Vigente y del día, en la zona horaria del taller. */
+  voidable: boolean
+  voided_at: string | null
+  voided_by: { id: number; name: string } | null
+  void_reason: string | null
+  created_at: string
+}
