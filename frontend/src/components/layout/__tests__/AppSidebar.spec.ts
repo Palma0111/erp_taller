@@ -15,6 +15,7 @@ async function mountAs(role: Role) {
       { path: '/clientes', name: 'clients', component: stub },
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/inventario', name: 'products', component: stub },
+      { path: '/combustible/flota', name: 'fuel-fleet', component: stub },
       { path: '/configuracion/taller', name: 'settings-workshop', component: stub },
       { path: '/mi-cuenta', name: 'account', component: stub, meta: { module: 'account' } },
       { path: '/login', name: 'login', component: stub },
@@ -62,14 +63,14 @@ describe('AppSidebar', () => {
   )
 
   it.each<Role>(['admin', 'reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
-    '%s ve Combustible como «Próximamente», sin enlace',
+    '%s ve Combustible disponible, con enlace a la flota',
     async (role) => {
       const wrapper = await mountAs(role)
 
       const item = wrapper.findAll('.sidebar-nav li').find((li) => li.text().includes('Combustible'))!
-      expect(item.find('a').exists()).toBe(false)
-      expect(item.get('.is-upcoming').attributes('aria-disabled')).toBe('true')
-      expect(item.text()).toContain('Próximamente')
+      expect(item.get('a').attributes('href')).toBe('/combustible/flota')
+      expect(item.find('.is-upcoming').exists()).toBe(false)
+      expect(item.text()).not.toContain('Próximamente')
     },
   )
 

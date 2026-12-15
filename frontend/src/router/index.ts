@@ -6,6 +6,11 @@ import ClientDetailView from '@/views/ClientDetailView.vue'
 import ClientsView from '@/views/ClientsView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import ForbiddenView from '@/views/ForbiddenView.vue'
+import DriversView from '@/views/fuel/DriversView.vue'
+import FleetSyncRunsView from '@/views/fuel/FleetSyncRunsView.vue'
+import FleetVehicleDetailView from '@/views/fuel/FleetVehicleDetailView.vue'
+import FleetView from '@/views/fuel/FleetView.vue'
+import FuelView from '@/views/fuel/FuelView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ProductDetailView from '@/views/ProductDetailView.vue'
 import ProductsView from '@/views/ProductsView.vue'
@@ -86,6 +91,40 @@ const router = createRouter({
           component: ProductDetailView,
           props: idProp,
           meta: { title: 'Producto', module: 'inventory' },
+        },
+        {
+          // Todos los roles consultan; cada acción pide su permiso.
+          path: 'combustible',
+          component: FuelView,
+          meta: { module: 'fuel' },
+          children: [
+            { path: '', redirect: { name: 'fuel-fleet' } },
+            {
+              path: 'flota',
+              name: 'fuel-fleet',
+              component: FleetView,
+              meta: { title: 'Flota' },
+            },
+            {
+              path: 'conductores',
+              name: 'fuel-drivers',
+              component: DriversView,
+              meta: { title: 'Conductores' },
+            },
+            {
+              path: 'sincronizaciones',
+              name: 'fuel-sync-runs',
+              component: FleetSyncRunsView,
+              meta: { title: 'Sincronizaciones de la flota' },
+            },
+          ],
+        },
+        {
+          path: 'combustible/flota/:id(\\d+)',
+          name: 'fuel-fleet-detail',
+          component: FleetVehicleDetailView,
+          props: idProp,
+          meta: { title: 'Vehículo de la flota', module: 'fuel' },
         },
         {
           // Solo el administrador: cada pestaña pide su permiso.
