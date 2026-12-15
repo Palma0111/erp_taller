@@ -25,7 +25,7 @@ El sistema se construye por módulos, en sprints:
 - **Sprint 3:** inventario de repuestos, con entradas, ajustes e historial, conectado a las órdenes: el repuesto se descuenta al agregarlo y vuelve si se quita la línea o se cancela la orden.
 - **Sprint 4:** cuatro roles con sus permisos en la API y en la interfaz, Configuración (datos del taller y usuarios), «Mi cuenta» y la primera versión del Panel como página de inicio.
 
-El siguiente módulo es Facturación: cobro; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
+En construcción: el Sprint 6, despacho de combustible para la flota de la empresa. Se adelantó a Facturación: cobro (Sprint 5), que es el siguiente; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
@@ -35,6 +35,7 @@ El siguiente módulo es Facturación: cobro; el orden completo está en la [hoja
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador y sus permisos |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -110,9 +111,10 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 |-------|--------|-------------|----------------|
 | 1 · Sprint 3 ✅ | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
 | 2 · Sprint 4 ✅ | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y cuatro roles (administrador, recepción, mecánico y encargado de inventario). Primera versión del panel: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
-| 3 · siguiente | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
-| 4 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
-| 5 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
+| 3 · Sprint 6 🚧 | Combustible | Tanques propios con entradas y ajustes por medición, flota y conductores sincronizados desde una API (simulada por ahora), despachos con su costo promedio, rendimiento por vehículo, reportes y tarjetas en el Panel | Se adelantó por decisión del taller; no depende del cobro, porque el combustible es consumo interno y no se factura |
+| 4 · Sprint 5, siguiente | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
+| 5 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
+| 6 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
 | Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
 
 Lo que todavía falta en la base y qué módulo lo resuelve:
@@ -254,7 +256,7 @@ No hay usuarios de ejemplo ni contraseñas en el repositorio. El primer administ
 
 ```bash
 php artisan users:create                       # administrador
-php artisan users:create --role=reception      # o mechanic, inventory_manager
+php artisan users:create --role=reception      # o mechanic, inventory_manager, fuel_dispatcher
 ```
 
 El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres. Sin `--role` crea un administrador.
@@ -269,22 +271,25 @@ Reglas de los usuarios (`UserService`):
 
 ### Roles y permisos
 
-Cada usuario tiene uno de cuatro roles fijos. Ver cualquier módulo no pide permiso; lo que modifica datos sí:
+Cada usuario tiene uno de cinco roles fijos. Ver cualquier módulo no pide permiso; lo que modifica datos sí:
 
-| Acción | Administrador | Recepción | Mecánico | Encargado de inventario |
-|---|:-:|:-:|:-:|:-:|
-| Ver Panel, clientes, vehículos, órdenes e inventario | ✅ | ✅ | ✅ | ✅ |
-| Crear, editar y dar de baja clientes y vehículos | ✅ | ✅ | — | — |
-| Abrir órdenes; editar la falla y la fecha prometida | ✅ | ✅ | — | — |
-| Editar el diagnóstico y las notas | ✅ | ✅ | ✅ | — |
-| Iniciar y terminar órdenes | ✅ | ✅ | ✅ | — |
-| Entregar y cancelar órdenes | ✅ | ✅ | — | — |
-| Agregar, editar y quitar líneas | ✅ | ✅ | — | — |
-| Crear, editar, desactivar y reactivar productos | ✅ | — | — | ✅ |
-| Registrar entradas y ajustes por conteo | ✅ | — | — | ✅ |
-| Datos del taller y usuarios | ✅ | — | — | — |
+| Acción | Administrador | Recepción | Mecánico | Encargado de inventario | Despachador de combustible |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Ver Panel, clientes, vehículos, órdenes, inventario y combustible | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Crear, editar y dar de baja clientes y vehículos | ✅ | ✅ | — | — | — |
+| Abrir órdenes; editar la falla y la fecha prometida | ✅ | ✅ | — | — | — |
+| Editar el diagnóstico y las notas | ✅ | ✅ | ✅ | — | — |
+| Iniciar y terminar órdenes | ✅ | ✅ | ✅ | — | — |
+| Entregar y cancelar órdenes | ✅ | ✅ | — | — | — |
+| Agregar, editar y quitar líneas | ✅ | ✅ | — | — | — |
+| Crear, editar, desactivar y reactivar productos | ✅ | — | — | ✅ | — |
+| Registrar entradas y ajustes por conteo | ✅ | — | — | ✅ | — |
+| Registrar despachos de combustible (`fuel.dispatch`) | ✅ | — | — | — | ✅ |
+| Entradas y ajustes por medición de los tanques (`fuel.stock`) | ✅ | — | — | ✅ | ✅ |
+| Tanques, sincronización de la flota, datos propios de vehículos y conductores, y anular despachos (`fuel.manage`) | ✅ | — | — | — | — |
+| Datos del taller y usuarios | ✅ | — | — | — | — |
 
-La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
+La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. Los permisos del combustible (`fuel.*`) ya existen, y sus rutas llegan con las tareas siguientes del Sprint 6. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
 
 En el frontend, `usePermissions().can('clients.manage')` consulta esa lista para mostrar u ocultar cada botón, y una ruta puede exigir un permiso con `meta.permission`. Los cambios de estado de una orden (`allowed_transitions`) ya vienen filtrados por la API según quién pregunta: el permiso que pide cada estado está en `WorkOrderStatus::permissionToMoveHere()`. Ocultar un botón no protege nada: la API vuelve a revisar cada acción.
 
