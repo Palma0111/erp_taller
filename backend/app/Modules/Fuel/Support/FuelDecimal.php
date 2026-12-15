@@ -61,6 +61,21 @@ final class FuelDecimal
         return self::round(bcdiv($value, $newStock, self::WORK), self::MONEY);
     }
 
+    /** Decimales del rendimiento en km por galón. */
+    public const KM_PER_GALLON = 2;
+
+    /** Km por galón con 2 decimales: la distancia entre los galones. */
+    public static function kmPerGallon(int $distance, string $gallons): string
+    {
+        return self::round(bcdiv((string) $distance, $gallons, self::WORK), self::KM_PER_GALLON);
+    }
+
+    /** El valor más o menos un porcentaje, con 2 decimales (30 y −20 → 24.00). */
+    public static function percentOf(string $value, int $percentDelta): string
+    {
+        return self::round(bcdiv(bcmul($value, (string) (100 + $percentDelta), self::WORK), '100', self::WORK), self::KM_PER_GALLON);
+    }
+
     /** Suma exacta de galones. */
     public static function addGallons(string $a, string $b): string
     {

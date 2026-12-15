@@ -17,7 +17,7 @@ use LogicException;
  * consulta directa a la base no pasa por aquí.
  */
 #[Fillable([
-    'fuel_tank_id', 'type', 'quantity', 'unit_cost', 'total', 'stock_after',
+    'fuel_tank_id', 'fuel_dispatch_id', 'type', 'quantity', 'unit_cost', 'total', 'stock_after',
     'average_cost_after', 'supplier', 'invoice_number', 'reason', 'created_by',
 ])]
 class FuelMovement extends Model
@@ -43,6 +43,7 @@ class FuelMovement extends Model
     {
         return [
             'fuel_tank_id' => 'integer',
+            'fuel_dispatch_id' => 'integer',
             'type' => FuelMovementType::class,
             'quantity' => 'decimal:3',
             'unit_cost' => 'decimal:4',
@@ -59,6 +60,16 @@ class FuelMovement extends Model
     public function tank(): BelongsTo
     {
         return $this->belongsTo(FuelTank::class, 'fuel_tank_id');
+    }
+
+    /**
+     * El despacho de un movimiento `dispatch` o `void`.
+     *
+     * @return BelongsTo<FuelDispatch, $this>
+     */
+    public function fuelDispatch(): BelongsTo
+    {
+        return $this->belongsTo(FuelDispatch::class, 'fuel_dispatch_id');
     }
 
     /**

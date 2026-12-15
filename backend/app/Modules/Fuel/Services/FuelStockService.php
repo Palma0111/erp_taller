@@ -5,7 +5,9 @@ namespace App\Modules\Fuel\Services;
 use App\Modules\Fuel\Enums\FuelMovementType;
 use App\Modules\Fuel\Exceptions\FuelTankInactiveException;
 use App\Modules\Fuel\Exceptions\FuelTankNotFoundException;
+use App\Modules\Fuel\Exceptions\InsufficientFuelException;
 use App\Modules\Fuel\Exceptions\TankOverCapacityException;
+use App\Modules\Fuel\Models\FuelDispatch;
 use App\Modules\Fuel\Models\FuelMovement;
 use App\Modules\Fuel\Models\FuelTank;
 use App\Modules\Fuel\Repositories\FuelTankRepository;
@@ -20,7 +22,8 @@ use InvalidArgumentException;
  * queda en negativo y nunca pasa la capacidad.
  *
  * Cada operación bloquea la fila del tanque: dos operaciones simultáneas se
- * esperan en lugar de partir de la misma existencia.
+ * esperan en lugar de partir de la misma existencia. Las de los despachos se
+ * llaman desde FuelDispatchService dentro de su transacción.
  */
 class FuelStockService
 {
@@ -100,6 +103,66 @@ class FuelStockService
                 'reason' => $reason,
             ]);
         });
+    }
+
+    /**
+     * Bloquea el tanque de un despacho nuevo y comprueba que esté activo. Se
+     * llama antes de revisar las demás reglas, para que partan de la
+     * existencia vigente.
+     *
+     * @throws FuelTankNotFoundException
+     * @throws FuelTankInactiveException
+     */
+    public function lockForDispatch(int $tankId): FuelTank
+    {
+        return $this->lockActive($tankId);
+    }
+
+    /**
+     * Saca del tanque, ya bloqueado, los galones del despacho recién creado,
+     * al costo del despacho (el promedio vigente, que no cambia).
+     *
+     * @throws InsufficientFuelException
+     */
+    public function takeForDispatch(FuelTank $tank, FuelDispatch $dispatch, int $userId): FuelMovement
+    {
+        if (FuelDecimal::compareGallons($dispatch->gallons, $tank->stock) > 0) {
+            throw new InsufficientFuelException($tank->name, $tank->stock, $dispatch->gallons);
+        }
+
+        return $this->move(
+            $tank,
+            FuelMovementType::Dispatch,
+            FuelDecimal::subtractGallons('0', $dispatch->gallons),
+            $dispatch->unit_cost,
+            $tank->average_cost,
+            $userId,
+            ['fuel_dispatch_id' => $dispatch->id],
+        );
+    }
+
+    /**
+     * Devuelve al tanque los galones de un despacho anulado, a su mismo costo:
+     * el costo promedio se recalcula como en una entrada. Un tanque
+     * desactivado también los recibe, porque la anulación corrige un error.
+     *
+     * @throws FuelTankNotFoundException
+     * @throws TankOverCapacityException
+     */
+    public function returnForVoid(FuelDispatch $dispatch, int $userId): FuelMovement
+    {
+        $tank = $this->tanks->findForUpdate($dispatch->fuel_tank_id)
+            ?? throw new FuelTankNotFoundException($dispatch->fuel_tank_id);
+
+        if (FuelDecimal::compareGallons(FuelDecimal::addGallons($tank->stock, $dispatch->gallons), $tank->capacity) > 0) {
+            throw TankOverCapacityException::forVoid($tank->name, $tank->capacity, $tank->stock, $dispatch->gallons);
+        }
+
+        $averageCost = FuelDecimal::weightedAverage($tank->stock, $tank->average_cost, $dispatch->gallons, $dispatch->unit_cost);
+
+        return $this->move($tank, FuelMovementType::Void, $dispatch->gallons, $dispatch->unit_cost, $averageCost, $userId, [
+            'fuel_dispatch_id' => $dispatch->id,
+        ]);
     }
 
     /**
