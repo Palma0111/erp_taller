@@ -49,11 +49,12 @@ class FuelReportService
     }
 
     /**
-     * Km por galón de cada vehículo en el período, frente al esperado.
+     * Km por galón de cada vehículo en el período, frente al esperado. Con
+     * onlyOutOfRange, solo los que se salen de su rango.
      *
      * @return array{from: string, to: string, tolerance: int, rows: list<array<string, mixed>>}
      */
-    public function efficiency(ReportPeriod $period): array
+    public function efficiency(ReportPeriod $period, bool $onlyOutOfRange = false): array
     {
         $rows = $this->reports->efficiency($period)->map(function (stdClass $row): array {
             $measured = $row->distance !== null;
@@ -82,13 +83,17 @@ class FuelReportService
                 'status' => $status->value,
                 'status_label' => $status->label(),
             ];
-        })->all();
+        });
+
+        if ($onlyOutOfRange) {
+            $rows = $rows->filter(fn (array $row): bool => EfficiencyStatus::from($row['status'])->isOutOfRange())->values();
+        }
 
         return [
             'from' => $period->from,
             'to' => $period->to,
             'tolerance' => (int) config('fuel.efficiency_tolerance'),
-            'rows' => $rows,
+            'rows' => $rows->all(),
         ];
     }
 

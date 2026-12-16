@@ -26,6 +26,7 @@ class FuelTankController extends Controller
             $request->search(),
             $request->fuelType(),
             $request->includeInactive(),
+            $request->onlyLowStock(),
         ));
     }
 

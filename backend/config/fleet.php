@@ -31,4 +31,17 @@ return [
         'seed_path' => database_path('data/fleet-mock'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sincronización atrasada
+    |--------------------------------------------------------------------------
+    |
+    | Horas desde la última sincronización a partir de las cuales el Panel
+    | avisa. Corre cada hora: con 3, una falla aislada no se confunde con que
+    | la tarea programada esté detenida.
+    |
+    */
+
+    'stale_after_hours' => 3,
+
 ];

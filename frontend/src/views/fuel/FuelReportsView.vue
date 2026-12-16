@@ -20,7 +20,8 @@ import { downloadBlob } from '@/utils/download'
 /**
  * Reportes de combustible. Todo queda en la URL
  * (?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15); sin fechas, el mes
- * en curso.
+ * en curso. El de rendimiento puede dejar solo los vehículos fuera de su
+ * rango (&fuera_de_rango=1).
  */
 const REPORTS = [
   { slug: 'consumo-vehiculo', label: 'Consumo por vehículo', name: 'consumption', groupBy: 'vehicle' },
@@ -55,12 +56,14 @@ const period = computed<FuelReportPeriod>(() => {
   }
 })
 
-async function loadReport(report: Report, range: FuelReportPeriod) {
+const outOfRange = computed(() => current.value.name === 'efficiency' && route.query.fuera_de_rango === '1')
+
+async function loadReport(report: Report, range: FuelReportPeriod, onlyOutOfRange: boolean) {
   switch (report.name) {
     case 'consumption':
       return { name: report.name, data: await getFuelConsumption(range, report.groupBy) }
     case 'efficiency':
-      return { name: report.name, data: await getFuelEfficiency(range) }
+      return { name: report.name, data: await getFuelEfficiency(range, onlyOutOfRange) }
     case 'reconciliation':
       return { name: report.name, data: await getFuelReconciliation(range) }
   }
@@ -69,10 +72,12 @@ async function loadReport(report: Report, range: FuelReportPeriod) {
 const { data: result, loading, error: loadError, run } = useRequest(loadReport)
 
 function reload(): void {
-  void run(current.value, period.value)
+  void run(current.value, period.value, outOfRange.value)
 }
 
-watch([() => current.value.slug, () => period.value.from, () => period.value.to], reload, { immediate: true })
+watch([() => current.value.slug, () => period.value.from, () => period.value.to, outOfRange], reload, {
+  immediate: true,
+})
 
 const loadMessage = computed(() => {
   const errors = loadError.value?.fieldErrors() ?? {}
@@ -88,13 +93,22 @@ function setDate(name: 'desde' | 'hasta', event: Event): void {
   router.push({ query: { ...route.query, [name]: value || undefined } })
 }
 
+function setOutOfRange(event: Event): void {
+  const checked = (event.target as HTMLInputElement).checked
+  router.push({ query: { ...route.query, fuera_de_rango: checked ? '1' : undefined } })
+}
+
 const { busy: exporting, error: exportError, submit } = useSubmit()
 
 async function exportCsv(): Promise<void> {
   const report = current.value
   const { from, to } = period.value
+  const onlyOutOfRange = outOfRange.value
   const done = await submit(async () => {
-    const csv = await getFuelReportCsv(report.name, { from, to }, 'groupBy' in report ? report.groupBy : undefined)
+    const csv = await getFuelReportCsv(report.name, { from, to }, {
+      groupBy: 'groupBy' in report ? report.groupBy : undefined,
+      outOfRange: onlyOutOfRange,
+    })
     downloadBlob(csv, `combustible-${report.slug}_${from}_${to}.csv`)
   })
   if (!done) toast.error(exportError.value?.message ?? 'No se pudo exportar el reporte.')
@@ -117,6 +131,16 @@ async function exportCsv(): Promise<void> {
         </RouterLink>
       </nav>
       <div class="report-period">
+        <div v-if="current.name === 'efficiency'" class="form-check report-check">
+          <input
+            id="report-out-of-range"
+            class="form-check-input"
+            type="checkbox"
+            :checked="outOfRange"
+            @change="setOutOfRange"
+          />
+          <label class="form-check-label" for="report-out-of-range">Solo fuera de rango</label>
+        </div>
         <div>
           <label for="report-from" class="report-label">Desde</label>
           <input
@@ -161,7 +185,9 @@ async function exportCsv(): Promise<void> {
       {{
         result.name === 'reconciliation'
           ? 'Ningún tanque tenía movimientos al terminar el período.'
-          : 'No hubo despachos en el período.'
+          : outOfRange
+            ? 'Ningún vehículo se salió de su rango en el período.'
+            : 'No hubo despachos en el período.'
       }}
     </p>
 
@@ -201,6 +227,11 @@ async function exportCsv(): Promise<void> {
   flex-wrap: wrap;
   align-items: end;
   gap: $space-2;
+}
+
+.report-check {
+  margin-bottom: $space-1;
+  margin-right: $space-3;
 }
 
 .report-label {

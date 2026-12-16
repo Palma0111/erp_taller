@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { ApiError } from '@/services/apiError'
 import { getDashboard } from '@/services/dashboard'
@@ -12,11 +12,27 @@ vi.mock('@/services/dashboard', () => ({
 
 const getDashboardMock = vi.mocked(getDashboard)
 
+function fuel(overrides: Partial<Dashboard['fuel']> = {}): Dashboard['fuel'] {
+  return {
+    low_stock_tanks: 0,
+    this_month: {
+      from: '2026-12-01',
+      to: '2026-12-15',
+      dispatches: 12,
+      gallons: '1500.500',
+      out_of_range_vehicles: 0,
+    },
+    fleet_sync: { status: 'ok', last_run_at: '2026-12-15T15:00:00+00:00' },
+    ...overrides,
+  }
+}
+
 function dashboard(overrides: Partial<Dashboard> = {}): Dashboard {
   return {
     work_orders: { received: 3, in_progress: 2, completed: 1, overdue: 0 },
     delivered_this_month: { month: '2026-12', count: 5, total: '1234.50' },
     low_stock_products: 0,
+    fuel: fuel(),
     timezone: 'America/El_Salvador',
     ...overrides,
   }
@@ -30,6 +46,10 @@ async function setup() {
       { path: '/', name: 'dashboard', component: DashboardView },
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/inventario', name: 'products', component: stub },
+      { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
+      { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
+      { path: '/combustible/reportes', name: 'fuel-reports', component: stub },
+      { path: '/combustible/sincronizaciones', name: 'fuel-sync-runs', component: stub },
     ],
   })
   await router.push('/')
@@ -104,6 +124,63 @@ describe('DashboardView', () => {
     expect(card(busy, 'overdue').text()).toContain('Pasaron su fecha prometida.')
     expect(card(busy, 'low-stock').classes()).toContain('is-alert')
     expect(card(busy, 'received').classes()).not.toContain('is-alert')
+  })
+
+  it('las tarjetas de combustible llevan a su pantalla filtrada', async () => {
+    getDashboardMock.mockResolvedValue(dashboard())
+    const wrapper = await setup()
+
+    expect(card(wrapper, 'low-stock-tanks').attributes('href')).toBe('/combustible/tanques?bajo_minimo=1')
+    expect(card(wrapper, 'fuel-month').attributes('href')).toBe(
+      '/combustible/despachos?desde=2026-12-01&hasta=2026-12-15&anulados=0',
+    )
+    expect(card(wrapper, 'out-of-range').attributes('href')).toBe(
+      '/combustible/reportes?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15&fuera_de_rango=1',
+    )
+    expect(card(wrapper, 'fuel-month').text()).toContain('1,500.500')
+    expect(card(wrapper, 'fuel-month').text()).toContain('En 12 despachos')
+    expect(card(wrapper, 'low-stock-tanks').classes()).not.toContain('is-alert')
+    expect(card(wrapper, 'out-of-range').classes()).not.toContain('is-alert')
+  })
+
+  it('resalta los tanques bajo el mínimo y los vehículos fuera de rango', async () => {
+    getDashboardMock.mockResolvedValue(
+      dashboard({
+        fuel: fuel({ low_stock_tanks: 2, this_month: { ...fuel().this_month, dispatches: 1, out_of_range_vehicles: 3 } }),
+      }),
+    )
+    const wrapper = await setup()
+
+    expect(card(wrapper, 'low-stock-tanks').classes()).toContain('is-alert')
+    expect(card(wrapper, 'low-stock-tanks').get('.dashboard-value').text()).toBe('2')
+    expect(card(wrapper, 'out-of-range').classes()).toContain('is-alert')
+    expect(card(wrapper, 'out-of-range').get('.dashboard-value').text()).toBe('3')
+    expect(card(wrapper, 'fuel-month').text()).toContain('En 1 despacho,')
+  })
+
+  describe('aviso de sincronización', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ now: new Date('2026-12-15T16:00:00Z'), toFake: ['Date'] })
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it.each([
+      ['failed', '2026-12-15T15:00:00+00:00', 'falló (hace 1 hora)'],
+      ['stale', '2026-12-15T11:00:00+00:00', 'más de 3 horas sin sincronizarse: la última fue hace 5 horas'],
+      ['never', null, 'La flota todavía no se ha sincronizado.'],
+    ] as const)('%s: avisa y lleva a la bitácora', async (status, last_run_at, text) => {
+      getDashboardMock.mockResolvedValue(dashboard({ fuel: fuel({ fleet_sync: { status, last_run_at } }) }))
+      const notice = (await setup()).get('[data-testid="fleet-sync-notice"]')
+
+      expect(notice.text()).toContain(text)
+      expect(notice.get('a').attributes('href')).toBe('/combustible/sincronizaciones')
+    })
+
+    it('no avisa si la flota está al día', async () => {
+      getDashboardMock.mockResolvedValue(dashboard())
+
+      expect((await setup()).find('[data-testid="fleet-sync-notice"]').exists()).toBe(false)
+    })
   })
 
   it('si falla, muestra el error y deja reintentar', async () => {
