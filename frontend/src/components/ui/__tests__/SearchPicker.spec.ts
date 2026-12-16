@@ -104,6 +104,29 @@ describe('SearchPicker', () => {
     expect(wrapper.get('input').element.value).toBe('')
   })
 
+  it.each([
+    ['al salir', 'blur', {}],
+    ['con Enter', 'keydown', { key: 'Enter' }],
+  ])('%s no elige la respuesta de un texto anterior que llegó tarde', async (_name, event, options) => {
+    let answerOld = (_items: Item[]): void => {}
+    search.mockImplementation((term) =>
+      term === 'ana' ? new Promise((resolve) => (answerOld = resolve)) : Promise.resolve([ANABEL]),
+    )
+    const wrapper = setup()
+    await type(wrapper, 'ana')
+
+    // Se cambia el texto y, antes de buscarlo, llega la respuesta de «ana».
+    await wrapper.get('input').setValue('anabel')
+    answerOld([ANA])
+    await flushPromises()
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+
+    await wrapper.get('input').trigger(event, options)
+    await flushPromises()
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([[ANABEL]])
+  })
+
   it('dice si no hay resultados', async () => {
     search.mockResolvedValue([])
     const wrapper = setup()
