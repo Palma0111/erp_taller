@@ -61,6 +61,6 @@ class FuelTankStockController extends Controller
 
     public function movements(ListFuelMovementsRequest $request, int $tank): AnonymousResourceCollection
     {
-        return FuelMovementResource::collection($this->tanks->movements($tank, $request->perPage()));
+        return FuelMovementResource::collection($this->tanks->movements($tank, $request->perPage(), $request->type()));
     }
 }

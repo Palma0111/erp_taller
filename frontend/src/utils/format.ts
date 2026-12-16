@@ -34,20 +34,38 @@ function groupThousands(integer: string): string {
 }
 
 /**
+ * Texto de la API con una cantidad fija de decimales: completa con ceros y no
+ * redondea, porque la API ya manda la precisión que guarda.
+ */
+function fixedDecimals(value: string, scale: number, symbol = ''): string {
+  const match = AMOUNT_PATTERN.exec(value.trim())
+  if (!match) return value
+
+  const [, sign = '', integer = '0', decimals = ''] = match
+  return `${sign}${symbol}${groupThousands(integer)}.${decimals.padEnd(scale, '0').slice(0, scale)}`
+}
+
+/**
  * Monto en dólares a partir del texto que envía la API: "1234.5" → "$1,234.50".
  *
  * Trabaja sobre el texto, sin convertirlo a número: un flotante no
  * representa con exactitud todos los montos que caben en la base.
  */
 export function formatMoney(amount: string): string {
-  const match = AMOUNT_PATTERN.exec(amount.trim())
-  if (!match) return amount
+  return fixedDecimals(amount, 2, '$')
+}
 
-  const [, sign = '', integer = '0', decimals = ''] = match
-  const grouped = groupThousands(integer)
-  const cents = decimals.padEnd(2, '0').slice(0, 2)
+/**
+ * Dinero del combustible, con 4 decimales: "3.8" → "$3.8000". Solo para las
+ * pantallas de combustible; el resto del ERP usa formatMoney.
+ */
+export function formatFuelMoney(amount: string): string {
+  return fixedDecimals(amount, 4, '$')
+}
 
-  return `${sign}$${grouped}.${cents}`
+/** Galones, siempre con 3 decimales: "1900.5" → "1,900.500". */
+export function formatGallons(gallons: string): string {
+  return fixedDecimals(gallons, 3)
 }
 
 /**

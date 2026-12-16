@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromCents, subtractDecimals, toCents } from '../decimal'
+import { fromCents, subtractDecimals, subtractGallons, toCents } from '../decimal'
 
 describe('decimal', () => {
   it('convierte texto con hasta 2 decimales a centavos', () => {
@@ -27,5 +27,12 @@ describe('decimal', () => {
     expect(subtractDecimals('0.3', '0.1')).toBe('0.20')
     expect(subtractDecimals('7', '10.00')).toBe('-3.00')
     expect(subtractDecimals('x', '1')).toBeNull()
+  })
+
+  it('resta galones con 3 decimales', () => {
+    expect(subtractGallons('980.25', '1000.000')).toBe('-19.750')
+    expect(subtractGallons('1000.001', '1000')).toBe('0.001')
+    expect(subtractGallons('5', '5.000')).toBe('0.000')
+    expect(subtractGallons('1.0005', '1')).toBeNull()
   })
 })

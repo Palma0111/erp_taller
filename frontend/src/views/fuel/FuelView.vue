@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { provide, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import FleetSyncStatus from '@/components/fuel/FleetSyncStatus.vue'
 import { FLEET_SYNC_VERSION } from '@/components/fuel/fleetSync'
 
 /**
  * Combustible: una pestaña por sección, cada una con su ruta. La flota y los
- * conductores vienen del proveedor; la barra de sincronización queda arriba
- * de todas las pestañas.
+ * conductores vienen del proveedor, así que sus pestañas muestran la barra de
+ * sincronización; los tanques son de la empresa y no la necesitan.
  */
 const route = useRoute()
 
 const TABS = [
   { name: 'fuel-fleet', label: 'Flota' },
   { name: 'fuel-drivers', label: 'Conductores' },
+  { name: 'fuel-tanks', label: 'Tanques' },
   { name: 'fuel-sync-runs', label: 'Sincronizaciones' },
 ] as const
+
+const showsSync = computed(() => route.name !== 'fuel-tanks')
 
 // Cada «Sincronizar ahora» suma uno: las pestañas lo observan para recargar.
 const syncVersion = ref(0)
@@ -28,14 +31,10 @@ provide(FLEET_SYNC_VERSION, syncVersion)
       <div>
         <h1 id="fuel-title" class="page-title">Combustible</h1>
         <p class="page-subtitle">
-          Flota y conductores sincronizados desde el proveedor de la flota.
+          Flota y conductores del proveedor, y los tanques propios de la empresa.
         </p>
       </div>
     </header>
-
-    <div class="panel panel-body mb-4">
-      <FleetSyncStatus @synced="syncVersion++" />
-    </div>
 
     <nav class="fuel-tabs" aria-label="Secciones de combustible">
       <RouterLink
@@ -49,6 +48,10 @@ provide(FLEET_SYNC_VERSION, syncVersion)
         {{ tab.label }}
       </RouterLink>
     </nav>
+
+    <div v-if="showsSync" class="panel panel-body mb-4">
+      <FleetSyncStatus @synced="syncVersion++" />
+    </div>
 
     <RouterView />
   </section>

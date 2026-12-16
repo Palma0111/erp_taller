@@ -10,6 +10,8 @@ import DriversView from '@/views/fuel/DriversView.vue'
 import FleetSyncRunsView from '@/views/fuel/FleetSyncRunsView.vue'
 import FleetVehicleDetailView from '@/views/fuel/FleetVehicleDetailView.vue'
 import FleetView from '@/views/fuel/FleetView.vue'
+import FuelTankDetailView from '@/views/fuel/FuelTankDetailView.vue'
+import FuelTanksView from '@/views/fuel/FuelTanksView.vue'
 import FuelView from '@/views/fuel/FuelView.vue'
 import LoginView from '@/views/LoginView.vue'
 import ProductDetailView from '@/views/ProductDetailView.vue'
@@ -112,6 +114,12 @@ const router = createRouter({
               meta: { title: 'Conductores' },
             },
             {
+              path: 'tanques',
+              name: 'fuel-tanks',
+              component: FuelTanksView,
+              meta: { title: 'Tanques de combustible' },
+            },
+            {
               path: 'sincronizaciones',
               name: 'fuel-sync-runs',
               component: FleetSyncRunsView,
@@ -125,6 +133,13 @@ const router = createRouter({
           component: FleetVehicleDetailView,
           props: idProp,
           meta: { title: 'Vehículo de la flota', module: 'fuel' },
+        },
+        {
+          path: 'combustible/tanques/:id(\\d+)',
+          name: 'fuel-tank-detail',
+          component: FuelTankDetailView,
+          props: idProp,
+          meta: { title: 'Tanque de combustible', module: 'fuel' },
         },
         {
           // Solo el administrador: cada pestaña pide su permiso.

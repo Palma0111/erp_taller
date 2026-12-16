@@ -2,6 +2,7 @@
 
 namespace App\Modules\Fuel\Repositories;
 
+use App\Modules\Fuel\Enums\FuelMovementType;
 use App\Modules\Fuel\Enums\FuelType;
 use App\Modules\Fuel\Models\FuelMovement;
 use App\Modules\Fuel\Models\FuelTank;
@@ -94,14 +95,15 @@ class FuelTankRepository
     }
 
     /**
-     * Del más reciente al más antiguo, con quién lo registró.
+     * Del más reciente al más antiguo, con quién lo registró. Con type, solo los de ese tipo.
      *
      * @return LengthAwarePaginator<int, FuelMovement>
      */
-    public function paginateMovements(FuelTank $tank, int $perPage): LengthAwarePaginator
+    public function paginateMovements(FuelTank $tank, int $perPage, ?FuelMovementType $type = null): LengthAwarePaginator
     {
         return $tank->movements()
             ->with('creator')
+            ->when($type !== null, fn (Builder $query) => $query->where('type', $type))
             ->orderByDesc('id')
             ->paginate($perPage);
     }

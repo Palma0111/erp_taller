@@ -2,6 +2,7 @@
 
 namespace App\Modules\Fuel\Services;
 
+use App\Modules\Fuel\Enums\FuelMovementType;
 use App\Modules\Fuel\Enums\FuelType;
 use App\Modules\Fuel\Exceptions\FuelTankNameTakenException;
 use App\Modules\Fuel\Exceptions\FuelTankNotFoundException;
@@ -94,9 +95,9 @@ class FuelTankService
      *
      * @throws FuelTankNotFoundException
      */
-    public function movements(int $id, int $perPage): LengthAwarePaginator
+    public function movements(int $id, int $perPage, ?FuelMovementType $type = null): LengthAwarePaginator
     {
-        return $this->tanks->paginateMovements($this->get($id), $perPage);
+        return $this->tanks->paginateMovements($this->get($id), $perPage, $type);
     }
 
     /**

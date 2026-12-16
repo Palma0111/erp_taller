@@ -435,6 +435,34 @@ class FuelTankApiTest extends TestCase
             ->assertJsonPath('data.1.total', '3800.0000');
     }
 
+    public function test_movements_filter_by_type(): void
+    {
+        $tank = FuelTank::factory()->create();
+        $this->fill($tank, '1000', '3.8');
+        $this->fill($tank, '50', '3.9');
+        $this->postJson("/api/fuel/tanks/{$tank->id}/adjustments", ['measured_stock' => '980', 'reason' => 'Medición']);
+
+        $this->getJson("/api/fuel/tanks/{$tank->id}/movements?type=entry&per_page=1")
+            ->assertOk()
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('data.0.type', 'entry')
+            ->assertJsonPath('data.0.quantity', '50.000');
+
+        $this->getJson("/api/fuel/tanks/{$tank->id}/movements?type=dispatch")
+            ->assertOk()
+            ->assertJsonPath('meta.total', 0);
+    }
+
+    public function test_movements_reject_an_unknown_type(): void
+    {
+        $tank = FuelTank::factory()->create();
+
+        $this->getJson("/api/fuel/tanks/{$tank->id}/movements?type=robo")
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonPath('error.details.0.field', 'type');
+    }
+
     public function test_movements_respond_404_for_an_unknown_tank(): void
     {
         $this->getJson('/api/fuel/tanks/999999/movements')->assertNotFound();

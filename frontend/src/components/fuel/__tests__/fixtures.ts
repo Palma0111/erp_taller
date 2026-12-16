@@ -1,4 +1,4 @@
-import type { Driver, FleetSyncRun, FleetVehicle, FuelDispatch } from '@/types/fuel'
+import type { Driver, FleetSyncRun, FleetVehicle, FuelDispatch, FuelMovement, FuelTank } from '@/types/fuel'
 
 export function fleetVehicle(id: number, overrides: Partial<FleetVehicle> = {}): FleetVehicle {
   return {
@@ -83,6 +83,46 @@ export function fuelDispatch(id: number, overrides: Partial<FuelDispatch> = {}):
     voided_at: null,
     voided_by: null,
     void_reason: null,
+    created_at: '2026-12-15T16:00:00+00:00',
+    ...overrides,
+  }
+}
+
+export function fuelTank(id: number, overrides: Partial<FuelTank> = {}): FuelTank {
+  return {
+    id,
+    name: 'Tanque diésel',
+    fuel_type: 'diesel',
+    fuel_type_label: 'Diésel',
+    capacity: '2500.000',
+    min_stock: '300.000',
+    stock: '1500.000',
+    free_capacity: '1000.000',
+    low_stock: false,
+    average_cost: '3.8000',
+    stock_value: '5700.0000',
+    fuel_type_locked: true,
+    is_active: true,
+    created_at: '2026-12-15T15:00:00+00:00',
+    updated_at: '2026-12-15T15:00:00+00:00',
+    ...overrides,
+  }
+}
+
+export function fuelMovement(id: number, overrides: Partial<FuelMovement> = {}): FuelMovement {
+  return {
+    id,
+    type: 'entry',
+    type_label: 'Entrada',
+    quantity: '1500.000',
+    unit_cost: '3.8000',
+    total: '5700.0000',
+    stock_after: '1500.000',
+    average_cost_after: '3.8000',
+    supplier: 'Distribuidora del Sur',
+    invoice_number: 'F-001',
+    reason: null,
+    creator: { id: 1, name: 'Ana Gómez' },
     created_at: '2026-12-15T16:00:00+00:00',
     ...overrides,
   }
