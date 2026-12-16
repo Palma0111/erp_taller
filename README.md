@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, y las pantallas de flota, conductores y sincronizaciones |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, y las pantallas de flota, conductores, sincronizaciones y tanques |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -95,10 +95,11 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
   - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
   - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
-- **Combustible** (`/combustible`), para todos los roles, en tres pestañas bajo la barra de sincronización:
-  - la barra dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
+- **Combustible** (`/combustible`), para todos los roles, en cuatro pestañas. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2:
+  - la barra de sincronización, en las pestañas de la flota, los conductores y las sincronizaciones, dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
   - **Flota** (`/combustible/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/combustible/flota?combustible=diesel&inactivos=1`);
   - **Conductores** (`/combustible/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
+  - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan. Filtrar por combustible e incluir los desactivados (queda en la URL). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
   - **Sincronizaciones** (`/combustible/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
   - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos hasta que el proveedor los vuelva a enviar activos.
 - **Vehículo de la flota** (`/combustible/flota/:id`):
@@ -106,6 +107,11 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - con `fuel.manage` se editan los datos del ERP: la capacidad propia del tanque y el rendimiento esperado; un campo vacío se guarda vacío. Dice qué capacidad se usa en los despachos y de dónde sale;
   - enlaza al expediente del taller si hay un vehículo con la misma placa;
   - muestra sus últimos 5 despachos; los anulados se ven tachados.
+- **Detalle del tanque** (`/combustible/tanques/:id`):
+  - ver la existencia con su barra de llenado y la marca del mínimo, lo que le cabe, el costo promedio y lo que vale lo que hay;
+  - con `fuel.stock`, «Registrar entrada» con galones, costo por galón, proveedor y factura, y «Ajustar por medición» con lo medido y el motivo; antes de guardar dice la diferencia que se va a registrar;
+  - con `fuel.manage`, editar sus datos, desactivarlo o reactivarlo; el combustible no se cambia si ya tiene movimientos. Desactivado no recibe entradas, ajustes ni despachos, y sus botones no aparecen;
+  - ver el historial paginado de movimientos y filtrarlo por tipo: entrada, ajuste, despacho o anulación.
 - **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
@@ -566,7 +572,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `PUT`    | `/fuel/tanks/{id}`             | Reemplazar los datos de un tanque, incluido `is_active` para desactivarlo. Pide `fuel.manage` |
 | `POST`   | `/fuel/tanks/{id}/entries`     | Registrar una entrada con `gallons` (hasta 3 decimales), `unit_cost` (hasta 4), y `supplier` e `invoice_number` opcionales. Pide `fuel.stock` |
 | `POST`   | `/fuel/tanks/{id}/adjustments` | Ajustar con una medición: `measured_stock` y `reason`. Responde `201`, o `200` si la medición coincidía. Pide `fuel.stock` |
-| `GET`    | `/fuel/tanks/{id}/movements`   | Historial del tanque, del más reciente al más antiguo |
+| `GET`    | `/fuel/tanks/{id}/movements?type={tipo}` | Historial del tanque, del más reciente al más antiguo. `type` opcional: `entry`, `adjustment`, `dispatch` o `void` |
 | `GET`    | `/fuel/dispatches?from={AAAA-MM-DD}&to={AAAA-MM-DD}&fleet_vehicle_id={id}&driver_id={id}&fuel_tank_id={id}&voided={0\|1}` | Despachos, del más reciente al más antiguo; las fechas son días del taller, incluidos; `voided=1` solo anulados y `voided=0` solo vigentes |
 | `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
 | `GET`    | `/fuel/dispatches/{id}`        | Detalle de un despacho, con `voidable` si todavía se puede anular |

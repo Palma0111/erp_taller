@@ -69,7 +69,7 @@ describe('FleetVehicleDetailView', () => {
     expect(wrapper.text()).toContain('FL-0001')
     expect(wrapper.text()).toContain('184,250 km')
     expect(wrapper.text()).toContain('Carlos Alberto Rivas')
-    expect(wrapper.get('[data-testid="effective-capacity"]').text()).toBe('26.4 gal, del proveedor')
+    expect(wrapper.get('[data-testid="effective-capacity"]').text()).toBe('26.400 gal, del proveedor')
   })
 
   it('sin capacidad avisa que no se revisa si el despacho cabe', async () => {
@@ -109,7 +109,7 @@ describe('FleetVehicleDetailView', () => {
 
     expect(dispatchesMock).toHaveBeenCalledWith({ fleetVehicleId: 1, perPage: 5 })
     const rows = wrapper.findAll('tbody tr')
-    expect(rows[0]!.text()).toContain('15.5')
+    expect(rows[0]!.text()).toContain('15.500')
     expect(rows[0]!.text()).toContain('184,500 km')
     expect(rows[0]!.text()).toContain('16.13')
     expect(rows[1]!.classes()).toContain('dispatch-voided')
@@ -144,7 +144,7 @@ describe('FleetVehicleDetailView', () => {
     expect(updateMock).toHaveBeenCalledWith(1, { local_tank_capacity: '30', expected_km_per_gallon: '28.5' })
     expect(wrapper.find('.modal-stub').exists()).toBe(false)
     expect(wrapper.text()).toContain('28.5 km/gal')
-    expect(wrapper.text()).toContain('30 gal')
+    expect(wrapper.text()).toContain('30.000 gal')
   })
 
   it('muestra un vehículo inexistente sin botón de reintentar', async () => {

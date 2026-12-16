@@ -13,7 +13,7 @@ import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
 import { getFleetVehicle, updateFleetVehicle } from '@/services/fuel'
 import type { FleetVehiclePayload } from '@/types/fuel'
-import { formatDateTime, formatMileage, formatQuantity, orDash } from '@/utils/format'
+import { formatDateTime, formatGallons, formatMileage, formatQuantity, orDash } from '@/utils/format'
 
 /**
  * Detalle de un vehículo de la flota. Los datos del proveedor son de solo
@@ -43,7 +43,7 @@ const title = computed(() => {
 })
 
 function gallons(value: string | null): string {
-  return value === null ? '—' : `${formatQuantity(value)} gal`
+  return value === null ? '—' : `${formatGallons(value)} gal`
 }
 
 const CAPACITY_SOURCES = { provider: 'del proveedor', local: 'propia del ERP' } as const

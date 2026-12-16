@@ -60,7 +60,7 @@ describe('FleetView', () => {
     expect(rows[0]!.text()).toContain('Isuzu NPR 2019')
     expect(rows[0]!.text()).toContain('Diésel')
     expect(rows[0]!.text()).toContain('Carlos Alberto Rivas')
-    expect(rows[0]!.text()).toContain('26.4 gal')
+    expect(rows[0]!.text()).toContain('26.400 gal')
     expect(rows[0]!.get('a').attributes('href')).toBe('/combustible/flota/1')
     expect(rows[1]!.classes()).toContain('fleet-inactive')
     expect(rows[1]!.findAll('.fleet-badge')).toHaveLength(2)

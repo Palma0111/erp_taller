@@ -3,7 +3,7 @@ import { watch } from 'vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import { useRequest } from '@/composables/useRequest'
 import { listFuelDispatches } from '@/services/fuel'
-import { formatDateTime, formatMileage, formatQuantity, orDash } from '@/utils/format'
+import { formatDateTime, formatGallons, formatMileage, formatQuantity, orDash } from '@/utils/format'
 
 /** Últimos despachos de un vehículo de la flota, del más reciente al más antiguo. */
 const props = withDefaults(
@@ -63,7 +63,7 @@ watch(() => props.vehicleId, load, { immediate: true })
               {{ formatDateTime(dispatch.dispatched_at) }}
               <span v-if="dispatch.is_voided" class="dispatch-voided-label">Anulado</span>
             </td>
-            <td class="text-data text-end">{{ formatQuantity(dispatch.gallons) }}</td>
+            <td class="text-data text-end">{{ formatGallons(dispatch.gallons) }}</td>
             <td class="d-none d-sm-table-cell text-data text-end text-nowrap">
               {{ formatMileage(dispatch.odometer) }}
             </td>

@@ -9,7 +9,7 @@ import AppPagination from '@/components/ui/AppPagination.vue'
 import { useRequest } from '@/composables/useRequest'
 import { listFleetVehicles } from '@/services/fuel'
 import { FUEL_TYPE_LABELS, type FuelType } from '@/types/fuel'
-import { formatQuantity, orDash } from '@/utils/format'
+import { formatGallons, orDash } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -186,7 +186,7 @@ function vehicleName(vehicle: { brand: string | null; model: string | null; year
               <FleetStateBadge v-if="vehicle.driver" :active="vehicle.driver.is_active" class="ms-1" />
             </td>
             <td class="d-none d-lg-table-cell text-data text-end text-nowrap">
-              {{ vehicle.tank_capacity === null ? '—' : `${formatQuantity(vehicle.tank_capacity)} gal` }}
+              {{ vehicle.tank_capacity === null ? '—' : `${formatGallons(vehicle.tank_capacity)} gal` }}
             </td>
           </tr>
         </tbody>

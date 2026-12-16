@@ -91,6 +91,79 @@ export interface FleetSyncRun {
   error: string | null
 }
 
+/** Tanque propio de la empresa (FuelTankResource). */
+export interface FuelTank {
+  id: number
+  name: string
+  fuel_type: FuelType
+  fuel_type_label: string
+  capacity: string
+  min_stock: string
+  stock: string
+  /** Lo que todavía cabe. */
+  free_capacity: string
+  /** La existencia está en el mínimo o por debajo. */
+  low_stock: boolean
+  /** Costo promedio por galón. */
+  average_cost: string
+  /** Lo que vale la existencia al costo promedio. */
+  stock_value: string
+  /** Ya tiene movimientos: su combustible no se puede cambiar. */
+  fuel_type_locked: boolean
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** Datos editables de un tanque (POST y PUT, que reemplaza). */
+export interface FuelTankPayload {
+  name: string
+  fuel_type: FuelType
+  capacity: string
+  min_stock: string
+  is_active: boolean
+}
+
+export interface FuelEntryPayload {
+  gallons: string
+  unit_cost: string
+  supplier: string | null
+  invoice_number: string | null
+}
+
+export interface FuelAdjustmentPayload {
+  measured_stock: string
+  reason: string
+}
+
+export type FuelMovementType = 'entry' | 'adjustment' | 'dispatch' | 'void'
+
+export const FUEL_MOVEMENT_TYPE_LABELS: Record<FuelMovementType, string> = {
+  entry: 'Entrada',
+  adjustment: 'Ajuste',
+  dispatch: 'Despacho',
+  void: 'Anulación',
+}
+
+/** Movimiento de un tanque (FuelMovementResource). */
+export interface FuelMovement {
+  id: number
+  type: FuelMovementType
+  type_label: string
+  /** Con signo: negativa si salió combustible. */
+  quantity: string
+  unit_cost: string
+  /** Con signo, como la cantidad. */
+  total: string
+  stock_after: string
+  average_cost_after: string
+  supplier: string | null
+  invoice_number: string | null
+  reason: string | null
+  creator: { id: number; name: string }
+  created_at: string
+}
+
 /** Despacho de combustible (FuelDispatchResource). */
 export interface FuelDispatch {
   id: number

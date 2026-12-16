@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   formatDate,
   formatDateTime,
+  formatFuelMoney,
+  formatGallons,
   formatMileage,
   formatMoney,
   formatQuantity,
@@ -35,6 +37,30 @@ describe('formatMoney', () => {
 
   it('deja tal cual un texto que no es un monto', () => {
     expect(formatMoney('abc')).toBe('abc')
+  })
+})
+
+describe('formatGallons', () => {
+  it.each([
+    ['1900.000', '1,900.000'],
+    ['21.1', '21.100'],
+    ['0', '0.000'],
+    ['-19.750', '-19.750'],
+    ['abc', 'abc'],
+  ])('%s → %s', (gallons, expected) => {
+    expect(formatGallons(gallons)).toBe(expected)
+  })
+})
+
+describe('formatFuelMoney', () => {
+  it.each([
+    ['3.8', '$3.8000'],
+    ['3.8125', '$3.8125'],
+    ['7220.0000', '$7,220.0000'],
+    ['-75.0500', '-$75.0500'],
+    ['abc', 'abc'],
+  ])('%s → %s', (amount, expected) => {
+    expect(formatFuelMoney(amount)).toBe(expected)
   })
 })
 
