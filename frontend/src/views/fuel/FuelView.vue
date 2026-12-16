@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue'
+import { computed, nextTick, onMounted, provide, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import FleetSyncStatus from '@/components/fuel/FleetSyncStatus.vue'
 import { FLEET_SYNC_VERSION } from '@/components/fuel/fleetSync'
@@ -9,8 +9,8 @@ import { usePermissions } from '@/composables/usePermissions'
 /**
  * Combustible: una pestaña por sección, cada una con su ruta. La flota y los
  * conductores vienen del proveedor, así que sus pestañas muestran la barra de
- * sincronización; los tanques y los despachos son de la empresa y no la
- * necesitan.
+ * sincronización; los tanques, los despachos y sus reportes son de la empresa
+ * y no la necesitan.
  */
 const route = useRoute()
 
@@ -19,13 +19,27 @@ const TABS = [
   { name: 'fuel-drivers', label: 'Conductores' },
   { name: 'fuel-tanks', label: 'Tanques' },
   { name: 'fuel-dispatches', label: 'Despachos' },
+  { name: 'fuel-reports', label: 'Reportes' },
   { name: 'fuel-sync-runs', label: 'Sincronizaciones' },
 ] as const
 
-const showsSync = computed(() => route.name !== 'fuel-tanks' && route.name !== 'fuel-dispatches')
+const OWN_TABS = ['fuel-tanks', 'fuel-dispatches', 'fuel-reports']
+const showsSync = computed(() => !OWN_TABS.includes(String(route.name)))
 
 // Despachar es la acción de todos los días: está a mano en cualquier pestaña.
 const { can } = usePermissions()
+
+// En el teléfono las pestañas no caben: la activa se lleva a la vista.
+const tabs = useTemplateRef<HTMLElement>('tabs')
+
+async function showActiveTab(): Promise<void> {
+  await nextTick()
+  // jsdom no implementa scrollIntoView.
+  tabs.value?.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+}
+
+onMounted(showActiveTab)
+watch(() => route.name, showActiveTab)
 
 // Cada «Sincronizar ahora» suma uno: las pestañas lo observan para recargar.
 const syncVersion = ref(0)
@@ -49,7 +63,7 @@ provide(FLEET_SYNC_VERSION, syncVersion)
       </div>
     </header>
 
-    <nav class="fuel-tabs" aria-label="Secciones de combustible">
+    <nav ref="tabs" class="fuel-tabs" aria-label="Secciones de combustible">
       <RouterLink
         v-for="tab in TABS"
         :key="tab.name"

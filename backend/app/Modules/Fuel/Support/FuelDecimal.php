@@ -88,6 +88,12 @@ final class FuelDecimal
         return bcsub($a, $b, self::GALLONS);
     }
 
+    /** Suma exacta de dinero del combustible, que ya viene con sus 4 decimales. */
+    public static function addMoney(string $a, string $b): string
+    {
+        return bcadd($a, $b, self::MONEY);
+    }
+
     /** Compara galones: -1 si a < b, 0 si son iguales, 1 si a > b. */
     public static function compareGallons(string $a, string $b): int
     {

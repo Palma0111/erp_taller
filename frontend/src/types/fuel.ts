@@ -217,3 +217,69 @@ export interface FuelDispatch {
   void_reason: string | null
   created_at: string
 }
+
+/** Días del taller (AAAA-MM-DD), incluidos. */
+export interface FuelReportPeriod {
+  from: string
+  to: string
+}
+
+export type FuelConsumptionGroup = 'vehicle' | 'driver'
+
+interface FuelConsumptionAmounts {
+  dispatches: number
+  gallons: string
+  total: string
+}
+
+type FuelReportVehicle = FuelDispatch['fleet_vehicle']
+
+export interface FuelConsumptionRow extends FuelConsumptionAmounts {
+  /** Uno de los dos, según la agrupación. */
+  vehicle?: FuelReportVehicle
+  driver?: { id: number; name: string; license_number: string | null }
+}
+
+/** Consumo por vehículo o conductor, sin los despachos anulados. */
+export interface FuelConsumptionReport extends FuelReportPeriod {
+  group_by: FuelConsumptionGroup
+  rows: FuelConsumptionRow[]
+  totals: FuelConsumptionAmounts
+}
+
+export interface FuelEfficiencyRow {
+  vehicle: FuelReportVehicle
+  dispatches: number
+  /** null si el vehículo no tiene un despacho anterior con qué medir. */
+  distance: number | null
+  gallons: string | null
+  km_per_gallon: string | null
+  expected: string | null
+  min: string | null
+  max: string | null
+  status: 'in_range' | 'below' | 'above' | 'unknown'
+  status_label: string
+}
+
+/** Rendimiento de cada vehículo frente al esperado. */
+export interface FuelEfficiencyReport extends FuelReportPeriod {
+  /** Porcentaje alrededor del esperado que se considera normal. */
+  tolerance: number
+  rows: FuelEfficiencyRow[]
+}
+
+export interface FuelReconciliationRow {
+  tank: { id: number; name: string; fuel_type: FuelType; fuel_type_label: string }
+  opening_stock: string
+  entries: string
+  dispatches: string
+  adjustments: string
+  closing_stock: string
+  /** Distinta de cero, el historial no explica la existencia final. */
+  difference: string
+}
+
+/** Conciliación de los tanques. */
+export interface FuelReconciliationReport extends FuelReportPeriod {
+  rows: FuelReconciliationRow[]
+}

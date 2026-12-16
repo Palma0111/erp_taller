@@ -13,6 +13,7 @@ import FleetView from '@/views/fuel/FleetView.vue'
 import FuelDispatchCreateView from '@/views/fuel/FuelDispatchCreateView.vue'
 import FuelDispatchDetailView from '@/views/fuel/FuelDispatchDetailView.vue'
 import FuelDispatchesView from '@/views/fuel/FuelDispatchesView.vue'
+import FuelReportsView from '@/views/fuel/FuelReportsView.vue'
 import FuelTankDetailView from '@/views/fuel/FuelTankDetailView.vue'
 import FuelTanksView from '@/views/fuel/FuelTanksView.vue'
 import FuelView from '@/views/fuel/FuelView.vue'
@@ -127,6 +128,12 @@ const router = createRouter({
               name: 'fuel-dispatches',
               component: FuelDispatchesView,
               meta: { title: 'Despachos de combustible' },
+            },
+            {
+              path: 'reportes',
+              name: 'fuel-reports',
+              component: FuelReportsView,
+              meta: { title: 'Reportes de combustible' },
             },
             {
               path: 'sincronizaciones',
