@@ -3,11 +3,14 @@ import { computed, provide, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import FleetSyncStatus from '@/components/fuel/FleetSyncStatus.vue'
 import { FLEET_SYNC_VERSION } from '@/components/fuel/fleetSync'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import { usePermissions } from '@/composables/usePermissions'
 
 /**
  * Combustible: una pestaña por sección, cada una con su ruta. La flota y los
  * conductores vienen del proveedor, así que sus pestañas muestran la barra de
- * sincronización; los tanques son de la empresa y no la necesitan.
+ * sincronización; los tanques y los despachos son de la empresa y no la
+ * necesitan.
  */
 const route = useRoute()
 
@@ -15,10 +18,14 @@ const TABS = [
   { name: 'fuel-fleet', label: 'Flota' },
   { name: 'fuel-drivers', label: 'Conductores' },
   { name: 'fuel-tanks', label: 'Tanques' },
+  { name: 'fuel-dispatches', label: 'Despachos' },
   { name: 'fuel-sync-runs', label: 'Sincronizaciones' },
 ] as const
 
-const showsSync = computed(() => route.name !== 'fuel-tanks')
+const showsSync = computed(() => route.name !== 'fuel-tanks' && route.name !== 'fuel-dispatches')
+
+// Despachar es la acción de todos los días: está a mano en cualquier pestaña.
+const { can } = usePermissions()
 
 // Cada «Sincronizar ahora» suma uno: las pestañas lo observan para recargar.
 const syncVersion = ref(0)
@@ -31,8 +38,14 @@ provide(FLEET_SYNC_VERSION, syncVersion)
       <div>
         <h1 id="fuel-title" class="page-title">Combustible</h1>
         <p class="page-subtitle">
-          Flota y conductores del proveedor, y los tanques propios de la empresa.
+          Flota y conductores del proveedor, y los tanques y despachos de la empresa.
         </p>
+      </div>
+      <div v-if="can('fuel.dispatch')" class="page-actions">
+        <RouterLink :to="{ name: 'fuel-dispatch-create' }" class="btn btn-primary">
+          <AppIcon name="fuel" :size="18" />
+          Despachar
+        </RouterLink>
       </div>
     </header>
 

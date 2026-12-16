@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, y las pantallas de flota, conductores, sincronizaciones y tanques |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, y las pantallas de flota, conductores, sincronizaciones, tanques y despachos |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -95,11 +95,12 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
   - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
   - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
-- **Combustible** (`/combustible`), para todos los roles, en cuatro pestañas. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2:
+- **Combustible** (`/combustible`), para todos los roles, en cinco pestañas, con el botón «Despachar» para quien tiene `fuel.dispatch`. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2:
   - la barra de sincronización, en las pestañas de la flota, los conductores y las sincronizaciones, dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
   - **Flota** (`/combustible/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/combustible/flota?combustible=diesel&inactivos=1`);
   - **Conductores** (`/combustible/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
   - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan. Filtrar por combustible e incluir los desactivados (queda en la URL). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
+  - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque y anulados (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0`);
   - **Sincronizaciones** (`/combustible/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
   - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos hasta que el proveedor los vuelva a enviar activos.
 - **Vehículo de la flota** (`/combustible/flota/:id`):
@@ -107,6 +108,12 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - con `fuel.manage` se editan los datos del ERP: la capacidad propia del tanque y el rendimiento esperado; un campo vacío se guarda vacío. Dice qué capacidad se usa en los despachos y de dónde sale;
   - enlaza al expediente del taller si hay un vehículo con la misma placa;
   - muestra sus últimos 5 despachos; los anulados se ven tachados.
+- **Despachar** (`/combustible/despachar`), con `fuel.dispatch`, pensado para el teléfono junto a la bomba:
+  - en orden: placa, conductor, tanque, galones, kilometraje y, opcionales, las lecturas del medidor. La placa y el conductor se buscan al escribir y se eligen con el dedo o con el teclado; si hay un solo resultado, se elige al pasar al campo siguiente;
+  - al elegir el vehículo propone su conductor asignado y un tanque activo de su combustible, y solo ofrece tanques de ese combustible;
+  - muestra el costo estimado antes de guardar; el definitivo lo calcula la API con el costo promedio del momento;
+  - cada error aparece junto a su campo. Al guardar muestra el despacho y el aviso de rendimiento, si lo hay, y queda vacío para el siguiente.
+- **Detalle del despacho** (`/combustible/despachos/:id`): todos sus datos. Con `fuel.manage`, «Anular despacho» pide confirmación y un motivo, y solo aparece el mismo día; los galones vuelven al tanque.
 - **Detalle del tanque** (`/combustible/tanques/:id`):
   - ver la existencia con su barra de llenado y la marca del mínimo, lo que le cabe, el costo promedio y lo que vale lo que hay;
   - con `fuel.stock`, «Registrar entrada» con galones, costo por galón, proveedor y factura, y «Ajustar por medición» con lo medido y el motivo; antes de guardar dice la diferencia que se va a registrar;

@@ -164,6 +164,31 @@ export interface FuelMovement {
   created_at: string
 }
 
+/**
+ * Despacho nuevo (POST). Lo que falta va vacío o en null: la API dice qué
+ * campo es obligatorio.
+ */
+export interface FuelDispatchPayload {
+  fleet_vehicle_id: number | null
+  driver_id: number | null
+  fuel_tank_id: number | null
+  gallons: string
+  odometer: string
+  meter_start: string | null
+  meter_end: string | null
+}
+
+/** Aviso que no impide guardar el despacho, como un rendimiento fuera de rango. */
+export interface FuelDispatchWarning {
+  code: string
+  message: string
+}
+
+export interface FuelDispatchResult {
+  dispatch: FuelDispatch
+  warnings: FuelDispatchWarning[]
+}
+
 /** Despacho de combustible (FuelDispatchResource). */
 export interface FuelDispatch {
   id: number

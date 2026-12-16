@@ -34,6 +34,8 @@ function testRouter() {
       { path: '/combustible/conductores', name: 'fuel-drivers', component: stub },
       { path: '/combustible/sincronizaciones', name: 'fuel-sync-runs', component: stub },
       { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
+      { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
+      { path: '/combustible/despachar', name: 'fuel-dispatch-create', component: stub },
       { path: '/combustible/tanques/:id', name: 'fuel-tank-detail', component: stub },
     ],
   })
@@ -136,6 +138,7 @@ describe('FuelView', () => {
     ['/combustible/flota', true],
     ['/combustible/sincronizaciones', true],
     ['/combustible/tanques', false],
+    ['/combustible/despachos', false],
   ])('%s muestra la barra de sincronización: %s', async (url, visible) => {
     const router = testRouter()
     await router.push(url)
@@ -146,5 +149,21 @@ describe('FuelView', () => {
 
     expect(wrapper.find('.sync-stub').exists()).toBe(visible)
     expect(wrapper.get('nav').text()).toContain('Tanques')
+  })
+
+  it.each<[Role, boolean]>([
+    ['admin', true],
+    ['reception', false],
+    ['mechanic', false],
+    ['inventory_manager', false],
+    ['fuel_dispatcher', true],
+  ])('%s ve «Despachar»: %s', async (role, visible) => {
+    await signInAs(role)
+    const router = testRouter()
+    await router.push('/combustible/tanques')
+
+    const wrapper = mount(FuelView, { global: { plugins: [router] } })
+
+    expect(wrapper.find('a[href="/combustible/despachar"]').exists()).toBe(visible)
   })
 })
