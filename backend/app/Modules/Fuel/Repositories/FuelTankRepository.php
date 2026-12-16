@@ -16,20 +16,27 @@ class FuelTankRepository
 {
     /**
      * Por nombre. Busca sin distinguir mayúsculas ni tildes (intercalación
-     * utf8mb4_unicode_ci). Sin includeInactive, solo los activos.
+     * utf8mb4_unicode_ci). Sin includeInactive, solo los activos;
+     * con onlyLowStock, solo los que están en su mínimo o por debajo.
      *
      * @return LengthAwarePaginator<int, FuelTank>
      */
-    public function paginate(int $perPage, ?string $search = null, ?FuelType $fuelType = null, bool $includeInactive = false): LengthAwarePaginator
+    public function paginate(int $perPage, ?string $search = null, ?FuelType $fuelType = null, bool $includeInactive = false, bool $onlyLowStock = false): LengthAwarePaginator
     {
         return FuelTank::query()
             ->withExists('movements')
             ->when($search !== null, fn (Builder $query) => $query->where('name', 'like', '%'.addcslashes((string) $search, '\\%_').'%'))
             ->when($fuelType !== null, fn (Builder $query) => $query->where('fuel_type', $fuelType))
             ->when(! $includeInactive, fn (Builder $query) => $query->where('is_active', true))
+            ->when($onlyLowStock, $this->whereLowStock(...))
             ->orderBy('name')
             ->orderBy('id')
             ->paginate($perPage);
+    }
+
+    public function countActiveLowStock(): int
+    {
+        return FuelTank::query()->where('is_active', true)->tap($this->whereLowStock(...))->count();
     }
 
     public function find(int $id): ?FuelTank
@@ -106,5 +113,15 @@ class FuelTankRepository
             ->when($type !== null, fn (Builder $query) => $query->where('type', $type))
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    /**
+     * La misma regla que FuelTank::isLowStock().
+     *
+     * @param  Builder<FuelTank>  $query
+     */
+    private function whereLowStock(Builder $query): void
+    {
+        $query->where('min_stock', '>', 0)->whereColumn('stock', '<=', 'min_stock');
     }
 }

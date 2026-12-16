@@ -156,7 +156,34 @@ describe('FuelReportsView', () => {
       desde: '2026-11-01',
       hasta: '2026-11-30',
     })
-    expect(efficiencyMock).toHaveBeenLastCalledWith({ from: '2026-11-01', to: '2026-11-30' })
+    expect(efficiencyMock).toHaveBeenLastCalledWith({ from: '2026-11-01', to: '2026-11-30' }, false)
+  })
+
+  it('el rendimiento puede dejar solo los fuera de rango, también en el CSV', async () => {
+    const { router, wrapper } = await setup('?reporte=rendimiento&fuera_de_rango=1')
+    expect(efficiencyMock).toHaveBeenLastCalledWith(PERIOD, true)
+
+    csvMock.mockResolvedValue(new Blob(['x']))
+    await exportButton(wrapper).trigger('click')
+    expect(csvMock).toHaveBeenCalledWith('efficiency', PERIOD, { groupBy: undefined, outOfRange: true })
+
+    efficiencyMock.mockResolvedValue({ ...PERIOD, tolerance: 20, rows: [] })
+    await wrapper.get('#report-out-of-range').setValue(false)
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ reporte: 'rendimiento' })
+    expect(efficiencyMock).toHaveBeenLastCalledWith(PERIOD, false)
+    expect(wrapper.text()).toContain('No hubo despachos en el período.')
+
+    await wrapper.get('#report-out-of-range').setValue(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Ningún vehículo se salió de su rango en el período.')
+  })
+
+  it('los demás reportes no tienen el filtro fuera de rango', async () => {
+    const { wrapper } = await setup('?fuera_de_rango=1')
+
+    expect(wrapper.find('#report-out-of-range').exists()).toBe(false)
+    expect(consumptionMock).toHaveBeenCalledOnce()
   })
 
   it('resalta los vehículos fuera del rango y los que no se pueden medir', async () => {
@@ -227,7 +254,7 @@ describe('FuelReportsView', () => {
     await exportButton(wrapper).trigger('click')
     await flushPromises()
 
-    expect(csvMock).toHaveBeenCalledWith(name, PERIOD, groupBy)
+    expect(csvMock).toHaveBeenCalledWith(name, PERIOD, { groupBy, outOfRange: false })
     expect(downloadBlob).toHaveBeenCalledWith(csv, `combustible-${slug}_2026-12-01_2026-12-15.csv`)
   })
 

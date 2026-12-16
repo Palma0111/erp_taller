@@ -12,6 +12,11 @@ enum EfficiencyStatus: string
     /** Le falta el rendimiento esperado, o no tuvo con qué medirse. */
     case Unknown = 'unknown';
 
+    public function isOutOfRange(): bool
+    {
+        return $this === self::Below || $this === self::Above;
+    }
+
     /** Nombre en español para mostrarlo. */
     public function label(): string
     {

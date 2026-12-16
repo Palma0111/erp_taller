@@ -87,13 +87,25 @@ describe('FuelTanksView', () => {
 
   it('lee los filtros de la URL y al cambiarlos vuelve a la primera página', async () => {
     const { router, wrapper } = await setup('/combustible/tanques?combustible=diesel&desactivados=1&pagina=2')
-    expect(listMock).toHaveBeenLastCalledWith({ page: 2, fuelType: 'diesel', includeInactive: true })
+    expect(listMock).toHaveBeenLastCalledWith({ page: 2, fuelType: 'diesel', includeInactive: true, lowStock: false })
 
     await wrapper.get('select').setValue('special')
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ combustible: 'special', desactivados: '1' })
-    expect(listMock).toHaveBeenLastCalledWith({ page: 1, fuelType: 'special', includeInactive: true })
+    expect(listMock).toHaveBeenLastCalledWith({ page: 1, fuelType: 'special', includeInactive: true, lowStock: false })
+  })
+
+  it('filtra los que están bajo el mínimo y lo deja en la URL', async () => {
+    const { router, wrapper } = await setup('/combustible/tanques?bajo_minimo=1&pagina=2')
+    expect(listMock).toHaveBeenLastCalledWith({ page: 2, fuelType: null, includeInactive: false, lowStock: true })
+    expect(wrapper.text()).toContain('Ningún tanque coincide con los filtros.')
+
+    await wrapper.get('#tank-filter-low').setValue(false)
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/combustible/tanques')
+    expect(listMock).toHaveBeenLastCalledWith({ page: 1, fuelType: null, includeInactive: false, lowStock: false })
   })
 
   it.each<[Role, boolean]>([

@@ -7,8 +7,8 @@ use App\Shared\Http\Requests\PaginatedRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Tanques: paginación, búsqueda por nombre y los filtros fuel_type e
- * include_inactive=1.
+ * Tanques: paginación, búsqueda por nombre y los filtros fuel_type,
+ * include_inactive=1 y low_stock=1.
  */
 class ListFuelTanksRequest extends PaginatedRequest
 {
@@ -22,6 +22,7 @@ class ListFuelTanksRequest extends PaginatedRequest
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'fuel_type' => ['sometimes', 'nullable', Rule::enum(FuelType::class)],
             'include_inactive' => ['sometimes', 'boolean'],
+            'low_stock' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -35,6 +36,7 @@ class ListFuelTanksRequest extends PaginatedRequest
             'search' => 'búsqueda',
             'fuel_type' => 'combustible',
             'include_inactive' => 'incluir desactivados',
+            'low_stock' => 'solo bajo mínimo',
         ];
     }
 
@@ -50,6 +52,11 @@ class ListFuelTanksRequest extends PaginatedRequest
         $value = $this->validated('fuel_type');
 
         return $value === null ? null : FuelType::from($value);
+    }
+
+    public function onlyLowStock(): bool
+    {
+        return $this->boolean('low_stock');
     }
 
     public function includeInactive(): bool

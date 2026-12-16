@@ -31,7 +31,7 @@ class FuelTankResource extends JsonResource
             'min_stock' => $this->min_stock,
             'stock' => $this->stock,
             'free_capacity' => FuelDecimal::subtractGallons($this->capacity, $this->stock),
-            'low_stock' => FuelDecimal::compareGallons($this->stock, $this->min_stock) <= 0,
+            'low_stock' => $this->isLowStock(),
             'average_cost' => $this->average_cost,
             'stock_value' => FuelDecimal::total($this->stock, $this->average_cost),
             'fuel_type_locked' => (bool) ($this->movements_exists ?? $this->movements()->exists()),
