@@ -34,7 +34,13 @@ const input = useTemplateRef<HTMLInputElement>('input')
 const text = ref(props.modelValue ? props.label(props.modelValue) : '')
 const open = ref(false)
 const active = ref(0)
-const { data: results, loading, error, run } = useRequest((term: string) => props.search(term))
+const { data: answer, loading, error, run } = useRequest(async (term: string) => ({
+  term,
+  items: await props.search(term),
+}))
+// Una respuesta vale solo para el texto que se buscó: si llega tarde, cuando ya
+// se escribió otro, elegirla sería elegir algo distinto de lo que dice el campo.
+const results = computed(() => (answer.value?.term === text.value.trim() ? answer.value.items : null))
 let timer: ReturnType<typeof setTimeout> | undefined
 
 // Escribir quita lo elegido, pero no debe borrar lo que se está escribiendo.
@@ -65,7 +71,7 @@ async function searchNow(): Promise<T[] | null> {
   clearTimeout(timer)
   open.value = true
   active.value = 0
-  return run(text.value.trim())
+  return (await run(text.value.trim()))?.items ?? null
 }
 
 function onInput(): void {
@@ -74,7 +80,7 @@ function onInput(): void {
     typing = true
     emit('update:modelValue', null)
   }
-  results.value = null
+  answer.value = null
   if (text.value.trim() === '') {
     close()
     return
@@ -92,7 +98,7 @@ function choose(item: T): void {
   close()
   typing = false
   text.value = props.label(item)
-  results.value = null
+  answer.value = null
   emit('update:modelValue', item)
 }
 
