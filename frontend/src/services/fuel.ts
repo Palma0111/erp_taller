@@ -7,6 +7,9 @@ import type {
   FleetVehiclePayload,
   FuelAdjustmentPayload,
   FuelDispatch,
+  FuelDispatchPayload,
+  FuelDispatchResult,
+  FuelDispatchWarning,
   FuelEntryPayload,
   FuelMovement,
   FuelMovementType,
@@ -86,6 +89,7 @@ export async function listFleetSyncRuns(page = 1, perPage?: number): Promise<Pag
 
 export interface FuelTankFilters {
   page?: number
+  perPage?: number
   fuelType?: FuelType | null
   /** Incluye los desactivados; por defecto la API solo lista activos. */
   includeInactive?: boolean
@@ -96,6 +100,7 @@ export async function listFuelTanks(filters: FuelTankFilters = {}): Promise<Pagi
   const { data } = await http.get<Paginated<FuelTank>>('/fuel/tanks', {
     params: {
       page: filters.page ?? 1,
+      per_page: filters.perPage,
       fuel_type: filters.fuelType || undefined,
       include_inactive: filters.includeInactive ? 1 : undefined,
     },
@@ -151,7 +156,14 @@ export async function listFuelMovements(
 export interface FuelDispatchFilters {
   page?: number
   perPage?: number
-  fleetVehicleId?: number
+  /** Días del taller (AAAA-MM-DD), incluidos. */
+  from?: string | null
+  to?: string | null
+  fleetVehicleId?: number | null
+  driverId?: number | null
+  tankId?: number | null
+  /** true, solo anulados; false, solo vigentes; sin valor, todos. */
+  voided?: boolean | null
 }
 
 /** Despachos, del más reciente al más antiguo. */
@@ -160,8 +172,33 @@ export async function listFuelDispatches(filters: FuelDispatchFilters = {}): Pro
     params: {
       page: filters.page ?? 1,
       per_page: filters.perPage,
-      fleet_vehicle_id: filters.fleetVehicleId,
+      from: filters.from || undefined,
+      to: filters.to || undefined,
+      fleet_vehicle_id: filters.fleetVehicleId ?? undefined,
+      driver_id: filters.driverId ?? undefined,
+      fuel_tank_id: filters.tankId ?? undefined,
+      voided: filters.voided == null ? undefined : Number(filters.voided),
     },
   })
   return data
+}
+
+export async function getFuelDispatch(id: number): Promise<FuelDispatch> {
+  const { data } = await http.get<Resource<FuelDispatch>>(`/fuel/dispatches/${id}`)
+  return data.data
+}
+
+/** Despacha; los avisos no impiden guardarlo. */
+export async function createFuelDispatch(payload: FuelDispatchPayload): Promise<FuelDispatchResult> {
+  const { data } = await http.post<Resource<FuelDispatch> & { warnings: FuelDispatchWarning[] }>(
+    '/fuel/dispatches',
+    payload,
+  )
+  return { dispatch: data.data, warnings: data.warnings }
+}
+
+/** Anula un despacho del día; los galones vuelven al tanque. */
+export async function voidFuelDispatch(id: number, reason: string): Promise<FuelDispatch> {
+  const { data } = await http.post<Resource<FuelDispatch>>(`/fuel/dispatches/${id}/void`, { reason })
+  return data.data
 }

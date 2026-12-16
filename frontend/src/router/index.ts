@@ -10,6 +10,9 @@ import DriversView from '@/views/fuel/DriversView.vue'
 import FleetSyncRunsView from '@/views/fuel/FleetSyncRunsView.vue'
 import FleetVehicleDetailView from '@/views/fuel/FleetVehicleDetailView.vue'
 import FleetView from '@/views/fuel/FleetView.vue'
+import FuelDispatchCreateView from '@/views/fuel/FuelDispatchCreateView.vue'
+import FuelDispatchDetailView from '@/views/fuel/FuelDispatchDetailView.vue'
+import FuelDispatchesView from '@/views/fuel/FuelDispatchesView.vue'
 import FuelTankDetailView from '@/views/fuel/FuelTankDetailView.vue'
 import FuelTanksView from '@/views/fuel/FuelTanksView.vue'
 import FuelView from '@/views/fuel/FuelView.vue'
@@ -120,6 +123,12 @@ const router = createRouter({
               meta: { title: 'Tanques de combustible' },
             },
             {
+              path: 'despachos',
+              name: 'fuel-dispatches',
+              component: FuelDispatchesView,
+              meta: { title: 'Despachos de combustible' },
+            },
+            {
               path: 'sincronizaciones',
               name: 'fuel-sync-runs',
               component: FleetSyncRunsView,
@@ -133,6 +142,19 @@ const router = createRouter({
           component: FleetVehicleDetailView,
           props: idProp,
           meta: { title: 'Vehículo de la flota', module: 'fuel' },
+        },
+        {
+          path: 'combustible/despachar',
+          name: 'fuel-dispatch-create',
+          component: FuelDispatchCreateView,
+          meta: { title: 'Despachar combustible', module: 'fuel', permission: 'fuel.dispatch' },
+        },
+        {
+          path: 'combustible/despachos/:id(\\d+)',
+          name: 'fuel-dispatch-detail',
+          component: FuelDispatchDetailView,
+          props: idProp,
+          meta: { title: 'Despacho de combustible', module: 'fuel' },
         },
         {
           path: 'combustible/tanques/:id(\\d+)',

@@ -1,7 +1,8 @@
 const DECIMAL_PATTERN = /^(-?)(\d+)(?:\.(\d+))?$/
 
-/** Decimales con que se guardan los galones. */
+/** Decimales con que se guardan los galones y el dinero del combustible. */
 const GALLON_SCALE = 3
+const FUEL_MONEY_SCALE = 4
 
 /**
  * Texto a unidades enteras de la última posición decimal: "12.5" con 2
@@ -49,4 +50,17 @@ export function subtractDecimals(a: string, b: string): string | null {
 /** a − b en galones, con 3 decimales, o null si alguno no es válido. */
 export function subtractGallons(a: string, b: string): string | null {
   return subtract(a, b, GALLON_SCALE)
+}
+
+/**
+ * galones × costo por galón, a 4 decimales y con la mitad hacia arriba, como
+ * lo calcula la API. null si los galones no son una cantidad mayor que 0.
+ */
+export function fuelTotal(gallons: string, unitCost: string): string | null {
+  const quantity = toUnits(gallons, GALLON_SCALE)
+  const cost = toUnits(unitCost, FUEL_MONEY_SCALE)
+  if (quantity === null || cost === null || quantity <= 0n) return null
+
+  const factor = 10n ** BigInt(GALLON_SCALE)
+  return fromUnits((quantity * cost + factor / 2n) / factor, FUEL_MONEY_SCALE)
 }
