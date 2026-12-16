@@ -20,6 +20,7 @@ use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\Fuel\Models\FuelDispatch;
 use App\Modules\Fuel\Repositories\FuelDispatchRepository;
 use App\Modules\Fuel\Support\DispatchResult;
+use App\Modules\Fuel\Support\EfficiencyRange;
 use App\Modules\Fuel\Support\FuelDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -198,11 +199,9 @@ class FuelDispatchService
             return null;
         }
 
-        $tolerance = (int) config('fuel.efficiency_tolerance');
-        $min = FuelDecimal::percentOf($expected, -$tolerance);
-        $max = FuelDecimal::percentOf($expected, $tolerance);
+        $range = EfficiencyRange::around($expected);
 
-        if (bccomp($kmPerGallon, $min, 2) >= 0 && bccomp($kmPerGallon, $max, 2) <= 0) {
+        if ($range->compare($kmPerGallon) === 0) {
             return null;
         }
 
@@ -212,15 +211,15 @@ class FuelDispatchService
                 'El rendimiento de %s km/gal está fuera del rango esperado para el vehículo %s: de %s a %s km/gal (±%d %% de %s). El despacho se guardó igual.',
                 FuelDecimal::readable($kmPerGallon),
                 $vehicle->plate,
-                FuelDecimal::readable($min),
-                FuelDecimal::readable($max),
-                $tolerance,
+                FuelDecimal::readable($range->min),
+                FuelDecimal::readable($range->max),
+                $range->tolerance,
                 FuelDecimal::readable($expected),
             ),
             'km_per_gallon' => $kmPerGallon,
             'expected' => $expected,
-            'min' => $min,
-            'max' => $max,
+            'min' => $range->min,
+            'max' => $range->max,
         ];
     }
 }

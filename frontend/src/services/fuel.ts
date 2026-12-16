@@ -6,13 +6,18 @@ import type {
   FleetVehicle,
   FleetVehiclePayload,
   FuelAdjustmentPayload,
+  FuelConsumptionGroup,
+  FuelConsumptionReport,
   FuelDispatch,
   FuelDispatchPayload,
   FuelDispatchResult,
   FuelDispatchWarning,
+  FuelEfficiencyReport,
   FuelEntryPayload,
   FuelMovement,
   FuelMovementType,
+  FuelReconciliationReport,
+  FuelReportPeriod,
   FuelTank,
   FuelTankPayload,
   FuelType,
@@ -201,4 +206,42 @@ export async function createFuelDispatch(payload: FuelDispatchPayload): Promise<
 export async function voidFuelDispatch(id: number, reason: string): Promise<FuelDispatch> {
   const { data } = await http.post<Resource<FuelDispatch>>(`/fuel/dispatches/${id}/void`, { reason })
   return data.data
+}
+
+export type FuelReportName = 'consumption' | 'efficiency' | 'reconciliation'
+
+export async function getFuelConsumption(
+  period: FuelReportPeriod,
+  groupBy: FuelConsumptionGroup,
+): Promise<FuelConsumptionReport> {
+  const { data } = await http.get<Resource<FuelConsumptionReport>>('/fuel/reports/consumption', {
+    params: { ...period, group_by: groupBy },
+  })
+  return data.data
+}
+
+export async function getFuelEfficiency(period: FuelReportPeriod): Promise<FuelEfficiencyReport> {
+  const { data } = await http.get<Resource<FuelEfficiencyReport>>('/fuel/reports/efficiency', { params: period })
+  return data.data
+}
+
+export async function getFuelReconciliation(period: FuelReportPeriod): Promise<FuelReconciliationReport> {
+  const { data } = await http.get<Resource<FuelReconciliationReport>>('/fuel/reports/reconciliation', {
+    params: period,
+  })
+  return data.data
+}
+
+/** El reporte en CSV para Excel. groupBy solo aplica al de consumo. */
+export async function getFuelReportCsv(
+  report: FuelReportName,
+  period: FuelReportPeriod,
+  groupBy?: FuelConsumptionGroup,
+): Promise<Blob> {
+  const { data } = await http.get<Blob>(`/fuel/reports/${report}`, {
+    params: { ...period, group_by: groupBy, format: 'csv' },
+    // Como blob: leerlo como texto le quitaría el BOM que Excel necesita.
+    responseType: 'blob',
+  })
+  return data
 }

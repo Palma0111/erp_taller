@@ -10,6 +10,7 @@ use App\Modules\Fuel\Http\Controllers\DriverController;
 use App\Modules\Fuel\Http\Controllers\FleetSyncController;
 use App\Modules\Fuel\Http\Controllers\FleetVehicleController;
 use App\Modules\Fuel\Http\Controllers\FuelDispatchController;
+use App\Modules\Fuel\Http\Controllers\FuelReportController;
 use App\Modules\Fuel\Http\Controllers\FuelTankController;
 use App\Modules\Fuel\Http\Controllers\FuelTankStockController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
@@ -215,5 +216,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('{dispatch}/void', [FuelDispatchController::class, 'void'])
             ->can(Permission::FuelManage->value)
             ->name('void');
+    });
+
+    /*
+    | Reportes de combustible
+    | Piden el período (from y to); con format=csv se descargan.
+    */
+    Route::prefix('fuel/reports')->name('fuel.reports.')->group(function () {
+        Route::get('consumption', [FuelReportController::class, 'consumption'])->name('consumption');
+        Route::get('efficiency', [FuelReportController::class, 'efficiency'])->name('efficiency');
+        Route::get('reconciliation', [FuelReportController::class, 'reconciliation'])->name('reconciliation');
     });
 });

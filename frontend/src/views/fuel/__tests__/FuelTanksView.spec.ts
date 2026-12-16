@@ -35,6 +35,7 @@ function testRouter() {
       { path: '/combustible/sincronizaciones', name: 'fuel-sync-runs', component: stub },
       { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
+      { path: '/combustible/reportes', name: 'fuel-reports', component: stub },
       { path: '/combustible/despachar', name: 'fuel-dispatch-create', component: stub },
       { path: '/combustible/tanques/:id', name: 'fuel-tank-detail', component: stub },
     ],
@@ -139,6 +140,7 @@ describe('FuelView', () => {
     ['/combustible/sincronizaciones', true],
     ['/combustible/tanques', false],
     ['/combustible/despachos', false],
+    ['/combustible/reportes', false],
   ])('%s muestra la barra de sincronización: %s', async (url, visible) => {
     const router = testRouter()
     await router.push(url)

@@ -35,7 +35,7 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, y las pantallas de flota, conductores, sincronizaciones, tanques y despachos |
+| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, los reportes con su CSV, y las pantallas de flota, conductores, sincronizaciones, tanques, despachos y reportes |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
 
@@ -95,12 +95,13 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
   - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
   - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
-- **Combustible** (`/combustible`), para todos los roles, en cinco pestañas, con el botón «Despachar» para quien tiene `fuel.dispatch`. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2:
+- **Combustible** (`/combustible`), para todos los roles, en seis pestañas, con el botón «Despachar» para quien tiene `fuel.dispatch`. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2:
   - la barra de sincronización, en las pestañas de la flota, los conductores y las sincronizaciones, dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
   - **Flota** (`/combustible/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/combustible/flota?combustible=diesel&inactivos=1`);
   - **Conductores** (`/combustible/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
   - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan. Filtrar por combustible e incluir los desactivados (queda en la URL). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
   - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque y anulados (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0`);
+  - **Reportes** (`/combustible/reportes`): consumo por vehículo o por conductor, rendimiento frente al esperado y conciliación de los tanques, en el período elegido (por defecto, el mes en curso). El reporte y las fechas quedan en la URL: `/combustible/reportes?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15`. «Exportar CSV» lo descarga para Excel, y cada vehículo o conductor del consumo lleva a sus despachos;
   - **Sincronizaciones** (`/combustible/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
   - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos hasta que el proveedor los vuelva a enviar activos.
 - **Vehículo de la flota** (`/combustible/flota/:id`):
@@ -404,6 +405,19 @@ Reglas (`FuelDispatchService`):
   - **errores:** anular dos veces responde `409 DISPATCH_VOIDED`, otro día `409 VOID_WINDOW_CLOSED`, y si los galones ya no caben en el tanque, `422 TANK_OVER_CAPACITY`.
 - **Dos despachos simultáneos no dejan el tanque en negativo:** cada despacho bloquea el tanque y el vehículo dentro de una transacción. El segundo espera al primero y revisa las reglas con la existencia y el kilometraje vigentes.
 
+### Combustible: reportes
+
+Los reportes (`FuelReportService`) solo leen, y los ven todos los roles. Piden un período de días del taller, `from` y `to`, incluidos, en la zona de `WORKSHOP_TIMEZONE`. Ninguno cuenta los despachos anulados.
+
+- **Consumo:** despachos, galones y costo por vehículo o por conductor, del que más gastó al que menos. El costo suma los totales guardados de cada despacho, con sus 4 decimales, sin recalcularlos ni redondearlos otra vez.
+- **Rendimiento:** kilómetros ÷ galones de cada vehículo, frente a su rendimiento esperado y con el mismo rango que el aviso del despacho (`FUEL_EFFICIENCY_TOLERANCE`):
+  - los kilómetros van desde el despacho vigente anterior, aunque sea de antes del período. Se calculan con los odómetros y no con la distancia guardada en cada despacho, que no cambia si el anterior se anula después;
+  - el primer despacho de un vehículo no tiene con qué medirse, así que sus galones no cuentan;
+  - `status` es `in_range`, `below`, `above` o `unknown` (sin rendimiento esperado o sin nada que medir).
+- **Conciliación:** existencia inicial + entradas − despachos ± ajustes = existencia final, por tanque. Las existencias son las que dejó el último movimiento, no una suma, así que `difference` distinta de cero indica que alguien cambió el historial por fuera del ERP. Un tanque que todavía no tenía movimientos al terminar el período no sale.
+
+Con `format=csv` el reporte se descarga con los mismos datos y todos sus decimales, listo para Excel: UTF-8 con BOM, punto decimal y el separador de `CSV_SEPARATOR`. Un texto que Excel tomaría como fórmula lleva un apóstrofo delante.
+
 ## Backend
 
 ```bash
@@ -481,6 +495,8 @@ La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 `FLEET_PROVIDER` (por defecto `fake`) elige de dónde salen la flota y los conductores; ver [Combustible: proveedor de la flota](#combustible-proveedor-de-la-flota).
 
 `FUEL_EFFICIENCY_TOLERANCE` (por defecto `20`) es el porcentaje alrededor del rendimiento esperado de un vehículo fuera del cual un despacho trae un aviso; ver [Combustible: despachos](#combustible-despachos).
+
+`CSV_SEPARATOR` (por defecto `;`) separa las columnas de los CSV. Debe ser el separador de listas de la configuración regional de Windows, que es el que usa Excel: en español (El Salvador), el punto y coma. Si un archivo se abre con todo en una columna, usa `,`.
 
 Pruebas:
 
@@ -584,6 +600,9 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
 | `GET`    | `/fuel/dispatches/{id}`        | Detalle de un despacho, con `voidable` si todavía se puede anular |
 | `POST`   | `/fuel/dispatches/{id}/void`   | Anular con `reason`, el mismo día; devuelve los galones al tanque. Pide `fuel.manage` |
+| `GET`    | `/fuel/reports/consumption?from={AAAA-MM-DD}&to={AAAA-MM-DD}&group_by={vehicle\|driver}` | Galones y costo del período por vehículo (por defecto) o conductor, con los totales. Con `format=csv`, para Excel |
+| `GET`    | `/fuel/reports/efficiency?from={AAAA-MM-DD}&to={AAAA-MM-DD}` | Km por galón de cada vehículo en el período, frente al esperado. Con `format=csv`, para Excel |
+| `GET`    | `/fuel/reports/reconciliation?from={AAAA-MM-DD}&to={AAAA-MM-DD}` | Existencia inicial, entradas, despachos, ajustes y existencia final de cada tanque. Con `format=csv`, para Excel |
 
 Sobre las órdenes de trabajo:
 - **No se borran:** `DELETE /work-orders/{id}` responde `405`; se cancelan con un cambio de estado.
