@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
+import FuelTankLastMovement from '@/components/fuel/FuelTankLastMovement.vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
 import SearchPicker from '@/components/ui/SearchPicker.vue'
@@ -10,9 +11,9 @@ import { fuelTotal } from '@/utils/decimal'
 import { formatFuelMoney, formatGallons } from '@/utils/format'
 
 /**
- * Despacho junto a la bomba: placa, conductor, tanque, galones, kilometraje y
- * lecturas del medidor. Al elegir el vehículo propone su conductor y un tanque
- * de su combustible. Las reglas las revisa la API.
+ * Despacho junto a la bomba: placa, conductor, tanque, galones y kilometraje.
+ * Al elegir el vehículo propone su conductor y un tanque de su combustible, y
+ * muestra el último movimiento del tanque. Las reglas las revisa la API.
  */
 const props = withDefaults(
   defineProps<{
@@ -34,8 +35,6 @@ const FIELDS = [
   'fuel_tank_id',
   'gallons',
   'odometer',
-  'meter_start',
-  'meter_end',
 ] as const
 
 /** Lo que el formulario usa de un conductor; el del vehículo trae menos datos. */
@@ -51,8 +50,6 @@ const values = reactive({
   tankId: null as number | null,
   gallons: '',
   odometer: '',
-  meterStart: '',
-  meterEnd: '',
 })
 
 const fieldErrors = computed(() => {
@@ -90,8 +87,10 @@ const tankHint = computed(() => {
   return selectedTank.value ? `Hay ${formatGallons(selectedTank.value.stock)} gal.` : undefined
 })
 
+// Sin permiso para ver costos, el del tanque llega en null y no hay estimado.
+const unitCost = computed(() => selectedTank.value?.average_cost ?? null)
 const estimate = computed(() =>
-  selectedTank.value ? fuelTotal(values.gallons, selectedTank.value.average_cost) : null,
+  unitCost.value === null ? null : fuelTotal(values.gallons, unitCost.value),
 )
 
 function chooseVehicle(chosen: FleetVehicle | null): void {
@@ -117,11 +116,6 @@ function vehicleDetail(item: FleetVehicle): string {
   return [[item.brand, item.model].filter(Boolean).join(' '), item.fuel_type_label].filter(Boolean).join(' · ')
 }
 
-function nullable(value: string): string | null {
-  const trimmed = value.trim()
-  return trimmed === '' ? null : trimmed
-}
-
 function onSubmit(): void {
   emit('submit', {
     fleet_vehicle_id: vehicle.value?.id ?? null,
@@ -129,8 +123,6 @@ function onSubmit(): void {
     fuel_tank_id: selectedTank.value?.id ?? null,
     gallons: values.gallons.trim(),
     odometer: values.odometer.trim(),
-    meter_start: nullable(values.meterStart),
-    meter_end: nullable(values.meterEnd),
   })
 }
 
@@ -211,6 +203,10 @@ onMounted(() => platePicker.value?.focus())
       </select>
     </FormField>
 
+    <div v-if="selectedTank" class="col-12">
+      <FuelTankLastMovement :tank="selectedTank" />
+    </div>
+
     <FormField
       v-slot="field"
       class="col-6"
@@ -255,44 +251,12 @@ onMounted(() => platePicker.value?.focus())
       />
     </FormField>
 
-    <fieldset class="col-12">
-      <legend class="meter-legend">Lecturas del medidor (opcional: las dos o ninguna)</legend>
-      <div class="row g-3">
-        <FormField v-slot="field" class="col-6" label="Inicial" :error="fieldErrors.meter_start">
-          <input
-            :id="field.id"
-            v-model="values.meterStart"
-            type="text"
-            inputmode="decimal"
-            class="form-control text-data"
-            :class="{ 'is-invalid': field.invalid }"
-            :aria-invalid="field.invalid"
-            :aria-describedby="field.describedBy"
-            autocomplete="off"
-          />
-        </FormField>
-        <FormField v-slot="field" class="col-6" label="Final" :error="fieldErrors.meter_end">
-          <input
-            :id="field.id"
-            v-model="values.meterEnd"
-            type="text"
-            inputmode="decimal"
-            class="form-control text-data"
-            :class="{ 'is-invalid': field.invalid }"
-            :aria-invalid="field.invalid"
-            :aria-describedby="field.describedBy"
-            autocomplete="off"
-          />
-        </FormField>
-      </div>
-    </fieldset>
-
     <div class="col-12 dispatch-footer">
       <!-- La región existe siempre, para que el lector de pantalla anuncie cada cambio. -->
       <p class="dispatch-estimate" role="status" data-testid="estimate">
-        <template v-if="estimate !== null && selectedTank">
+        <template v-if="estimate !== null && unitCost !== null">
           Costo estimado: <strong class="text-data">{{ formatFuelMoney(estimate) }}</strong>{{ ' ' }}
-          <span class="dispatch-unit-cost">a {{ formatFuelMoney(selectedTank.average_cost) }} por galón</span>
+          <span class="dispatch-unit-cost">a {{ formatFuelMoney(unitCost) }} por galón</span>
         </template>
       </p>
       <button type="submit" class="btn btn-primary btn-lg dispatch-submit" :disabled="saving">
@@ -304,12 +268,6 @@ onMounted(() => platePicker.value?.focus())
 
 <style scoped lang="scss">
 @use '@/styles/tokens' as *;
-
-.meter-legend {
-  margin-bottom: $space-2;
-  color: $color-steel;
-  font-size: 0.875rem;
-}
 
 .dispatch-footer {
   display: flex;

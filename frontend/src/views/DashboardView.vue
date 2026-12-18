@@ -28,7 +28,7 @@ function ordersIn(status: WorkOrderStatus): RouteLocationRaw {
 }
 
 const orderCards = computed<LinkCard[]>(() => {
-  if (!dashboard.value) return []
+  if (!dashboard.value?.work_orders) return []
   const { received, in_progress, completed, overdue } = dashboard.value.work_orders
 
   return [
@@ -53,8 +53,8 @@ const orderCards = computed<LinkCard[]>(() => {
 })
 
 const lowStockCard = computed<LinkCard | null>(() => {
-  if (!dashboard.value) return null
-  const count = dashboard.value.low_stock_products
+  const count = dashboard.value?.low_stock_products ?? null
+  if (count === null) return null
 
   return {
     id: 'low-stock',
@@ -67,7 +67,7 @@ const lowStockCard = computed<LinkCard | null>(() => {
 })
 
 const fuelCards = computed<LinkCard[]>(() => {
-  if (!dashboard.value) return []
+  if (!dashboard.value?.fuel) return []
   const { low_stock_tanks, this_month } = dashboard.value.fuel
   const { from, to, dispatches, gallons, out_of_range_vehicles } = this_month
   const period = { desde: from, hasta: to }
@@ -102,7 +102,7 @@ const fuelCards = computed<LinkCard[]>(() => {
 
 /** Aviso si la copia de la flota puede estar desactualizada. */
 const syncNotice = computed(() => {
-  const sync = dashboard.value?.fuel.fleet_sync
+  const sync = dashboard.value?.fuel?.fleet_sync
   switch (sync?.status) {
     case 'failed':
       return `La última sincronización de la flota falló (${formatTimeAgo(sync.last_run_at)}).`
@@ -115,10 +115,12 @@ const syncNotice = computed(() => {
   }
 })
 
+const delivered = computed(() => dashboard.value?.delivered_this_month ?? null)
+
 /** "2026-12" → "diciembre de 2026". El día 15 evita que la zona horaria cambie el mes. */
 const monthLabel = computed(() => {
-  if (!dashboard.value) return ''
-  const [year, month] = dashboard.value.delivered_this_month.month.split('-').map(Number)
+  if (!delivered.value) return ''
+  const [year, month] = delivered.value.month.split('-').map(Number)
   return new Intl.DateTimeFormat('es-SV', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(year!, month! - 1, 15)),
   )
@@ -148,8 +150,8 @@ const monthLabel = computed(() => {
         <RouterLink :to="{ name: 'fuel-sync-runs' }" class="alert-link">Ver sincronizaciones</RouterLink>
       </AppAlert>
 
-      <h2 class="dashboard-group">Órdenes en el taller</h2>
-      <ul class="dashboard-grid" role="list">
+      <h2 v-if="orderCards.length" class="dashboard-group">Órdenes en el taller</h2>
+      <ul v-if="orderCards.length" class="dashboard-grid" role="list">
         <li v-for="card in orderCards" :key="card.id">
           <RouterLink
             :to="card.to"
@@ -164,15 +166,15 @@ const monthLabel = computed(() => {
         </li>
       </ul>
 
-      <div class="dashboard-columns">
-        <div>
+      <div v-if="delivered || lowStockCard" class="dashboard-columns">
+        <div v-if="delivered">
           <h2 class="dashboard-group">Este mes</h2>
           <div class="dashboard-card" data-card="delivered">
             <span class="dashboard-label">Entregadas en {{ monthLabel }}</span>
-            <span class="dashboard-value">{{ dashboard.delivered_this_month.count }}</span>
-            <span class="dashboard-hint">
+            <span class="dashboard-value">{{ delivered.count }}</span>
+            <span v-if="delivered.total !== null" class="dashboard-hint">
               Suma de sus totales:
-              <strong class="text-data">{{ formatMoney(dashboard.delivered_this_month.total) }}</strong>
+              <strong class="text-data">{{ formatMoney(delivered.total) }}</strong>
             </span>
           </div>
         </div>
@@ -192,8 +194,8 @@ const monthLabel = computed(() => {
         </div>
       </div>
 
-      <h2 class="dashboard-group">Combustible</h2>
-      <ul class="dashboard-grid dashboard-grid-fuel" role="list">
+      <h2 v-if="fuelCards.length" class="dashboard-group">Combustible</h2>
+      <ul v-if="fuelCards.length" class="dashboard-grid dashboard-grid-fuel" role="list">
         <li v-for="card in fuelCards" :key="card.id">
           <RouterLink
             :to="card.to"

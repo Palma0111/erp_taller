@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import ModuleLink from '@/components/ui/ModuleLink.vue'
 import { usePermissions } from '@/composables/usePermissions'
 import { useSubmit } from '@/composables/useSubmit'
 import { useToast } from '@/composables/useToast'
@@ -100,7 +100,7 @@ async function confirmRemove(): Promise<void> {
 <template>
   <section class="panel" aria-labelledby="items-title">
     <header class="panel-header">
-      <h2 id="items-title" class="panel-title">Mano de obra y repuestos</h2>
+      <h2 id="items-title" class="panel-title">Repuestos</h2>
       <button
         v-if="editable"
         type="button"
@@ -116,7 +116,7 @@ async function confirmRemove(): Promise<void> {
     <p v-if="order.items.length === 0" class="empty-state mb-0">
       {{
         editable
-          ? 'Aún no hay líneas. Agrega la mano de obra y los repuestos de esta orden.'
+          ? 'Aún no hay líneas. Agrega los repuestos de esta orden.'
           : 'Esta orden no tiene líneas.'
       }}
     </p>
@@ -125,7 +125,6 @@ async function confirmRemove(): Promise<void> {
       <table class="table">
         <thead>
           <tr>
-            <th scope="col" class="d-none d-md-table-cell">Tipo</th>
             <th scope="col">Descripción</th>
             <th scope="col" class="d-none d-md-table-cell text-end">Cantidad</th>
             <th scope="col" class="d-none d-md-table-cell text-end">Precio unit.</th>
@@ -137,20 +136,20 @@ async function confirmRemove(): Promise<void> {
         </thead>
         <tbody>
           <tr v-for="item in order.items" :key="item.id">
-            <td class="d-none d-md-table-cell text-nowrap">{{ item.type_label }}</td>
             <td>
               {{ item.description }}
-              <RouterLink
+              <!-- Solo en órdenes anteriores: ya no se agrega mano de obra. -->
+              <span v-if="item.type === 'labor'" class="item-type">{{ item.type_label }}</span>
+              <ModuleLink
                 v-if="item.product"
                 :to="{ name: 'product-detail', params: { id: item.product.id } }"
                 class="item-product text-data"
                 :aria-label="`Producto ${item.product.code} del inventario`"
               >
                 {{ item.product.code }}
-              </RouterLink>
-              <!-- En móvil, tipo, cantidad y precio van bajo la descripción. -->
+              </ModuleLink>
+              <!-- En móvil, cantidad y precio van bajo la descripción. -->
               <div class="item-meta d-md-none">
-                {{ item.type_label }} ·
                 <span class="text-data">
                   {{ formatQuantity(item.quantity) }} × {{ formatMoney(item.unit_price) }}
                 </span>
@@ -244,6 +243,12 @@ async function confirmRemove(): Promise<void> {
   display: block;
   width: fit-content;
   margin-top: $space-1;
+  font-size: 0.8125rem;
+}
+
+.item-type {
+  display: block;
+  color: $color-steel;
   font-size: 0.8125rem;
 }
 

@@ -68,6 +68,11 @@ export function formatGallons(gallons: string): string {
   return fixedDecimals(gallons, 3)
 }
 
+/** Galones con signo explícito: "+500.000", "−19.750". */
+export function formatSignedGallons(gallons: string): string {
+  return gallons.startsWith('-') ? `−${formatGallons(gallons.slice(1))}` : `+${formatGallons(gallons)}`
+}
+
 /**
  * Cantidad de una línea sin ceros sobrantes: "3.00" → "3", "1.50" → "1.5".
  * Como formatMoney, trabaja sobre el texto de la API.

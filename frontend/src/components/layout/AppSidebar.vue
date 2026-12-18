@@ -29,6 +29,10 @@ const visibleItems = computed(() =>
   navigationItems.filter((item) => !item.permission || can(item.permission)),
 )
 
+// El logo vive en public/. Escrito como src fijo, Vitest lo trata como un
+// módulo que importar y la prueba no carga.
+const logoSrc = `${import.meta.env.BASE_URL}logo.png`
+
 const closeButton = ref<HTMLButtonElement | null>(null)
 
 watch(
@@ -67,8 +71,14 @@ async function onLogout(): Promise<void> {
 <template>
   <aside class="sidebar" :class="{ 'is-open': open }">
     <div class="sidebar-brand">
-      <AppIcon name="nut" :size="26" class="sidebar-brand-mark" />
-      <span class="sidebar-brand-name">ERP Taller</span>
+      <RouterLink
+        :to="{ name: 'dashboard' }"
+        class="sidebar-brand-link"
+        aria-label="Ir al Panel"
+        @click="emit('navigate')"
+      >
+        <img :src="logoSrc" alt="Grupo Remor" class="sidebar-brand-logo" />
+      </RouterLink>
       <button
         ref="closeButton"
         type="button"
@@ -159,28 +169,29 @@ async function onLogout(): Promise<void> {
 }
 
 .sidebar-brand {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: $space-3;
+  justify-content: center;
   flex-shrink: 0;
-  height: $topbar-height;
-  padding: 0 $space-3 0 $space-5;
-  border-bottom: 1px solid $color-asphalt-line;
+  padding: $space-4 $space-5 $space-2;
 }
 
-.sidebar-brand-mark {
-  flex-shrink: 0;
-  color: $color-safety;
+.sidebar-brand-link {
+  display: block;
+  border-radius: $radius-control;
+
+  &:focus-visible {
+    outline: 2px solid $color-safety;
+    outline-offset: 4px;
+  }
 }
 
-.sidebar-brand-name {
-  color: $color-on-asphalt;
-  font-family: $font-heading;
-  font-size: 1.0625rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
+.sidebar-brand-logo {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  height: auto;
 }
 
 .sidebar-close {
@@ -381,11 +392,13 @@ a.sidebar-link:hover {
   }
 
   .sidebar-brand {
-    justify-content: center;
-    padding: 0;
+    padding: $space-3 $space-2;
   }
 
-  .sidebar-brand-name,
+  .sidebar-brand-logo {
+    width: 52px;
+  }
+
   .sidebar-section {
     display: none;
   }
@@ -467,7 +480,14 @@ a.sidebar-link:hover {
   }
 
   .sidebar-close {
+    position: absolute;
+    top: $space-2;
+    right: $space-2;
     display: inline-flex;
+  }
+
+  .sidebar-brand-logo {
+    width: 150px;
   }
 }
 

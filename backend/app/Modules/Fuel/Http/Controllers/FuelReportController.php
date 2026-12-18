@@ -3,6 +3,7 @@
 namespace App\Modules\Fuel\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Auth\Enums\Permission;
 use App\Modules\Fuel\Enums\ConsumptionGroup;
 use App\Modules\Fuel\Http\Requests\FuelConsumptionRequest;
 use App\Modules\Fuel\Http\Requests\FuelEfficiencyRequest;
@@ -13,8 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 /**
- * Reportes de combustible, en JSON o en CSV (format=csv), para cualquier
- * usuario con sesión. El CSV lleva los mismos datos, con todos sus decimales.
+ * Reportes de combustible, en JSON o en CSV (format=csv). El CSV
+ * lleva los mismos datos, con todos sus decimales. El costo es solo para quien
+ * tiene fuel.costs: sin él va en null, y el CSV sale sin esa columna.
  */
 class FuelReportController extends Controller
 {
@@ -24,6 +26,12 @@ class FuelReportController extends Controller
     {
         $group = $request->group();
         $report = $this->reports->consumption($request->period(), $group);
+        $seesCosts = $request->user()->can(Permission::FuelCosts->value);
+
+        if (! $seesCosts) {
+            $report['rows'] = array_map(fn (array $row): array => [...$row, 'total' => null], $report['rows']);
+            $report['totals']['total'] = null;
+        }
 
         if (! $request->wantsCsv()) {
             return response()->json(['data' => $report]);
@@ -33,14 +41,14 @@ class FuelReportController extends Controller
 
         return Csv::download(
             $this->filename($byVehicle ? 'consumo-por-vehiculo' : 'consumo-por-conductor', $report),
-            [...($byVehicle ? ['Placa', 'Marca', 'Modelo'] : ['Conductor', 'Licencia']), 'Despachos', 'Galones', 'Costo'],
+            [...($byVehicle ? ['Placa', 'Marca', 'Modelo'] : ['Conductor', 'Licencia']), 'Despachos', 'Galones', ...($seesCosts ? ['Costo'] : [])],
             array_map(fn (array $row): array => [
                 ...($byVehicle
                     ? [$row['vehicle']['plate'], $row['vehicle']['brand'], $row['vehicle']['model']]
                     : [$row['driver']['name'], $row['driver']['license_number']]),
                 $row['dispatches'],
                 $row['gallons'],
-                $row['total'],
+                ...($seesCosts ? [$row['total']] : []),
             ], $report['rows']),
         );
     }

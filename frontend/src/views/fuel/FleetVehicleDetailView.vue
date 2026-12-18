@@ -209,11 +209,14 @@ async function save(payload: FleetVehiclePayload): Promise<void> {
             </header>
             <div class="panel-body">
               <RouterLink
-                v-if="vehicle.workshop_vehicle"
+                v-if="vehicle.workshop_vehicle && can('vehicles.view')"
                 :to="{ name: 'vehicle-record', params: { id: vehicle.workshop_vehicle.id } }"
               >
                 Ver el expediente de {{ vehicle.workshop_vehicle.plate }}
               </RouterLink>
+              <p v-else-if="vehicle.workshop_vehicle" class="mb-0">
+                Está en el taller con la placa {{ vehicle.workshop_vehicle.plate }}.
+              </p>
               <p v-else class="panel-note mb-0">
                 No hay un vehículo en el taller con esta placa. Si se registra, se enlaza en la siguiente
                 sincronización.

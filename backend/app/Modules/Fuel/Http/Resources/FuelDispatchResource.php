@@ -2,6 +2,7 @@
 
 namespace App\Modules\Fuel\Http\Resources;
 
+use App\Modules\Auth\Enums\Permission;
 use App\Modules\Fuel\Models\FuelDispatch;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -10,7 +11,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Un despacho. Galones con 3 decimales y dinero con 4, como texto. distance y
  * km_per_gallon salen del despacho anterior del vehículo (vacíos en el
  * primero). voidable dice si todavía se puede anular: vigente y del día, en la
- * zona horaria del taller; el permiso lo revisa la ruta.
+ * zona horaria del taller; el permiso lo revisa la ruta. El dinero va en null
+ * para quien no tiene fuel.costs.
  *
  * @mixin FuelDispatch
  */
@@ -21,6 +23,8 @@ class FuelDispatchResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $seesCosts = $request->user()->can(Permission::FuelCosts->value);
+
         return [
             'id' => $this->id,
             'tank' => $this->whenLoaded('tank', fn () => [
@@ -44,8 +48,8 @@ class FuelDispatchResource extends JsonResource
             'km_per_gallon' => $this->km_per_gallon,
             'meter_start' => $this->meter_start,
             'meter_end' => $this->meter_end,
-            'unit_cost' => $this->unit_cost,
-            'total' => $this->total,
+            'unit_cost' => $seesCosts ? $this->unit_cost : null,
+            'total' => $seesCosts ? $this->total : null,
             'source' => $this->source->value,
             'source_label' => $this->source->label(),
             'external_ref' => $this->external_ref,

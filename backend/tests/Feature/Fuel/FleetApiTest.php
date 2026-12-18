@@ -374,13 +374,15 @@ class FleetApiTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_every_role_can_read_the_fleet(Role $role, bool $allowed): void
+    public function test_only_fuel_view_reads_the_fleet(Role $role, bool $allowed): void
     {
         $this->actingAsRole($role);
         $vehicle = FleetVehicle::factory()->create();
 
+        $status = in_array($role, [Role::Admin, Role::InventoryManager, Role::FuelDispatcher], true) ? 200 : 403;
+
         foreach (['/api/fleet/vehicles', "/api/fleet/vehicles/{$vehicle->id}", '/api/fleet/drivers', '/api/fleet/sync-runs'] as $uri) {
-            $this->getJson($uri)->assertOk();
+            $this->getJson($uri)->assertStatus($status);
         }
     }
 

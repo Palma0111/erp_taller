@@ -5,6 +5,7 @@ import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import ModuleLink from '@/components/ui/ModuleLink.vue'
 import WorkOrderDetailsForm from '@/components/workOrders/WorkOrderDetailsForm.vue'
 import WorkOrderItems from '@/components/workOrders/WorkOrderItems.vue'
 import WorkOrderStatusBadge from '@/components/workOrders/WorkOrderStatusBadge.vue'
@@ -212,9 +213,9 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
               <div class="data-list-wide">
                 <dt>Cliente</dt>
                 <dd>
-                  <RouterLink :to="{ name: 'client-detail', params: { id: order.client.id } }">
+                  <ModuleLink :to="{ name: 'client-detail', params: { id: order.client.id } }">
                     {{ order.client.name }}
-                  </RouterLink>
+                  </ModuleLink>
                   <span class="d-block text-data">{{ order.client.phone }}</span>
                 </dd>
               </div>

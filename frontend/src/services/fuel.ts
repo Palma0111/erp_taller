@@ -147,6 +147,7 @@ export async function adjustFuelStock(id: number, payload: FuelAdjustmentPayload
 
 export interface FuelMovementFilters {
   page?: number
+  perPage?: number
   type?: FuelMovementType | null
 }
 
@@ -156,7 +157,7 @@ export async function listFuelMovements(
   filters: FuelMovementFilters = {},
 ): Promise<Paginated<FuelMovement>> {
   const { data } = await http.get<Paginated<FuelMovement>>(`/fuel/tanks/${tankId}/movements`, {
-    params: { page: filters.page ?? 1, type: filters.type || undefined },
+    params: { page: filters.page ?? 1, per_page: filters.perPage, type: filters.type || undefined },
   })
   return data
 }

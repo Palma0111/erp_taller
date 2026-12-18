@@ -56,53 +56,53 @@ const router = createRouter({
           path: 'clientes',
           name: 'clients',
           component: ClientsView,
-          meta: { title: 'Clientes', module: 'clients' },
+          meta: { title: 'Clientes', module: 'clients', permission: 'clients.view' },
         },
         {
           path: 'clientes/:id(\\d+)',
           name: 'client-detail',
           component: ClientDetailView,
           props: idProp,
-          meta: { title: 'Cliente', module: 'clients' },
+          meta: { title: 'Cliente', module: 'clients', permission: 'clients.view' },
         },
         {
           path: 'vehiculos/:id(\\d+)',
           name: 'vehicle-record',
           component: VehicleRecordView,
           props: idProp,
-          meta: { title: 'Expediente del vehículo', module: 'clients' },
+          meta: { title: 'Expediente del vehículo', module: 'clients', permission: 'vehicles.view' },
         },
         {
           path: 'ordenes',
           name: 'work-orders',
           component: WorkOrdersView,
-          meta: { title: 'Órdenes de trabajo', module: 'orders' },
+          meta: { title: 'Órdenes de trabajo', module: 'orders', permission: 'work_orders.view' },
         },
         {
           path: 'ordenes/:id(\\d+)',
           name: 'work-order-detail',
           component: WorkOrderDetailView,
           props: idProp,
-          meta: { title: 'Orden de trabajo', module: 'orders' },
+          meta: { title: 'Orden de trabajo', module: 'orders', permission: 'work_orders.view' },
         },
         {
           path: 'inventario',
           name: 'products',
           component: ProductsView,
-          meta: { title: 'Inventario', module: 'inventory' },
+          meta: { title: 'Inventario', module: 'inventory', permission: 'products.view' },
         },
         {
           path: 'inventario/:id(\\d+)',
           name: 'product-detail',
           component: ProductDetailView,
           props: idProp,
-          meta: { title: 'Producto', module: 'inventory' },
+          meta: { title: 'Producto', module: 'inventory', permission: 'products.view' },
         },
         {
-          // Todos los roles consultan; cada acción pide su permiso.
+          // Las pestañas heredan el permiso de ver; cada acción pide el suyo.
           path: 'combustible',
           component: FuelView,
-          meta: { module: 'fuel' },
+          meta: { module: 'fuel', permission: 'fuel.view' },
           children: [
             { path: '', redirect: { name: 'fuel-fleet' } },
             {
@@ -148,7 +148,7 @@ const router = createRouter({
           name: 'fuel-fleet-detail',
           component: FleetVehicleDetailView,
           props: idProp,
-          meta: { title: 'Vehículo de la flota', module: 'fuel' },
+          meta: { title: 'Vehículo de la flota', module: 'fuel', permission: 'fuel.view' },
         },
         {
           path: 'combustible/despachar',
@@ -161,14 +161,14 @@ const router = createRouter({
           name: 'fuel-dispatch-detail',
           component: FuelDispatchDetailView,
           props: idProp,
-          meta: { title: 'Despacho de combustible', module: 'fuel' },
+          meta: { title: 'Despacho de combustible', module: 'fuel', permission: 'fuel.view' },
         },
         {
           path: 'combustible/tanques/:id(\\d+)',
           name: 'fuel-tank-detail',
           component: FuelTankDetailView,
           props: idProp,
-          meta: { title: 'Tanque de combustible', module: 'fuel' },
+          meta: { title: 'Tanque de combustible', module: 'fuel', permission: 'fuel.view' },
         },
         {
           // Solo el administrador: cada pestaña pide su permiso.

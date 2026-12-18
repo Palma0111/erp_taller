@@ -52,17 +52,17 @@ describe('AppSidebar', () => {
     expect(moduleLabels(await mountAs('admin'))).toContain('Configuración')
   })
 
-  it.each<Role>(['reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
-    '%s no ve Configuración, pero sí los módulos de consulta',
-    async (role) => {
-      const labels = moduleLabels(await mountAs(role))
+  it.each<[Role, string[]]>([
+    ['admin', ['Panel', 'Clientes', 'Órdenes', 'Inventario', 'Combustible', 'Configuración']],
+    ['reception', ['Panel', 'Clientes', 'Órdenes', 'Inventario']],
+    ['mechanic', ['Panel', 'Órdenes']],
+    ['inventory_manager', ['Panel', 'Inventario', 'Combustible']],
+    ['fuel_dispatcher', ['Panel', 'Combustible']],
+  ])('%s ve solo sus módulos', async (role, modules) => {
+    expect(moduleLabels(await mountAs(role))).toEqual(modules)
+  })
 
-      expect(labels).not.toContain('Configuración')
-      expect(labels).toEqual(expect.arrayContaining(['Clientes', 'Órdenes', 'Inventario']))
-    },
-  )
-
-  it.each<Role>(['admin', 'reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
+  it.each<Role>(['admin', 'inventory_manager', 'fuel_dispatcher'])(
     '%s ve Combustible disponible, con enlace a la flota',
     async (role) => {
       const wrapper = await mountAs(role)

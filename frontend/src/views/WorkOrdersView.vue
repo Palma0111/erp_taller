@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
+import ModuleLink from '@/components/ui/ModuleLink.vue'
 import WorkOrderStatusBadge from '@/components/workOrders/WorkOrderStatusBadge.vue'
 import { useRequest } from '@/composables/useRequest'
 import { WORK_ORDER_STATUSES, workOrderStatusFromSlug, workOrderStatusInfo } from '@/config/workOrderStatus'
@@ -160,9 +161,9 @@ const selectedSlug = computed(() =>
                 </RouterLink>
               </td>
               <td class="d-none d-md-table-cell">
-                <RouterLink :to="{ name: 'client-detail', params: { id: order.client.id } }">
+                <ModuleLink :to="{ name: 'client-detail', params: { id: order.client.id } }">
                   {{ order.client.name }}
-                </RouterLink>
+                </ModuleLink>
               </td>
               <td><WorkOrderStatusBadge :status="order.status" /></td>
               <td class="d-none d-lg-table-cell text-data text-nowrap">

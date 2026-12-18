@@ -1,7 +1,7 @@
 import { readonly, ref, shallowRef } from 'vue'
 import { ApiError } from '@/services/apiError'
 import * as authService from '@/services/auth'
-import type { LoginPayload, User } from '@/types/auth'
+import type { LoginPayload, Role, User } from '@/types/auth'
 
 // Estado compartido por toda la aplicación: hay una sola sesión.
 const user = shallowRef<User | null>(null)
@@ -65,6 +65,11 @@ async function refreshSession(): Promise<void> {
   }
 }
 
+/** Simula un rol (null: vuelve al propio). Los permisos pasan a ser los suyos. */
+async function simulateRole(role: Role | null): Promise<void> {
+  user.value = await authService.simulateRole(role)
+}
+
 /** La API respondió 401 a mitad del uso: la sesión venció. */
 function expireSession(): void {
   user.value = null
@@ -81,5 +86,6 @@ export function useAuth() {
     logout,
     expireSession,
     refreshSession,
+    simulateRole,
   }
 }

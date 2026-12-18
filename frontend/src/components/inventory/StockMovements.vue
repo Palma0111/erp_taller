@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import { RouterLink } from 'vue-router'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
+import ModuleLink from '@/components/ui/ModuleLink.vue'
 import { useRequest } from '@/composables/useRequest'
 import { listStockMovements } from '@/services/products'
 import { formatDateTime, formatMoney, formatQuantity, orDash } from '@/utils/format'
@@ -85,13 +85,13 @@ function signed(quantity: string): string {
             </td>
             <td class="text-data text-end text-nowrap">{{ formatQuantity(movement.stock_after) }}</td>
             <td class="d-none d-md-table-cell">
-              <RouterLink
+              <ModuleLink
                 v-if="movement.work_order"
                 :to="{ name: 'work-order-detail', params: { id: movement.work_order.id } }"
                 class="text-data"
               >
                 {{ movement.work_order.folio }}
-              </RouterLink>
+              </ModuleLink>
               <span v-else>{{ orDash(movement.reason) }}</span>
               <span v-if="movement.unit_cost !== null" class="d-block movement-cost text-data">
                 {{ formatMoney(movement.unit_cost) }} c/u

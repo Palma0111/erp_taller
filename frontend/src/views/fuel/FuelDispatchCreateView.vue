@@ -68,7 +68,8 @@ async function save(payload: FuelDispatchPayload): Promise<void> {
           <strong>Despacho registrado:</strong>{{ ' ' }}
           <span class="text-data">{{ formatGallons(saved.dispatch.gallons) }} gal</span> a
           <span class="text-data">{{ saved.dispatch.fleet_vehicle.plate }}</span
-          >, <span class="text-data">{{ formatFuelMoney(saved.dispatch.total) }}</span
+          ><template v-if="saved.dispatch.total !== null"
+            >, <span class="text-data">{{ formatFuelMoney(saved.dispatch.total) }}</span></template
           >.
           <RouterLink :to="{ name: 'fuel-dispatch-detail', params: { id: saved.dispatch.id } }">
             Ver despacho

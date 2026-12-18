@@ -16,6 +16,7 @@ const beto: ManagedUser = {
   role: 'mechanic',
   role_label: 'Mecánico',
   is_active: true,
+  is_root: false,
   created_at: '2026-12-11T15:00:00+00:00',
   updated_at: '2026-12-11T15:00:00+00:00',
 }

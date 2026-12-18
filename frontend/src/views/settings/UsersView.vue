@@ -18,7 +18,8 @@ import type { ManagedUser, UserFormValues, UserPasswordPayload } from '@/types/u
 /**
  * Usuarios del sistema. No se borran: se desactivan, y la API cierra sus
  * sesiones. La propia cuenta no se desactiva ni cambia de rol aquí, y su
- * contraseña se cambia en «Mi cuenta».
+ * contraseña se cambia en «Mi cuenta». La cuenta root se ve, pero nadie la
+ * modifica aquí.
  */
 const route = useRoute()
 const router = useRouter()
@@ -269,7 +270,11 @@ async function savePassword(payload: UserPasswordPayload): Promise<void> {
               </span>
             </td>
             <td>
-              <div class="table-actions">
+              <span v-if="user.is_root" class="user-locked">
+                <AppIcon name="lock" :size="14" />
+                Protegida
+              </span>
+              <div v-else class="table-actions">
                 <button
                   type="button"
                   class="btn btn-sm btn-outline-secondary btn-icon"
@@ -467,6 +472,15 @@ async function savePassword(payload: UserPasswordPayload): Promise<void> {
   &.is-inactive {
     color: $color-steel;
   }
+}
+
+.user-locked {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $space-1;
+  color: $color-steel;
+  font-size: 0.8125rem;
 }
 
 // Un usuario desactivado se ve atenuado.

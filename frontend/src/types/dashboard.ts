@@ -1,4 +1,7 @@
-/** Indicadores del Panel, como los devuelve GET /dashboard. */
+/**
+ * Indicadores del Panel, como los devuelve GET /dashboard. Una sección es null
+ * si el rol no puede ver su módulo.
+ */
 export interface Dashboard {
   work_orders: {
     received: number
@@ -6,16 +9,16 @@ export interface Dashboard {
     completed: number
     /** Con fecha prometida vencida y sin entregar ni cancelar. */
     overdue: number
-  }
+  } | null
   delivered_this_month: {
     /** Mes en curso en la hora del taller: "2026-12". */
     month: string
     count: number
-    /** Monto con 2 decimales, como texto: "1234.50". */
-    total: string
-  }
+    /** Monto con 2 decimales, como texto: "1234.50". null: el rol no lo ve. */
+    total: string | null
+  } | null
   /** Productos activos en su mínimo o por debajo. */
-  low_stock_products: number
+  low_stock_products: number | null
   fuel: {
     /** Tanques activos en su mínimo o por debajo; un mínimo de 0 no avisa. */
     low_stock_tanks: number
@@ -34,6 +37,6 @@ export interface Dashboard {
       status: 'ok' | 'failed' | 'stale' | 'never'
       last_run_at: string | null
     }
-  }
+  } | null
   timezone: string
 }

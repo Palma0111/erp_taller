@@ -234,4 +234,39 @@ class DashboardApiTest extends TestCase
 
         $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.timezone', self::TIMEZONE);
     }
+
+    /**
+     * Rol => secciones que ve, y si ve el total en dinero de lo entregado.
+     *
+     * @return array<string, array{Role, list<string>, bool}>
+     */
+    public static function sectionsByRole(): array
+    {
+        $orders = ['work_orders', 'delivered_this_month'];
+
+        return [
+            'admin' => [Role::Admin, [...$orders, 'low_stock_products', 'fuel'], true],
+            'recepción' => [Role::Reception, [...$orders, 'low_stock_products'], true],
+            'mecánico' => [Role::Mechanic, $orders, false],
+            'encargado de inventario' => [Role::InventoryManager, ['low_stock_products', 'fuel'], false],
+            'despachador' => [Role::FuelDispatcher, ['fuel'], false],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $sections
+     */
+    #[DataProvider('sectionsByRole')]
+    public function test_each_role_only_gets_the_sections_of_its_modules(Role $role, array $sections, bool $seesTotal): void
+    {
+        $this->deliveredAt($this->local('2026-12-10 09:00:00'), '100.00');
+        Sanctum::actingAs(User::factory()->role($role)->create());
+
+        $data = $this->dashboard();
+
+        foreach (['work_orders', 'delivered_this_month', 'low_stock_products', 'fuel'] as $section) {
+            $this->assertSame(in_array($section, $sections, true), $data[$section] !== null, $section);
+        }
+        $this->assertSame($seesTotal ? '100.00' : null, $data['delivered_this_month']['total'] ?? null);
+    }
 }

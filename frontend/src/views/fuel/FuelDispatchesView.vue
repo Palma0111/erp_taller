@@ -16,6 +16,8 @@ const route = useRoute()
 const router = useRouter()
 
 const { data: dispatches, loading, error: loadError, run: load } = useRequest(listFuelDispatches)
+// Sin permiso para ver costos, la API los manda en null.
+const showCosts = computed(() => dispatches.value?.data.some((dispatch) => dispatch.total !== null) ?? false)
 const { data: tanks, run: loadTanks } = useRequest(listFuelTanks)
 
 // Para el filtro: también los desactivados, que pueden tener despachos.
@@ -218,7 +220,7 @@ const optionName = (option: Option) => option.name
             <th scope="col" class="d-none d-lg-table-cell">Conductor</th>
             <th scope="col" class="d-none d-xl-table-cell">Tanque</th>
             <th scope="col" class="text-end">Galones</th>
-            <th scope="col" class="d-none d-sm-table-cell text-end">Total</th>
+            <th v-if="showCosts" scope="col" class="d-none d-sm-table-cell text-end">Total</th>
             <th scope="col" class="d-none d-xl-table-cell text-end">km/gal</th>
           </tr>
         </thead>
@@ -241,7 +243,10 @@ const optionName = (option: Option) => option.name
             <td class="d-none d-lg-table-cell">{{ dispatch.driver.name }}</td>
             <td class="d-none d-xl-table-cell">{{ dispatch.tank.name }}</td>
             <td class="text-data text-end text-nowrap dispatch-value">{{ formatGallons(dispatch.gallons) }}</td>
-            <td class="d-none d-sm-table-cell text-data text-end text-nowrap dispatch-value">
+            <td
+              v-if="dispatch.total !== null"
+              class="d-none d-sm-table-cell text-data text-end text-nowrap dispatch-value"
+            >
               {{ formatFuelMoney(dispatch.total) }}
             </td>
             <td class="d-none d-xl-table-cell text-data text-end">

@@ -5,6 +5,7 @@ import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import ModuleLink from '@/components/ui/ModuleLink.vue'
 import VehicleForm from '@/components/vehicles/VehicleForm.vue'
 import VehicleWorkOrders from '@/components/workOrders/VehicleWorkOrders.vue'
 import WorkOrderForm from '@/components/workOrders/WorkOrderForm.vue'
@@ -25,7 +26,7 @@ const props = defineProps<{
 const router = useRouter()
 const toast = useToast()
 
-// Ver no pide permiso; abrir órdenes y cambiar el vehículo, sí.
+// Abrir órdenes, cambiar el vehículo y ver a su cliente piden permiso.
 const { can } = usePermissions()
 
 const { data: vehicle, error: loadError, run: load } = useRequest(getVehicle)
@@ -106,8 +107,12 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <section aria-labelledby="vehicle-title">
+    <RouterLink v-if="!can('clients.view')" :to="{ name: 'work-orders' }" class="back-link">
+      <AppIcon name="arrow-left" :size="16" />
+      Órdenes
+    </RouterLink>
     <RouterLink
-      v-if="vehicle?.client"
+      v-else-if="vehicle?.client"
       :to="{ name: 'client-detail', params: { id: vehicle.client.id } }"
       class="back-link"
     >
@@ -215,9 +220,9 @@ async function confirmDelete(): Promise<void> {
               <div class="data-list-wide">
                 <dt>Nombre</dt>
                 <dd>
-                  <RouterLink :to="{ name: 'client-detail', params: { id: vehicle.client.id } }">
+                  <ModuleLink :to="{ name: 'client-detail', params: { id: vehicle.client.id } }">
                     {{ vehicle.client.name }}
-                  </RouterLink>
+                  </ModuleLink>
                 </dd>
               </div>
               <div class="data-list-wide">

@@ -3,14 +3,30 @@
 namespace App\Modules\Auth\Enums;
 
 /**
- * Acciones que no todos los roles pueden hacer. Ver cualquier módulo no
- * pide permiso: basta con tener sesión y estar activo.
+ * Lo que no todos los roles pueden ver o hacer. Los permisos .view abren un
+ * módulo para consultarlo; los demás permiten cambiar sus datos. Un rol con
+ * una acción de un módulo necesita también su .view.
  *
  * Cada valor se registra como Gate (AppServiceProvider) y las rutas lo piden
  * con ->can(). El frontend recibe la lista en GET /auth/me.
  */
 enum Permission: string
 {
+    /** Ver la lista y la ficha de los clientes. */
+    case ClientsView = 'clients.view';
+
+    /** Ver el expediente de los vehículos y buscarlos por placa. */
+    case VehiclesView = 'vehicles.view';
+
+    /** Ver las órdenes de trabajo. */
+    case WorkOrdersView = 'work_orders.view';
+
+    /** Ver el catálogo, las existencias y sus movimientos. */
+    case ProductsView = 'products.view';
+
+    /** Ver flota, conductores, tanques, despachos y reportes de combustible. */
+    case FuelView = 'fuel.view';
+
     /** Crear, editar y dar de baja clientes. */
     case ClientsManage = 'clients.manage';
 
@@ -55,4 +71,7 @@ enum Permission: string
      * vehículos y conductores, y anular despachos.
      */
     case FuelManage = 'fuel.manage';
+
+    /** Ver lo que cuesta el combustible: costo por galón, totales y valor de la existencia. */
+    case FuelCosts = 'fuel.costs';
 }

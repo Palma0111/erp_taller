@@ -546,14 +546,40 @@ class FuelTankApiTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_every_role_can_read_the_tanks(Role $role, bool $manages, bool $stocks): void
+    public function test_only_fuel_view_reads_the_tanks(Role $role, bool $manages, bool $stocks): void
     {
         $this->actingAsRole($role);
         $tank = FuelTank::factory()->create();
 
+        $status = in_array($role, [Role::Admin, Role::InventoryManager, Role::FuelDispatcher], true) ? 200 : 403;
+
         foreach (['/api/fuel/tanks', "/api/fuel/tanks/{$tank->id}", "/api/fuel/tanks/{$tank->id}/movements"] as $uri) {
-            $this->getJson($uri)->assertOk();
+            $this->getJson($uri)->assertStatus($status);
         }
+    }
+
+    public function test_only_fuel_costs_sees_the_money_of_a_tank(): void
+    {
+        $tank = FuelTank::factory()->create(['capacity' => '1000']);
+        $entry = ['gallons' => '100', 'unit_cost' => '3.8'];
+
+        $this->actingAsRole(Role::FuelDispatcher);
+        $this->postJson("/api/fuel/tanks/{$tank->id}/entries", $entry)
+            ->assertCreated()
+            ->assertJsonPath('data.stock', '100.000')
+            ->assertJsonPath('data.average_cost', null)
+            ->assertJsonPath('data.stock_value', null);
+        $this->getJson('/api/fuel/tanks')->assertJsonPath('data.0.average_cost', null);
+        $this->getJson("/api/fuel/tanks/{$tank->id}/movements")
+            ->assertJsonPath('data.0.unit_cost', null)
+            ->assertJsonPath('data.0.total', null)
+            ->assertJsonPath('data.0.average_cost_after', null);
+
+        $this->actingAsRole(Role::InventoryManager);
+        $this->getJson("/api/fuel/tanks/{$tank->id}")
+            ->assertJsonPath('data.average_cost', '3.8000')
+            ->assertJsonPath('data.stock_value', '380.0000');
+        $this->getJson("/api/fuel/tanks/{$tank->id}/movements")->assertJsonPath('data.0.total', '380.0000');
     }
 
     public function test_the_tanks_require_a_session(): void

@@ -49,7 +49,7 @@ export interface WorkOrderItemProduct {
   unit: string
 }
 
-/** Línea de una orden: mano de obra o repuesto. */
+/** Línea de una orden: un repuesto, o mano de obra en órdenes anteriores. */
 export interface WorkOrderItem {
   id: number
   type: WorkOrderItemType

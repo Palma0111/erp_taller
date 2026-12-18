@@ -8,6 +8,8 @@ export interface ManagedUser {
   role: Role
   role_label: string
   is_active: boolean
+  /** Única cuenta root: se ve, pero la API no deja modificarla. */
+  is_root: boolean
   created_at: string
   updated_at: string
 }

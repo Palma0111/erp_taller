@@ -374,13 +374,46 @@ class FuelDispatchApiTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_every_role_can_read_the_dispatches(Role $role, bool $dispatches, bool $voids): void
+    public function test_only_fuel_view_reads_the_dispatches(Role $role, bool $dispatches, bool $voids): void
     {
         $id = $this->createDispatch();
         $this->actingAsRole($role);
 
-        $this->getJson('/api/fuel/dispatches')->assertOk();
-        $this->getJson("/api/fuel/dispatches/{$id}")->assertOk();
+        $status = in_array($role, [Role::Admin, Role::InventoryManager, Role::FuelDispatcher], true) ? 200 : 403;
+
+        $this->getJson('/api/fuel/dispatches')->assertStatus($status);
+        $this->getJson("/api/fuel/dispatches/{$id}")->assertStatus($status);
+    }
+
+    #[DataProvider('roles')]
+    public function test_only_fuel_costs_sees_the_money_of_a_dispatch(Role $role): void
+    {
+        $id = $this->createDispatch();
+        $this->actingAsRole($role);
+        if (in_array($role, [Role::Reception, Role::Mechanic], true)) {
+            $this->getJson("/api/fuel/dispatches/{$id}")->assertForbidden();
+
+            return;
+        }
+
+        $sees = in_array($role, [Role::Admin, Role::InventoryManager], true);
+        $detail = $this->getJson("/api/fuel/dispatches/{$id}")->assertOk()->json('data');
+        $listed = $this->getJson('/api/fuel/dispatches')->assertOk()->json('data.0');
+
+        foreach ([$detail, $listed] as $dispatch) {
+            $this->assertSame($sees, $dispatch['unit_cost'] !== null);
+            $this->assertSame($sees, $dispatch['total'] !== null);
+        }
+    }
+
+    public function test_the_dispatcher_does_not_get_the_cost_of_a_new_dispatch(): void
+    {
+        $this->actingAsRole(Role::FuelDispatcher);
+
+        $this->postJson('/api/fuel/dispatches', $this->body())
+            ->assertCreated()
+            ->assertJsonPath('data.unit_cost', null)
+            ->assertJsonPath('data.total', null);
     }
 
     public function test_the_dispatches_require_a_session(): void

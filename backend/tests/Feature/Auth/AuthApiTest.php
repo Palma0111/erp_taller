@@ -57,6 +57,11 @@ class AuthApiTest extends TestCase
                     'role' => 'admin',
                     'role_label' => 'Administrador',
                     'permissions' => [
+                        'clients.view',
+                        'vehicles.view',
+                        'work_orders.view',
+                        'products.view',
+                        'fuel.view',
                         'clients.manage',
                         'vehicles.manage',
                         'work_orders.manage',
@@ -71,6 +76,7 @@ class AuthApiTest extends TestCase
                         'fuel.dispatch',
                         'fuel.stock',
                         'fuel.manage',
+                        'fuel.costs',
                     ],
                 ],
             ]);
@@ -190,6 +196,11 @@ class AuthApiTest extends TestCase
                     'role' => 'admin',
                     'role_label' => 'Administrador',
                     'permissions' => [
+                        'clients.view',
+                        'vehicles.view',
+                        'work_orders.view',
+                        'products.view',
+                        'fuel.view',
                         'clients.manage',
                         'vehicles.manage',
                         'work_orders.manage',
@@ -204,6 +215,7 @@ class AuthApiTest extends TestCase
                         'fuel.dispatch',
                         'fuel.stock',
                         'fuel.manage',
+                        'fuel.costs',
                     ],
                 ],
             ]);

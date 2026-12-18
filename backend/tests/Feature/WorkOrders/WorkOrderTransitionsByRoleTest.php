@@ -33,10 +33,6 @@ class WorkOrderTransitionsByRoleTest extends TestCase
             'mecánico, recibida' => [Role::Mechanic, 'received', ['in_progress']],
             'mecánico, en proceso' => [Role::Mechanic, 'in_progress', ['completed']],
             'mecánico, terminada' => [Role::Mechanic, 'completed', []],
-            'inventario, recibida' => [Role::InventoryManager, 'received', []],
-            'inventario, en proceso' => [Role::InventoryManager, 'in_progress', []],
-            'despachador, recibida' => [Role::FuelDispatcher, 'received', []],
-            'despachador, en proceso' => [Role::FuelDispatcher, 'in_progress', []],
         ];
     }
 

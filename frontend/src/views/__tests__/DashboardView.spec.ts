@@ -12,7 +12,9 @@ vi.mock('@/services/dashboard', () => ({
 
 const getDashboardMock = vi.mocked(getDashboard)
 
-function fuel(overrides: Partial<Dashboard['fuel']> = {}): Dashboard['fuel'] {
+type Fuel = NonNullable<Dashboard['fuel']>
+
+function fuel(overrides: Partial<Fuel> = {}): Fuel {
   return {
     low_stock_tanks: 0,
     this_month: {
@@ -181,6 +183,36 @@ describe('DashboardView', () => {
 
       expect((await setup()).find('[data-testid="fleet-sync-notice"]').exists()).toBe(false)
     })
+  })
+
+  it('sin las secciones que el rol no ve, no muestra sus tarjetas ni títulos', async () => {
+    getDashboardMock.mockResolvedValue(
+      dashboard({ work_orders: null, delivered_this_month: null, low_stock_products: null }),
+    )
+    const wrapper = await setup()
+
+    expect(wrapper.findAll('[data-card]').map((c) => c.attributes('data-card'))).toEqual([
+      'low-stock-tanks',
+      'fuel-month',
+      'out-of-range',
+    ])
+    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual(['Combustible'])
+  })
+
+  it('sin el total en dinero, muestra solo la cantidad de entregadas', async () => {
+    getDashboardMock.mockResolvedValue(
+      dashboard({
+        delivered_this_month: { month: '2026-12', count: 5, total: null },
+        low_stock_products: null,
+        fuel: null,
+      }),
+    )
+    const wrapper = await setup()
+
+    expect(card(wrapper, 'delivered').get('.dashboard-value').text()).toBe('5')
+    expect(card(wrapper, 'delivered').text()).not.toContain('Suma de sus totales')
+    expect(wrapper.find('[data-card="low-stock"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Combustible')
   })
 
   it('si falla, muestra el error y deja reintentar', async () => {

@@ -110,6 +110,47 @@ class RolePermissionsTest extends TestCase
     }
 
     /**
+     * Ruta de consulta => roles que la ven. Con un id que no existe, el
+     * permitido recibe 404.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function reads(): array
+    {
+        $id = self::MISSING_ID;
+        $desk = [self::ADMIN, self::RECEPTION];
+        $workshop = [...$desk, self::MECHANIC];
+        $stock = [...$desk, self::INVENTORY];
+        $fuel = [self::ADMIN, self::INVENTORY, self::FUEL];
+        $period = '?from=2026-12-01&to=2026-12-10';
+
+        return [
+            '/api/clients' => $desk,
+            "/api/clients/{$id}" => $desk,
+            '/api/vehicles' => $workshop,
+            "/api/vehicles/{$id}" => $workshop,
+            '/api/vehicles/search?plate=P000000' => $workshop,
+            '/api/work-orders' => $workshop,
+            "/api/work-orders/{$id}" => $workshop,
+            '/api/products' => $stock,
+            "/api/products/{$id}" => $stock,
+            "/api/products/{$id}/movements" => $stock,
+            '/api/fleet/vehicles' => $fuel,
+            "/api/fleet/vehicles/{$id}" => $fuel,
+            '/api/fleet/drivers' => $fuel,
+            '/api/fleet/sync-runs' => $fuel,
+            '/api/fuel/tanks' => $fuel,
+            "/api/fuel/tanks/{$id}" => $fuel,
+            "/api/fuel/tanks/{$id}/movements" => $fuel,
+            '/api/fuel/dispatches' => $fuel,
+            "/api/fuel/dispatches/{$id}" => $fuel,
+            "/api/fuel/reports/consumption{$period}" => $fuel,
+            "/api/fuel/reports/efficiency{$period}" => $fuel,
+            "/api/fuel/reports/reconciliation{$period}" => $fuel,
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string}>
      */
     public static function roles(): iterable
@@ -120,12 +161,18 @@ class RolePermissionsTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_every_role_can_read_every_module(string $role): void
+    public function test_each_role_can_only_read_its_modules(string $role): void
     {
         Sanctum::actingAs(User::factory()->role(Role::from($role))->create());
 
-        foreach (['/api/clients', '/api/vehicles', '/api/work-orders', '/api/products'] as $uri) {
-            $this->getJson($uri)->assertOk();
+        foreach (self::reads() as $uri => $roles) {
+            $status = $this->getJson($uri)->status();
+
+            if (in_array($role, $roles, true)) {
+                $this->assertContains($status, [200, 404], "{$role} debe ver {$uri}");
+            } else {
+                $this->assertSame(403, $status, "{$role} no debe ver {$uri}");
+            }
         }
     }
 }

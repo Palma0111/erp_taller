@@ -104,10 +104,10 @@ export interface FuelTank {
   free_capacity: string
   /** La existencia está en el mínimo o por debajo. */
   low_stock: boolean
-  /** Costo promedio por galón. */
-  average_cost: string
+  /** Costo promedio por galón. null, como todo el dinero: el rol no ve costos. */
+  average_cost: string | null
   /** Lo que vale la existencia al costo promedio. */
-  stock_value: string
+  stock_value: string | null
   /** Ya tiene movimientos: su combustible no se puede cambiar. */
   fuel_type_locked: boolean
   is_active: boolean
@@ -152,11 +152,11 @@ export interface FuelMovement {
   type_label: string
   /** Con signo: negativa si salió combustible. */
   quantity: string
-  unit_cost: string
+  unit_cost: string | null
   /** Con signo, como la cantidad. */
-  total: string
+  total: string | null
   stock_after: string
-  average_cost_after: string
+  average_cost_after: string | null
   supplier: string | null
   invoice_number: string | null
   reason: string | null
@@ -174,8 +174,6 @@ export interface FuelDispatchPayload {
   fuel_tank_id: number | null
   gallons: string
   odometer: string
-  meter_start: string | null
-  meter_end: string | null
 }
 
 /** Aviso que no impide guardar el despacho, como un rendimiento fuera de rango. */
@@ -202,8 +200,8 @@ export interface FuelDispatch {
   km_per_gallon: string | null
   meter_start: string | null
   meter_end: string | null
-  unit_cost: string
-  total: string
+  unit_cost: string | null
+  total: string | null
   source: 'manual' | 'pump'
   source_label: string
   external_ref: string | null
@@ -229,7 +227,7 @@ export type FuelConsumptionGroup = 'vehicle' | 'driver'
 interface FuelConsumptionAmounts {
   dispatches: number
   gallons: string
-  total: string
+  total: string | null
 }
 
 type FuelReportVehicle = FuelDispatch['fleet_vehicle']

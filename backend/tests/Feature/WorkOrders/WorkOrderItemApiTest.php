@@ -79,6 +79,7 @@ class WorkOrderItemApiTest extends TestCase
     {
         yield 'sin tipo' => [['type' => null], 'type'];
         yield 'tipo inexistente' => [['type' => 'service'], 'type'];
+        yield 'mano de obra' => [['type' => 'labor'], 'type'];
         yield 'sin descripción' => [['description' => ''], 'description'];
         yield 'descripción demasiado larga' => [['description' => str_repeat('a', 256)], 'description'];
         yield 'sin cantidad' => [['quantity' => null], 'quantity'];
@@ -157,6 +158,20 @@ class WorkOrderItemApiTest extends TestCase
             ->assertJsonPath('data.items.0.type', 'part')
             ->assertJsonPath('data.items.0.description', 'Filtro de aceite')
             ->assertJsonPath('data.total', '15.00');
+    }
+
+    public function test_an_old_labor_line_can_still_be_edited_but_a_part_does_not_become_labor(): void
+    {
+        $order = WorkOrder::factory()->create();
+        $labor = WorkOrderItem::factory()->labor()->for($order)->create();
+        $part = WorkOrderItem::factory()->part()->for($order)->create();
+        $payload = $this->payload(['type' => 'labor', 'unit_price' => '20.00']);
+
+        $this->putJson("/api/work-orders/{$order->id}/items/{$labor->id}", $payload)
+            ->assertOk()
+            ->assertJsonPath('data.items.0.type', 'labor')
+            ->assertJsonPath('data.items.0.unit_price', '20.00');
+        $this->assertValidationError($this->putJson("/api/work-orders/{$order->id}/items/{$part->id}", $payload), 'type');
     }
 
     public function test_update_validates_the_full_item(): void

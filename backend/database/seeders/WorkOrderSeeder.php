@@ -90,7 +90,6 @@ class WorkOrderSeeder extends Seeder
                 ]);
 
             if ($status !== WorkOrderStatus::Cancelled) {
-                WorkOrderItem::factory()->labor()->for($order)->create();
                 WorkOrderItem::factory()->part()->count(($order->id % 3) + 1)->for($order)->create();
             }
         }

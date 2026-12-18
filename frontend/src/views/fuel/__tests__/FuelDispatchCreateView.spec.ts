@@ -1,10 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { driver, fleetVehicle, fuelDispatch, fuelTank } from '@/components/fuel/__tests__/fixtures'
+import { driver, fleetVehicle, fuelDispatch, fuelMovement, fuelTank } from '@/components/fuel/__tests__/fixtures'
 import { page } from '@/components/inventory/__tests__/fixtures'
 import { ApiError } from '@/services/apiError'
-import { createFuelDispatch, listDrivers, listFleetVehicles, listFuelTanks } from '@/services/fuel'
+import { createFuelDispatch, listDrivers, listFleetVehicles, listFuelMovements, listFuelTanks } from '@/services/fuel'
 import type { FleetVehicle } from '@/types/fuel'
 import FuelDispatchCreateView from '../FuelDispatchCreateView.vue'
 
@@ -12,12 +12,14 @@ vi.mock('@/services/fuel', () => ({
   listFuelTanks: vi.fn(),
   listFleetVehicles: vi.fn(),
   listDrivers: vi.fn(),
+  listFuelMovements: vi.fn(),
   createFuelDispatch: vi.fn(),
 }))
 
 const tanksMock = vi.mocked(listFuelTanks)
 const vehiclesMock = vi.mocked(listFleetVehicles)
 const driversMock = vi.mocked(listDrivers)
+const movementsMock = vi.mocked(listFuelMovements)
 const createMock = vi.mocked(createFuelDispatch)
 
 async function setup() {
@@ -39,15 +41,13 @@ type Wrapper = Awaited<ReturnType<typeof setup>>
 
 /** Campos en el orden en que se llenan. */
 function fields(wrapper: Wrapper) {
-  const [plate, driverInput, gallons, odometer, meterStart, meterEnd] = wrapper.findAll('input')
+  const [plate, driverInput, gallons, odometer] = wrapper.findAll('input')
   return {
     plate: plate!,
     driver: driverInput!,
     tank: wrapper.get('select'),
     gallons: gallons!,
     odometer: odometer!,
-    meterStart: meterStart!,
-    meterEnd: meterEnd!,
   }
 }
 
@@ -68,6 +68,7 @@ describe('FuelDispatchCreateView', () => {
     vi.resetAllMocks()
     document.body.innerHTML = ''
     driversMock.mockResolvedValue(page([]))
+    movementsMock.mockResolvedValue(page([]))
     tanksMock.mockResolvedValue(
       page([
         fuelTank(1, { name: 'Regular', fuel_type: 'regular', fuel_type_label: 'Regular' }),
@@ -124,6 +125,21 @@ describe('FuelDispatchCreateView', () => {
     expect(wrapper.get('[data-testid="estimate"]').text()).toBe('')
   })
 
+  it('sin permiso para ver costos, no muestra el estimado ni el total guardado', async () => {
+    tanksMock.mockResolvedValue(page([fuelTank(3, { average_cost: null, stock_value: null })]))
+    createMock.mockResolvedValue({ dispatch: fuelDispatch(7, { unit_cost: null, total: null }), warnings: [] })
+    const wrapper = await setup()
+    await choosePlate(wrapper, fleetVehicle(1))
+    await fields(wrapper).gallons.setValue('15.5')
+
+    expect(wrapper.get('[data-testid="estimate"]').text()).toBe('')
+    expect(wrapper.text()).not.toContain('por galón')
+
+    await fields(wrapper).odometer.setValue('184500')
+    await submit(wrapper)
+    expect(wrapper.get('[data-testid="saved"]').text()).not.toContain('$')
+  })
+
   it('guarda, muestra el aviso de rendimiento y queda listo para el siguiente', async () => {
     createMock.mockResolvedValue({
       dispatch: fuelDispatch(7),
@@ -141,8 +157,6 @@ describe('FuelDispatchCreateView', () => {
       fuel_tank_id: 3,
       gallons: '15.5',
       odometer: '184500',
-      meter_start: null,
-      meter_end: null,
     })
     const saved = wrapper.get('[data-testid="saved"]')
     expect(saved.text()).toContain('15.500 gal')
@@ -154,7 +168,7 @@ describe('FuelDispatchCreateView', () => {
     expect(tanksMock).toHaveBeenCalledTimes(2)
   })
 
-  it('permite cambiar el conductor y enviar las lecturas del medidor', async () => {
+  it('permite cambiar el conductor', async () => {
     createMock.mockResolvedValue({ dispatch: fuelDispatch(7), warnings: [] })
     const wrapper = await setup()
     await choosePlate(wrapper, fleetVehicle(1))
@@ -165,13 +179,9 @@ describe('FuelDispatchCreateView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('El asignado es Carlos Alberto Rivas.')
 
-    await fields(wrapper).meterStart.setValue('100')
-    await fields(wrapper).meterEnd.setValue('115.5')
     await submit(wrapper)
 
-    expect(createMock).toHaveBeenCalledWith(
-      expect.objectContaining({ driver_id: 5, meter_start: '100', meter_end: '115.5' }),
-    )
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ driver_id: 5 }))
   })
 
   it.each([
@@ -179,8 +189,6 @@ describe('FuelDispatchCreateView', () => {
     ['driver_id', 1],
     ['gallons', 2],
     ['odometer', 3],
-    ['meter_start', 4],
-    ['meter_end', 5],
   ])('muestra el error de %s en su campo y conserva lo escrito', async (field, index) => {
     createMock.mockRejectedValue(
       new ApiError(422, 'VALIDATION_ERROR', 'Datos no válidos.', [{ field, message: `Error de ${field}` }]),
@@ -193,6 +201,61 @@ describe('FuelDispatchCreateView', () => {
     expect(wrapper.text()).toContain(`Error de ${field}`)
     expect(fields(wrapper).gallons.element.value).toBe('15.5')
     expect(document.activeElement).toBe(wrapper.findAll('input')[index]!.element)
+  })
+
+  it('muestra el último movimiento del tanque elegido y lo cambia con el tanque', async () => {
+    movementsMock.mockImplementation(async (tankId) =>
+      page(
+        tankId === 3
+          ? [fuelMovement(9, { type: 'dispatch', type_label: 'Despacho', quantity: '-19.750', stock_after: '480.250' })]
+          : [],
+      ),
+    )
+    const wrapper = await setup()
+    expect(wrapper.find('[data-testid="last-movement"]').exists()).toBe(false)
+
+    await choosePlate(wrapper, fleetVehicle(1))
+
+    expect(movementsMock).toHaveBeenLastCalledWith(3, { perPage: 1 })
+    const last = wrapper.get('[data-testid="last-movement"]')
+    expect(last.text()).toContain('Despacho')
+    expect(last.text()).toContain('−19.750')
+    expect(last.text()).toContain('480.250')
+    expect(last.text()).toContain('Ana Gómez')
+
+    await fields(wrapper).tank.setValue(2)
+    await flushPromises()
+
+    expect(last.text()).toContain('Todavía no hay movimientos.')
+    expect(last.text()).not.toContain('480.250')
+  })
+
+  it('si el último movimiento no carga, se puede reintentar y despachar', async () => {
+    movementsMock.mockRejectedValueOnce(new ApiError(500, 'SERVER_ERROR', 'Error.'))
+    createMock.mockResolvedValue({ dispatch: fuelDispatch(7), warnings: [] })
+    const wrapper = await setup()
+    await choosePlate(wrapper, fleetVehicle(1))
+    const last = wrapper.get('[data-testid="last-movement"]')
+    expect(last.text()).toContain('No se pudo cargar.')
+
+    movementsMock.mockResolvedValue(page([fuelMovement(1)]))
+    await last.get('button').trigger('click')
+    await flushPromises()
+    expect(last.text()).toContain('+1,500.000')
+
+    await submit(wrapper)
+    expect(createMock).toHaveBeenCalledOnce()
+  })
+
+  it('al fallar un despacho vuelve a pedir el último movimiento', async () => {
+    createMock.mockRejectedValue(new ApiError(409, 'FUEL_STOCK', 'No alcanza.'))
+    const wrapper = await setup()
+    await choosePlate(wrapper, fleetVehicle(1))
+    tanksMock.mockResolvedValue(page([fuelTank(3, { name: 'Diésel lleno', stock: '5.000' })]))
+
+    await submit(wrapper)
+
+    expect(movementsMock).toHaveBeenCalledTimes(2)
   })
 
   it('un tanque desactivado se marca en el campo del tanque', async () => {
