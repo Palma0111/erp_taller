@@ -3,13 +3,10 @@ export type Role = 'admin' | 'reception' | 'mechanic' | 'inventory_manager' | 'f
 
 /** Permisos que puede traer la sesión. La matriz por rol vive en la API. */
 export type Permission =
-  | 'clients.view'
-  | 'vehicles.view'
+  | 'fleet.view'
   | 'work_orders.view'
   | 'products.view'
   | 'fuel.view'
-  | 'clients.manage'
-  | 'vehicles.manage'
   | 'work_orders.manage'
   | 'work_orders.diagnose'
   | 'work_orders.progress'

@@ -68,7 +68,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
       <RoleSimulator @changed="viewKey++" />
 
-      <div v-if="can('vehicles.view')" class="app-toolbar">
+      <div v-if="can('fleet.view')" class="app-toolbar">
         <PlateSearch />
       </div>
 

@@ -46,12 +46,6 @@ class RolePermissionsTest extends TestCase
         $stock = [self::ADMIN, self::INVENTORY];
 
         return [
-            'crear cliente' => ['POST', '/api/clients', 422, $desk, []],
-            'editar cliente' => ['PUT', "/api/clients/{$id}", 422, $desk, []],
-            'dar de baja cliente' => ['DELETE', "/api/clients/{$id}", 404, $desk, []],
-            'crear vehículo' => ['POST', '/api/vehicles', 422, $desk, []],
-            'editar vehículo' => ['PUT', "/api/vehicles/{$id}", 422, $desk, []],
-            'dar de baja vehículo' => ['DELETE', "/api/vehicles/{$id}", 404, $desk, []],
             'abrir orden' => ['POST', '/api/work-orders', 422, $desk, []],
             'editar orden' => ['PUT', "/api/work-orders/{$id}", 422, $workshop, []],
             'iniciar orden' => ['POST', "/api/work-orders/{$id}/status", 404, $workshop, ['status' => 'in_progress']],
@@ -122,23 +116,21 @@ class RolePermissionsTest extends TestCase
         $workshop = [...$desk, self::MECHANIC];
         $stock = [...$desk, self::INVENTORY];
         $fuel = [self::ADMIN, self::INVENTORY, self::FUEL];
+        $everyone = [self::ADMIN, self::RECEPTION, self::MECHANIC, self::INVENTORY, self::FUEL];
         $period = '?from=2026-12-01&to=2026-12-10';
 
         return [
-            '/api/clients' => $desk,
-            "/api/clients/{$id}" => $desk,
-            '/api/vehicles' => $workshop,
-            "/api/vehicles/{$id}" => $workshop,
-            '/api/vehicles/search?plate=P000000' => $workshop,
             '/api/work-orders' => $workshop,
             "/api/work-orders/{$id}" => $workshop,
             '/api/products' => $stock,
             "/api/products/{$id}" => $stock,
             "/api/products/{$id}/movements" => $stock,
-            '/api/fleet/vehicles' => $fuel,
-            "/api/fleet/vehicles/{$id}" => $fuel,
-            '/api/fleet/drivers' => $fuel,
-            '/api/fleet/sync-runs' => $fuel,
+            '/api/fleet/vehicles' => $everyone,
+            '/api/fleet/vehicles/search?plate=P000000' => $everyone,
+            "/api/fleet/vehicles/{$id}" => $everyone,
+            "/api/fleet/vehicles/{$id}/workshop" => $workshop,
+            '/api/fleet/drivers' => $everyone,
+            '/api/fleet/sync-runs' => $everyone,
             '/api/fuel/tanks' => $fuel,
             "/api/fuel/tanks/{$id}" => $fuel,
             "/api/fuel/tanks/{$id}/movements" => $fuel,

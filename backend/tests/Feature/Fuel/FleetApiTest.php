@@ -10,7 +10,6 @@ use App\Modules\Fuel\Models\Driver;
 use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\Fuel\Services\FleetSyncService;
 use App\Modules\Fuel\Support\FleetMockStore;
-use App\Modules\Vehicles\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
@@ -113,22 +112,57 @@ class FleetApiTest extends TestCase
 
     // --- GET /api/fleet/vehicles/{id} ---------------------------------------
 
-    public function test_show_returns_the_vehicle_with_its_driver_and_workshop_record(): void
+    public function test_show_returns_the_vehicle_with_its_current_driver(): void
     {
-        $workshop = Vehicle::factory()->create(['plate' => 'P512330']);
         $driver = Driver::factory()->inactive()->create(['external_id' => 'CD-0003', 'name' => 'Carlos Rivas']);
         $vehicle = FleetVehicle::factory()->create([
             'plate' => 'P512330',
             'driver_external_id' => 'CD-0003',
             'driver_id' => $driver->id,
-            'vehicle_id' => $workshop->id,
         ]);
 
         $this->getJson("/api/fleet/vehicles/{$vehicle->id}")
             ->assertOk()
-            ->assertJsonStructure(['data' => [...self::VEHICLE_JSON_STRUCTURE, 'driver', 'workshop_vehicle']])
-            ->assertJsonPath('data.driver', ['id' => $driver->id, 'external_id' => 'CD-0003', 'name' => 'Carlos Rivas', 'is_active' => false])
-            ->assertJsonPath('data.workshop_vehicle', ['id' => $workshop->id, 'plate' => 'P512330']);
+            ->assertJsonStructure(['data' => [...self::VEHICLE_JSON_STRUCTURE, 'driver']])
+            ->assertJsonMissingPath('data.workshop_vehicle')
+            ->assertJsonPath('data.driver', ['id' => $driver->id, 'external_id' => 'CD-0003', 'name' => 'Carlos Rivas', 'is_active' => false]);
+    }
+
+    // --- GET /api/fleet/vehicles/search?plate= ------------------------------
+
+    public function test_search_finds_the_vehicle_by_its_exact_plate_written_any_way(): void
+    {
+        $vehicle = FleetVehicle::factory()->create(['plate' => 'P512330']);
+        FleetVehicle::factory()->create(['plate' => 'P5123300']);
+
+        $this->getJson('/api/fleet/vehicles/search?plate=p-512 330')
+            ->assertOk()
+            ->assertJsonPath('data.id', $vehicle->id)
+            ->assertJsonPath('data.plate', 'P512330');
+    }
+
+    public function test_search_prefers_the_active_vehicle_when_the_plate_repeats(): void
+    {
+        FleetVehicle::factory()->inactive()->create(['plate' => 'P512330']);
+        $active = FleetVehicle::factory()->create(['plate' => 'P512330']);
+
+        $this->getJson('/api/fleet/vehicles/search?plate=P512330')
+            ->assertOk()
+            ->assertJsonPath('data.id', $active->id);
+    }
+
+    public function test_search_without_a_match_returns_not_found(): void
+    {
+        $this->getJson('/api/fleet/vehicles/search?plate=P000001')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'FLEET_VEHICLE_NOT_FOUND');
+    }
+
+    public function test_search_requires_a_valid_plate(): void
+    {
+        $this->getJson('/api/fleet/vehicles/search?plate=P*1')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.0.field', 'plate');
     }
 
     public function test_the_tank_capacity_is_the_provider_one_or_else_the_local_one(): void
@@ -374,15 +408,14 @@ class FleetApiTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_only_fuel_view_reads_the_fleet(Role $role, bool $allowed): void
+    public function test_every_role_reads_the_fleet(Role $role, bool $allowed): void
     {
+        // La flota es el módulo de todos: el taller le abre órdenes y combustible le despacha.
         $this->actingAsRole($role);
-        $vehicle = FleetVehicle::factory()->create();
+        $vehicle = FleetVehicle::factory()->create(['plate' => 'P512330']);
 
-        $status = in_array($role, [Role::Admin, Role::InventoryManager, Role::FuelDispatcher], true) ? 200 : 403;
-
-        foreach (['/api/fleet/vehicles', "/api/fleet/vehicles/{$vehicle->id}", '/api/fleet/drivers', '/api/fleet/sync-runs'] as $uri) {
-            $this->getJson($uri)->assertStatus($status);
+        foreach (['/api/fleet/vehicles', '/api/fleet/vehicles/search?plate=P512330', "/api/fleet/vehicles/{$vehicle->id}", '/api/fleet/drivers', '/api/fleet/sync-runs'] as $uri) {
+            $this->getJson($uri)->assertOk();
         }
     }
 

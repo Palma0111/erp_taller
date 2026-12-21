@@ -5,7 +5,6 @@ use App\Modules\Auth\Http\Controllers\AccountController;
 use App\Modules\Auth\Http\Controllers\AuthController;
 use App\Modules\Auth\Http\Controllers\SimulatedRoleController;
 use App\Modules\Auth\Http\Controllers\UserController;
-use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Dashboard\Http\Controllers\DashboardController;
 use App\Modules\Fuel\Http\Controllers\DriverController;
 use App\Modules\Fuel\Http\Controllers\FleetSyncController;
@@ -17,7 +16,7 @@ use App\Modules\Fuel\Http\Controllers\FuelTankStockController;
 use App\Modules\Inventory\Http\Controllers\ProductController;
 use App\Modules\Inventory\Http\Controllers\ProductStockController;
 use App\Modules\Settings\Http\Controllers\WorkshopSettingsController;
-use App\Modules\Vehicles\Http\Controllers\VehicleController;
+use App\Modules\WorkOrders\Http\Controllers\FleetVehicleWorkshopController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderController;
 use App\Modules\WorkOrders\Http\Controllers\WorkOrderItemController;
 use Illuminate\Support\Facades\Route;
@@ -92,38 +91,6 @@ Route::middleware(['auth:sanctum', 'active', 'simulated-role'])->group(function 
     });
 
     /*
-    | Módulo de clientes
-    */
-    Route::middleware('can:'.Permission::ClientsView->value)->group(function () {
-        Route::apiResource('clients', ClientController::class)
-            ->except('update')
-            ->middlewareFor(['store', 'destroy'], 'can:'.Permission::ClientsManage->value)
-            ->whereNumber('client');
-        Route::put('clients/{client}', [ClientController::class, 'update'])
-            ->can(Permission::ClientsManage->value)
-            ->whereNumber('client')
-            ->name('clients.update');
-    });
-
-    /*
-    | Módulo de vehículos
-    | La búsqueda se registra antes que el recurso para que "search" no se
-    | interprete como un id.
-    */
-    Route::middleware('can:'.Permission::VehiclesView->value)->group(function () {
-        Route::get('vehicles/search', [VehicleController::class, 'search'])
-            ->name('vehicles.search');
-        Route::apiResource('vehicles', VehicleController::class)
-            ->except('update')
-            ->middlewareFor(['store', 'destroy'], 'can:'.Permission::VehiclesManage->value)
-            ->whereNumber('vehicle');
-        Route::put('vehicles/{vehicle}', [VehicleController::class, 'update'])
-            ->can(Permission::VehiclesManage->value)
-            ->whereNumber('vehicle')
-            ->name('vehicles.update');
-    });
-
-    /*
     | Módulo de órdenes de trabajo
     | No hay DELETE: las órdenes se cancelan con un cambio de estado.
     | Editar pide al menos el permiso de diagnóstico: quien solo tiene ese
@@ -151,6 +118,12 @@ Route::middleware(['auth:sanctum', 'active', 'simulated-role'])->group(function 
             });
         });
 
+    // La ficha de un vehículo de la flota pregunta aquí si se le puede abrir una orden.
+    Route::get('fleet/vehicles/{fleetVehicle}/workshop', [FleetVehicleWorkshopController::class, 'show'])
+        ->middleware('can:'.Permission::WorkOrdersView->value)
+        ->whereNumber('fleetVehicle')
+        ->name('fleet.vehicles.workshop');
+
     /*
     | Módulo de inventario
     | No hay DELETE: un producto se desactiva con PUT. La existencia y el costo
@@ -176,13 +149,15 @@ Route::middleware(['auth:sanctum', 'active', 'simulated-role'])->group(function 
         });
 
     /*
-    | Flota y conductores del combustible: copias del proveedor de la flota.
-    | No se crean ni se borran aquí; los trae la sincronización. El PATCH de un
-    | vehículo es la excepción a «solo PUT»: cambia únicamente los datos propios
-    | del ERP que se envían, porque los demás son del proveedor.
+    | Flota y conductores: copias del proveedor de la flota, los vehículos que
+    | atiende el taller y a los que se despacha combustible. No se crean ni se
+    | borran aquí; los trae la sincronización. El PATCH de un vehículo es la
+    | excepción a «solo PUT»: cambia únicamente los datos propios del ERP que
+    | se envían, porque los demás son del proveedor. La búsqueda por placa va
+    | antes que {fleetVehicle}, aunque este solo acepta dígitos.
     */
     Route::prefix('fleet')->name('fleet.')->whereNumber('fleetVehicle')
-        ->middleware('can:'.Permission::FuelView->value)
+        ->middleware('can:'.Permission::FleetView->value)
         ->group(function () {
             Route::post('sync', [FleetSyncController::class, 'store'])
                 ->can(Permission::FuelManage->value)
@@ -190,6 +165,7 @@ Route::middleware(['auth:sanctum', 'active', 'simulated-role'])->group(function 
             Route::get('sync-runs', [FleetSyncController::class, 'index'])->name('sync-runs.index');
 
             Route::get('vehicles', [FleetVehicleController::class, 'index'])->name('vehicles.index');
+            Route::get('vehicles/search', [FleetVehicleController::class, 'search'])->name('vehicles.search');
             Route::get('vehicles/{fleetVehicle}', [FleetVehicleController::class, 'show'])->name('vehicles.show');
             Route::patch('vehicles/{fleetVehicle}', [FleetVehicleController::class, 'update'])
                 ->can(Permission::FuelManage->value)

@@ -11,7 +11,7 @@ async function visit(user: User | null, path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/clientes', name: 'clients', component: Empty },
+      { path: '/flota', name: 'fleet', component: Empty },
       {
         path: '/configuracion',
         name: 'settings',
@@ -50,6 +50,6 @@ describe('guardia: permisos por ruta', () => {
   })
 
   it('las rutas sin permiso declarado las ve cualquier rol', async () => {
-    expect((await visit(userWithRole('mechanic'), '/clientes')).name).toBe('clients')
+    expect((await visit(userWithRole('mechanic'), '/flota')).name).toBe('fleet')
   })
 })

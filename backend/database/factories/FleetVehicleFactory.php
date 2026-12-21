@@ -34,7 +34,6 @@ class FleetVehicleFactory extends Factory
             'driver_id' => null,
             'local_tank_capacity' => null,
             'expected_km_per_gallon' => null,
-            'vehicle_id' => null,
             'content_hash' => hash('sha256', fake()->uuid()),
             'synced_at' => now(),
             'is_active' => true,

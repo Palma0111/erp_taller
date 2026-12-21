@@ -21,7 +21,7 @@ enum Role: string
     {
         return match ($this) {
             self::Admin => 'Todo el sistema, incluidos los datos del taller y los usuarios.',
-            self::Reception => 'Clientes, vehículos y órdenes: las abre, les agrega líneas, las entrega y las cancela. Consulta el inventario.',
+            self::Reception => 'Órdenes de la flota: las abre, les agrega líneas, las entrega y las cancela. Consulta el inventario.',
             self::Mechanic => 'Diagnostica las órdenes y las inicia y termina.',
             self::InventoryManager => 'Productos y existencias: entradas y ajustes por conteo; también entradas y ajustes de los tanques de combustible.',
             self::FuelDispatcher => 'Despacha combustible a los vehículos de la flota y registra las entradas y ajustes de los tanques.',
@@ -47,13 +47,10 @@ enum Role: string
         return match ($this) {
             self::Admin => Permission::cases(),
             self::Reception => [
-                Permission::ClientsView,
-                Permission::VehiclesView,
+                Permission::FleetView,
                 Permission::WorkOrdersView,
                 // Busca productos al agregar líneas a una orden.
                 Permission::ProductsView,
-                Permission::ClientsManage,
-                Permission::VehiclesManage,
                 Permission::WorkOrdersManage,
                 Permission::WorkOrdersDiagnose,
                 Permission::WorkOrdersProgress,
@@ -61,14 +58,16 @@ enum Role: string
                 Permission::WorkOrdersItems,
             ],
             self::Mechanic => [
-                // El expediente del vehículo trae su historial de órdenes.
-                Permission::VehiclesView,
+                // La ficha del vehículo trae su historial de órdenes.
+                Permission::FleetView,
                 Permission::WorkOrdersView,
                 Permission::WorkOrdersDiagnose,
                 Permission::WorkOrdersProgress,
             ],
             self::InventoryManager => [
                 Permission::ProductsView,
+                // Los reportes de combustible son por vehículo y por conductor.
+                Permission::FleetView,
                 Permission::FuelView,
                 Permission::ProductsManage,
                 Permission::StockManage,
@@ -76,6 +75,8 @@ enum Role: string
                 Permission::FuelCosts,
             ],
             self::FuelDispatcher => [
+                // Elige el vehículo y el conductor de cada despacho.
+                Permission::FleetView,
                 Permission::FuelView,
                 Permission::FuelDispatch,
                 Permission::FuelStock,

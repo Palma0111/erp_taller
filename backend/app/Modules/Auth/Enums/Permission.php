@@ -12,11 +12,11 @@ namespace App\Modules\Auth\Enums;
  */
 enum Permission: string
 {
-    /** Ver la lista y la ficha de los clientes. */
-    case ClientsView = 'clients.view';
-
-    /** Ver el expediente de los vehículos y buscarlos por placa. */
-    case VehiclesView = 'vehicles.view';
+    /**
+     * Ver la flota, sus conductores y las sincronizaciones, y buscar un
+     * vehículo por placa. La flota viene de la API: nadie la crea ni la borra.
+     */
+    case FleetView = 'fleet.view';
 
     /** Ver las órdenes de trabajo. */
     case WorkOrdersView = 'work_orders.view';
@@ -24,14 +24,8 @@ enum Permission: string
     /** Ver el catálogo, las existencias y sus movimientos. */
     case ProductsView = 'products.view';
 
-    /** Ver flota, conductores, tanques, despachos y reportes de combustible. */
+    /** Ver tanques, despachos y reportes de combustible. */
     case FuelView = 'fuel.view';
-
-    /** Crear, editar y dar de baja clientes. */
-    case ClientsManage = 'clients.manage';
-
-    /** Crear, editar y dar de baja vehículos. */
-    case VehiclesManage = 'vehicles.manage';
 
     /** Abrir órdenes y editar todos sus datos. */
     case WorkOrdersManage = 'work_orders.manage';

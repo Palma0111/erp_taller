@@ -48,7 +48,7 @@ class SimulatedRoleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.role', 'mechanic')
             ->assertJsonPath('data.role_label', 'Mecánico')
-            ->assertJsonPath('data.permissions', ['vehicles.view', 'work_orders.view', 'work_orders.diagnose', 'work_orders.progress'])
+            ->assertJsonPath('data.permissions', ['fleet.view', 'work_orders.view', 'work_orders.diagnose', 'work_orders.progress'])
             ->assertJsonPath('data.simulation.active', true)
             ->assertJsonPath('data.simulation.own_role_label', 'Root');
 
@@ -56,13 +56,13 @@ class SimulatedRoleTest extends TestCase
         $this->actingAs($this->root->fresh());
         $this->getJson('/api/auth/me')->assertJsonPath('data.role', 'mechanic');
         $this->getJson('/api/users')->assertForbidden();
-        $this->postJson('/api/clients', [])->assertForbidden();
-        $this->getJson('/api/clients')->assertForbidden();
+        $this->postJson('/api/work-orders', [])->assertForbidden();
+        $this->getJson('/api/products')->assertForbidden();
         $this->getJson('/api/work-orders')->assertOk();
 
         // Se cambia de un rol simulado a otro sin pasar por el propio.
         $this->putJson('/api/auth/simulated-role', ['role' => 'reception'])->assertOk();
-        $this->postJson('/api/clients', [])->assertUnprocessable();
+        $this->postJson('/api/work-orders', [])->assertUnprocessable();
 
         $this->deleteJson('/api/auth/simulated-role')
             ->assertOk()

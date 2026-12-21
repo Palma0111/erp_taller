@@ -25,12 +25,12 @@ export type NavigationItem = AvailableNavigationItem | UpcomingNavigationItem
 export const navigationItems: readonly NavigationItem[] = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'available', routeName: 'dashboard' },
   {
-    id: 'clients',
-    label: 'Clientes',
-    icon: 'users',
+    id: 'fleet',
+    label: 'Flota',
+    icon: 'truck',
     status: 'available',
-    routeName: 'clients',
-    permission: 'clients.view',
+    routeName: 'fleet',
+    permission: 'fleet.view',
   },
   {
     id: 'orders',
@@ -53,7 +53,7 @@ export const navigationItems: readonly NavigationItem[] = [
     label: 'Combustible',
     icon: 'fuel',
     status: 'available',
-    routeName: 'fuel-fleet',
+    routeName: 'fuel-tanks',
     permission: 'fuel.view',
   },
   {

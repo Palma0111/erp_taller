@@ -16,16 +16,16 @@ async function mountAs(role: Role, name: string) {
 
 describe('ModuleLink', () => {
   it('enlaza si el rol puede abrir la ruta', async () => {
-    const wrapper = await mountAs('reception', 'client-detail')
+    const wrapper = await mountAs('reception', 'work-order-detail')
 
-    expect(wrapper.get('a').attributes('href')).toBe('/clientes/7')
+    expect(wrapper.get('a').attributes('href')).toBe('/ordenes/7')
   })
 
   it.each<[Role, string]>([
-    ['mechanic', 'client-detail'],
     ['mechanic', 'product-detail'],
     ['inventory_manager', 'work-order-detail'],
-    ['fuel_dispatcher', 'vehicle-record'],
+    ['fuel_dispatcher', 'work-order-detail'],
+    ['reception', 'fuel-tank-detail'],
   ])('%s ve %s como texto', async (role, name) => {
     const wrapper = await mountAs(role, name)
 

@@ -3,11 +3,12 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { toApiError } from '@/services/apiError'
-import { findVehicleByPlate } from '@/services/vehicles'
+import { findFleetVehicleByPlate } from '@/services/fuel'
 
 /**
- * Búsqueda rápida por placa: lleva directo al expediente del vehículo.
- * La API normaliza la placa, así que acepta minúsculas, espacios y guiones.
+ * Búsqueda rápida por placa: lleva directo a la ficha del vehículo de la
+ * flota. La API normaliza la placa, así que acepta minúsculas, espacios y
+ * guiones.
  */
 const router = useRouter()
 const plate = ref('')
@@ -26,9 +27,9 @@ async function search(): Promise<void> {
   message.value = null
 
   try {
-    const vehicle = await findVehicleByPlate(query)
+    const vehicle = await findFleetVehicleByPlate(query)
     plate.value = ''
-    await router.push({ name: 'vehicle-record', params: { id: vehicle.id } })
+    await router.push({ name: 'fleet-vehicle-detail', params: { id: vehicle.id } })
   } catch (caught) {
     const error = toApiError(caught)
     message.value = error.isNotFound

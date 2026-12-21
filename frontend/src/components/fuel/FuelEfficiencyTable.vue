@@ -24,7 +24,7 @@ defineProps<{
     <tbody>
       <tr v-for="row in report.rows" :key="row.vehicle.id">
         <td>
-          <RouterLink :to="{ name: 'fuel-fleet-detail', params: { id: row.vehicle.id } }" class="text-data">
+          <RouterLink :to="{ name: 'fleet-vehicle-detail', params: { id: row.vehicle.id } }" class="text-data">
             {{ row.vehicle.plate }}
           </RouterLink>
         </td>

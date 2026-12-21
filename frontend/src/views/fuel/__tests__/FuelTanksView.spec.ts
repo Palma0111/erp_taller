@@ -30,9 +30,6 @@ function testRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/combustible/flota', name: 'fuel-fleet', component: stub },
-      { path: '/combustible/conductores', name: 'fuel-drivers', component: stub },
-      { path: '/combustible/sincronizaciones', name: 'fuel-sync-runs', component: stub },
       { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
       { path: '/combustible/reportes', name: 'fuel-reports', component: stub },
@@ -147,22 +144,14 @@ describe('FuelTanksView', () => {
 })
 
 describe('FuelView', () => {
-  it.each([
-    ['/combustible/flota', true],
-    ['/combustible/sincronizaciones', true],
-    ['/combustible/tanques', false],
-    ['/combustible/despachos', false],
-    ['/combustible/reportes', false],
-  ])('%s muestra la barra de sincronización: %s', async (url, visible) => {
+  it('tiene tanques, despachos y reportes; la flota está en su propio módulo', async () => {
     const router = testRouter()
-    await router.push(url)
+    await router.push('/combustible/tanques')
 
-    const wrapper = mount(FuelView, {
-      global: { plugins: [router], stubs: { FleetSyncStatus: { template: '<div class="sync-stub" />' } } },
-    })
+    const wrapper = mount(FuelView, { global: { plugins: [router] } })
 
-    expect(wrapper.find('.sync-stub').exists()).toBe(visible)
-    expect(wrapper.get('nav').text()).toContain('Tanques')
+    expect(wrapper.findAll('nav a').map((tab) => tab.text())).toEqual(['Tanques', 'Despachos', 'Reportes'])
+    expect(wrapper.text()).not.toContain('Sincronizar')
   })
 
   it.each<[Role, boolean]>([

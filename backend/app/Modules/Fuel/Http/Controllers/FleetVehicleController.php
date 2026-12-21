@@ -4,6 +4,7 @@ namespace App\Modules\Fuel\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Fuel\Http\Requests\ListFleetVehiclesRequest;
+use App\Modules\Fuel\Http\Requests\SearchFleetVehicleRequest;
 use App\Modules\Fuel\Http\Requests\UpdateFleetVehicleRequest;
 use App\Modules\Fuel\Http\Resources\FleetVehicleResource;
 use App\Modules\Fuel\Services\FleetService;
@@ -25,6 +26,11 @@ class FleetVehicleController extends Controller
             $request->includeInactive(),
             $request->fuelType(),
         ));
+    }
+
+    public function search(SearchFleetVehicleRequest $request): FleetVehicleResource
+    {
+        return FleetVehicleResource::make($this->fleet->findVehicleByPlate($request->plate()));
     }
 
     public function show(int $fleetVehicle): FleetVehicleResource

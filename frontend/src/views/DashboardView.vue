@@ -147,7 +147,7 @@ const monthLabel = computed(() => {
       <AppAlert v-if="syncNotice" variant="warning" class="dashboard-notice" data-testid="fleet-sync-notice">
         {{ syncNotice }}
         {{ ' ' }}
-        <RouterLink :to="{ name: 'fuel-sync-runs' }" class="alert-link">Ver sincronizaciones</RouterLink>
+        <RouterLink :to="{ name: 'fleet-sync-runs' }" class="alert-link">Ver sincronizaciones</RouterLink>
       </AppAlert>
 
       <h2 v-if="orderCards.length" class="dashboard-group">Órdenes en el taller</h2>

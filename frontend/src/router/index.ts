@@ -2,14 +2,13 @@ import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vu
 import { useAuth } from '@/composables/useAuth'
 import AppLayout from '@/layouts/AppLayout.vue'
 import AccountView from '@/views/AccountView.vue'
-import ClientDetailView from '@/views/ClientDetailView.vue'
-import ClientsView from '@/views/ClientsView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import ForbiddenView from '@/views/ForbiddenView.vue'
-import DriversView from '@/views/fuel/DriversView.vue'
-import FleetSyncRunsView from '@/views/fuel/FleetSyncRunsView.vue'
-import FleetVehicleDetailView from '@/views/fuel/FleetVehicleDetailView.vue'
-import FleetView from '@/views/fuel/FleetView.vue'
+import DriversView from '@/views/fleet/DriversView.vue'
+import FleetSectionView from '@/views/fleet/FleetSectionView.vue'
+import FleetSyncRunsView from '@/views/fleet/FleetSyncRunsView.vue'
+import FleetVehicleDetailView from '@/views/fleet/FleetVehicleDetailView.vue'
+import FleetView from '@/views/fleet/FleetView.vue'
 import FuelDispatchCreateView from '@/views/fuel/FuelDispatchCreateView.vue'
 import FuelDispatchDetailView from '@/views/fuel/FuelDispatchDetailView.vue'
 import FuelDispatchesView from '@/views/fuel/FuelDispatchesView.vue'
@@ -23,7 +22,6 @@ import ProductsView from '@/views/ProductsView.vue'
 import SettingsView from '@/views/settings/SettingsView.vue'
 import UsersView from '@/views/settings/UsersView.vue'
 import WorkshopSettingsView from '@/views/settings/WorkshopSettingsView.vue'
-import VehicleRecordView from '@/views/VehicleRecordView.vue'
 import WorkOrderDetailView from '@/views/WorkOrderDetailView.vue'
 import WorkOrdersView from '@/views/WorkOrdersView.vue'
 import { createAuthGuard, FORBIDDEN_ROUTE } from './guards'
@@ -53,24 +51,37 @@ const router = createRouter({
           meta: { title: 'Panel', module: 'dashboard' },
         },
         {
-          path: 'clientes',
-          name: 'clients',
-          component: ClientsView,
-          meta: { title: 'Clientes', module: 'clients', permission: 'clients.view' },
+          // Las pestañas heredan el permiso de ver; cada acción pide el suyo.
+          path: 'flota',
+          component: FleetSectionView,
+          meta: { module: 'fleet', permission: 'fleet.view' },
+          children: [
+            {
+              path: '',
+              name: 'fleet',
+              component: FleetView,
+              meta: { title: 'Flota' },
+            },
+            {
+              path: 'conductores',
+              name: 'fleet-drivers',
+              component: DriversView,
+              meta: { title: 'Conductores' },
+            },
+            {
+              path: 'sincronizaciones',
+              name: 'fleet-sync-runs',
+              component: FleetSyncRunsView,
+              meta: { title: 'Sincronizaciones de la flota' },
+            },
+          ],
         },
         {
-          path: 'clientes/:id(\\d+)',
-          name: 'client-detail',
-          component: ClientDetailView,
+          path: 'flota/:id(\\d+)',
+          name: 'fleet-vehicle-detail',
+          component: FleetVehicleDetailView,
           props: idProp,
-          meta: { title: 'Cliente', module: 'clients', permission: 'clients.view' },
-        },
-        {
-          path: 'vehiculos/:id(\\d+)',
-          name: 'vehicle-record',
-          component: VehicleRecordView,
-          props: idProp,
-          meta: { title: 'Expediente del vehículo', module: 'clients', permission: 'vehicles.view' },
+          meta: { title: 'Vehículo de la flota', module: 'fleet', permission: 'fleet.view' },
         },
         {
           path: 'ordenes',
@@ -104,19 +115,7 @@ const router = createRouter({
           component: FuelView,
           meta: { module: 'fuel', permission: 'fuel.view' },
           children: [
-            { path: '', redirect: { name: 'fuel-fleet' } },
-            {
-              path: 'flota',
-              name: 'fuel-fleet',
-              component: FleetView,
-              meta: { title: 'Flota' },
-            },
-            {
-              path: 'conductores',
-              name: 'fuel-drivers',
-              component: DriversView,
-              meta: { title: 'Conductores' },
-            },
+            { path: '', redirect: { name: 'fuel-tanks' } },
             {
               path: 'tanques',
               name: 'fuel-tanks',
@@ -135,20 +134,7 @@ const router = createRouter({
               component: FuelReportsView,
               meta: { title: 'Reportes de combustible' },
             },
-            {
-              path: 'sincronizaciones',
-              name: 'fuel-sync-runs',
-              component: FleetSyncRunsView,
-              meta: { title: 'Sincronizaciones de la flota' },
-            },
           ],
-        },
-        {
-          path: 'combustible/flota/:id(\\d+)',
-          name: 'fuel-fleet-detail',
-          component: FleetVehicleDetailView,
-          props: idProp,
-          meta: { title: 'Vehículo de la flota', module: 'fuel', permission: 'fuel.view' },
         },
         {
           path: 'combustible/despachar',

@@ -4,13 +4,10 @@ import * as authService from '@/services/auth'
 import type { Permission, Role, User } from '@/types/auth'
 
 const ALL_PERMISSIONS: readonly Permission[] = [
-  'clients.view',
-  'vehicles.view',
+  'fleet.view',
   'work_orders.view',
   'products.view',
   'fuel.view',
-  'clients.manage',
-  'vehicles.manage',
   'work_orders.manage',
   'work_orders.diagnose',
   'work_orders.progress',
@@ -34,21 +31,26 @@ const ALL_PERMISSIONS: readonly Permission[] = [
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
   admin: ALL_PERMISSIONS,
   reception: [
-    'clients.view',
-    'vehicles.view',
+    'fleet.view',
     'work_orders.view',
     'products.view',
-    'clients.manage',
-    'vehicles.manage',
     'work_orders.manage',
     'work_orders.diagnose',
     'work_orders.progress',
     'work_orders.close',
     'work_orders.items',
   ],
-  mechanic: ['vehicles.view', 'work_orders.view', 'work_orders.diagnose', 'work_orders.progress'],
-  inventory_manager: ['products.view', 'fuel.view', 'products.manage', 'stock.manage', 'fuel.stock', 'fuel.costs'],
-  fuel_dispatcher: ['fuel.view', 'fuel.dispatch', 'fuel.stock'],
+  mechanic: ['fleet.view', 'work_orders.view', 'work_orders.diagnose', 'work_orders.progress'],
+  inventory_manager: [
+    'products.view',
+    'fleet.view',
+    'fuel.view',
+    'products.manage',
+    'stock.manage',
+    'fuel.stock',
+    'fuel.costs',
+  ],
+  fuel_dispatcher: ['fleet.view', 'fuel.view', 'fuel.dispatch', 'fuel.stock'],
 }
 
 const LABELS: Record<Role, string> = {

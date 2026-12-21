@@ -19,8 +19,8 @@ const emit = defineEmits<{
   navigate: []
 }>()
 
-// El módulo activo sale de la ruta: el detalle de un cliente o el
-// expediente de un vehículo siguen marcando Clientes.
+// El módulo activo sale de la ruta: la ficha de un vehículo sigue marcando
+// Flota, y despachar sigue marcando Combustible.
 const route = useRoute()
 const { can } = usePermissions()
 

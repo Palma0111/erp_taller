@@ -1,6 +1,7 @@
 import { http } from './http'
 import type { Paginated, Resource } from '@/types/api'
 import type {
+  FleetVehicleWorkshop,
   WorkOrder,
   WorkOrderItemPayload,
   WorkOrderPayload,
@@ -11,6 +12,7 @@ import type {
 
 export interface WorkOrderFilters {
   status?: WorkOrderStatus
+  /** Vehículo de la flota. */
   vehicleId?: number
   page?: number
   /** Solo las atrasadas: fecha prometida vencida, sin entregar ni cancelar. */
@@ -22,12 +24,18 @@ export async function listWorkOrders(filters: WorkOrderFilters = {}): Promise<Pa
   const { data } = await http.get<Paginated<WorkOrderSummary>>('/work-orders', {
     params: {
       status: filters.status,
-      vehicle_id: filters.vehicleId,
+      fleet_vehicle_id: filters.vehicleId,
       overdue: filters.overdue ? 1 : undefined,
       page: filters.page ?? 1,
     },
   })
   return data
+}
+
+/** Si al vehículo de la flota se le puede abrir una orden, y desde qué kilometraje. */
+export async function getFleetVehicleWorkshop(fleetVehicleId: number): Promise<FleetVehicleWorkshop> {
+  const { data } = await http.get<Resource<FleetVehicleWorkshop>>(`/fleet/vehicles/${fleetVehicleId}/workshop`)
+  return data.data
 }
 
 export async function getWorkOrder(id: number): Promise<WorkOrder> {

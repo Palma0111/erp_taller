@@ -56,7 +56,7 @@ async function testRouter(url: string) {
     routes: [
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
       { path: '/combustible/despachos/:id', name: 'fuel-dispatch-detail', component: stub },
-      { path: '/combustible/flota/:id', name: 'fuel-fleet-detail', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
       { path: '/combustible/tanques/:id', name: 'fuel-tank-detail', component: stub },
     ],
   })

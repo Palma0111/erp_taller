@@ -45,8 +45,6 @@ export interface FleetVehicle {
   tank_capacity: string | null
   tank_capacity_source: 'provider' | 'local' | null
   expected_km_per_gallon: string | null
-  /** Expediente del taller con la misma placa; solo en el detalle. */
-  workshop_vehicle?: { id: number; plate: string } | null
   is_active: boolean
   synced_at: string | null
   created_at: string

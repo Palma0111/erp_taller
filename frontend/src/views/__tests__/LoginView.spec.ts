@@ -32,9 +32,9 @@ async function setup(url = '/login') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', redirect: '/clientes' },
-      { path: '/clientes', name: 'clients', component: Empty },
-      { path: '/clientes/:id', name: 'client-detail', component: Empty },
+      { path: '/', redirect: '/flota' },
+      { path: '/flota', name: 'fleet', component: Empty },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: Empty },
       { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
     ],
   })
@@ -61,7 +61,7 @@ describe('LoginView', () => {
   })
 
   it('inicia sesión y vuelve a la ruta pedida', async () => {
-    const context = await setup('/login?redirect=/clientes/3')
+    const context = await setup('/login?redirect=/flota/3')
     context.service.login.mockResolvedValue(ana)
     const wrapper = mountLogin(context)
 
@@ -72,17 +72,17 @@ describe('LoginView', () => {
       email: 'ana@taller.test',
       password: 'clave-segura-1',
     })
-    expect(context.router.currentRoute.value.fullPath).toBe('/clientes/3')
+    expect(context.router.currentRoute.value.fullPath).toBe('/flota/3')
   })
 
-  it('sin ruta pedida, entra a Clientes', async () => {
+  it('sin ruta pedida, entra a Flota', async () => {
     const context = await setup('/login')
     context.service.login.mockResolvedValue(ana)
     const wrapper = mountLogin(context)
 
     await fill(wrapper, 'ana@taller.test', 'clave-segura-1')
 
-    expect(context.router.currentRoute.value.fullPath).toBe('/clientes')
+    expect(context.router.currentRoute.value.fullPath).toBe('/flota')
   })
 
   it('muestra en español que las credenciales no coinciden y borra la contraseña', async () => {
@@ -124,7 +124,7 @@ describe('LoginView', () => {
   })
 
   it('avisa que la sesión expiró cuando se llega por un 401', async () => {
-    const context = await setup('/login?redirect=/clientes')
+    const context = await setup('/login?redirect=/flota')
     context.auth.expireSession()
     const wrapper = mountLogin(context)
 

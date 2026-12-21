@@ -3,8 +3,8 @@
 namespace App\Modules\Fuel\Models;
 
 use App\Modules\Fuel\Enums\FuelType;
-use App\Modules\Vehicles\Models\Vehicle;
-use App\Modules\Vehicles\Support\PlateNormalizer;
+use App\Modules\WorkOrders\Models\WorkOrder;
+use App\Shared\Support\PlateNormalizer;
 use Database\Factories\FleetVehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Vehículo de la flota copiado del proveedor.
@@ -53,13 +54,13 @@ class FleetVehicle extends Model
     }
 
     /**
-     * Expediente del taller con la misma placa.
+     * Órdenes de trabajo del taller sobre este vehículo.
      *
-     * @return BelongsTo<Vehicle, $this>
+     * @return HasMany<WorkOrder, $this>
      */
-    public function workshopVehicle(): BelongsTo
+    public function workOrders(): HasMany
     {
-        return $this->belongsTo(Vehicle::class, 'vehicle_id');
+        return $this->hasMany(WorkOrder::class);
     }
 
     /** Capacidad del tanque que vale: la del proveedor y, si no la trae, la propia. */
@@ -79,7 +80,7 @@ class FleetVehicle extends Model
     }
 
     /**
-     * La placa se guarda normalizada, igual que en vehicles.
+     * La placa se guarda normalizada (PlateNormalizer).
      *
      * @return Attribute<string, string>
      */

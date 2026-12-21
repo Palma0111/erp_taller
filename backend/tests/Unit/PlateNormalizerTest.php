@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Modules\Vehicles\Support\PlateNormalizer;
+use App\Shared\Support\PlateNormalizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

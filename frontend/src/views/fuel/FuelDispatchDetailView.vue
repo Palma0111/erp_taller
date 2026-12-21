@@ -109,7 +109,7 @@ async function confirmVoid(): Promise<void> {
             <dt>Vehículo</dt>
             <dd>
               <RouterLink
-                :to="{ name: 'fuel-fleet-detail', params: { id: dispatch.fleet_vehicle.id } }"
+                :to="{ name: 'fleet-vehicle-detail', params: { id: dispatch.fleet_vehicle.id } }"
                 class="text-data"
               >
                 {{ dispatch.fleet_vehicle.plate }}

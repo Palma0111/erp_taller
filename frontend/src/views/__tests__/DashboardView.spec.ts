@@ -51,7 +51,7 @@ async function setup() {
       { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
       { path: '/combustible/reportes', name: 'fuel-reports', component: stub },
-      { path: '/combustible/sincronizaciones', name: 'fuel-sync-runs', component: stub },
+      { path: '/flota/sincronizaciones', name: 'fleet-sync-runs', component: stub },
     ],
   })
   await router.push('/')
@@ -175,7 +175,7 @@ describe('DashboardView', () => {
       const notice = (await setup()).get('[data-testid="fleet-sync-notice"]')
 
       expect(notice.text()).toContain(text)
-      expect(notice.get('a').attributes('href')).toBe('/combustible/sincronizaciones')
+      expect(notice.get('a').attributes('href')).toBe('/flota/sincronizaciones')
     })
 
     it('no avisa si la flota está al día', async () => {

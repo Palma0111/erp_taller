@@ -3,7 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\User;
-use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -15,7 +15,7 @@ class WorkOrderFactory extends Factory
 {
     protected $model = WorkOrder::class;
 
-    /** Problemas típicos que reporta un cliente al dejar el vehículo. */
+    /** Problemas típicos que reporta el conductor al dejar el vehículo. */
     private const ISSUES = [
         'Ruido al frenar.',
         'Testigo de motor encendido.',
@@ -28,19 +28,19 @@ class WorkOrderFactory extends Factory
     ];
 
     /**
-     * Recibida, con el cliente actual del vehículo y un kilometraje de entrada
-     * mayor o igual al registrado.
+     * Recibida, con el conductor actual del vehículo y un kilometraje de
+     * entrada mayor o igual a su odómetro.
      *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
         return [
-            'vehicle_id' => Vehicle::factory(),
-            'client_id' => fn (array $attributes) => Vehicle::query()->findOrFail($attributes['vehicle_id'])->client_id,
+            'fleet_vehicle_id' => FleetVehicle::factory(),
+            'driver_id' => fn (array $attributes) => FleetVehicle::query()->findOrFail($attributes['fleet_vehicle_id'])->driver_id,
             'created_by' => User::factory(),
             'status' => WorkOrderStatus::Received,
-            'mileage_in' => fn (array $attributes) => Vehicle::query()->findOrFail($attributes['vehicle_id'])->mileage
+            'mileage_in' => fn (array $attributes) => (FleetVehicle::query()->findOrFail($attributes['fleet_vehicle_id'])->odometer ?? 0)
                 + fake()->numberBetween(0, 500),
             'reported_issue' => fake()->randomElement(self::ISSUES),
             'diagnosis' => null,

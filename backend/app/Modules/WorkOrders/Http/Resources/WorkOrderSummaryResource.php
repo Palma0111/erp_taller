@@ -7,8 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Orden en un listado: sin sus líneas, pero con el total. El total es texto
- * con 2 decimales ("24.99"), igual que los montos de las líneas.
+ * Orden en un listado: sin sus líneas, pero con el vehículo de la flota, el
+ * conductor que lo traía y el total. El total es texto con 2 decimales
+ * ("24.99"), igual que los montos de las líneas.
  *
  * @mixin WorkOrder
  */
@@ -24,18 +25,19 @@ class WorkOrderSummaryResource extends JsonResource
             'folio' => $this->folio(),
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
-            'vehicle_id' => $this->vehicle_id,
-            'client_id' => $this->client_id,
+            'fleet_vehicle_id' => $this->fleet_vehicle_id,
+            'driver_id' => $this->driver_id,
             'vehicle' => $this->whenLoaded('vehicle', fn () => [
                 'id' => $this->vehicle->id,
                 'plate' => $this->vehicle->plate,
                 'brand' => $this->vehicle->brand,
                 'model' => $this->vehicle->model,
             ]),
-            'client' => $this->whenLoaded('client', fn () => [
-                'id' => $this->client->id,
-                'name' => $this->client->name,
-                'phone' => $this->client->phone,
+            // El conductor al abrir la orden; null si el vehículo no tenía.
+            'driver' => $this->whenLoaded('driver', fn () => $this->driver === null ? null : [
+                'id' => $this->driver->id,
+                'name' => $this->driver->name,
+                'license_number' => $this->driver->license_number,
             ]),
             'mileage_in' => $this->mileage_in,
             'reported_issue' => $this->reported_issue,

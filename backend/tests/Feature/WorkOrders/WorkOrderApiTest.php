@@ -3,7 +3,8 @@
 namespace Tests\Feature\WorkOrders;
 
 use App\Models\User;
-use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\Fuel\Models\Driver;
+use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Models\WorkOrder;
 use App\Modules\WorkOrders\Models\WorkOrderItem;
@@ -32,9 +33,10 @@ class WorkOrderApiTest extends TestCase
     }
 
     private const SUMMARY_JSON_STRUCTURE = [
-        'id', 'folio', 'status', 'status_label', 'vehicle_id', 'client_id',
+        'id', 'folio', 'status', 'status_label', 'fleet_vehicle_id', 'driver_id',
         'vehicle' => ['id', 'plate', 'brand', 'model'],
-        'client' => ['id', 'name', 'phone'],
+        // null si el vehículo no tenía conductor al abrir la orden.
+        'driver',
         'mileage_in', 'reported_issue', 'total',
         'promised_at', 'started_at', 'completed_at', 'delivered_at', 'cancelled_at',
         'created_at', 'updated_at',
@@ -69,12 +71,12 @@ class WorkOrderApiTest extends TestCase
 
     public function test_index_filters_by_status_and_vehicle(): void
     {
-        $vehicle = Vehicle::factory()->create();
-        $wanted = WorkOrder::factory()->for($vehicle)->delivered()->create();
-        WorkOrder::factory()->for($vehicle)->create();
+        $vehicle = FleetVehicle::factory()->create();
+        $wanted = WorkOrder::factory()->for($vehicle, 'vehicle')->delivered()->create();
+        WorkOrder::factory()->for($vehicle, 'vehicle')->create();
         WorkOrder::factory()->delivered()->create();
 
-        $this->getJson("/api/work-orders?status=delivered&vehicle_id={$vehicle->id}")
+        $this->getJson("/api/work-orders?status=delivered&fleet_vehicle_id={$vehicle->id}")
             ->assertOk()
             ->assertJsonPath('meta.total', 1)
             ->assertJsonPath('data.0.id', $wanted->id)
@@ -98,7 +100,7 @@ class WorkOrderApiTest extends TestCase
     public static function invalidFilters(): iterable
     {
         yield 'estado inexistente' => ['status=paused', 'status'];
-        yield 'vehículo inexistente' => ['vehicle_id=999999', 'vehicle_id'];
+        yield 'vehículo inexistente' => ['fleet_vehicle_id=999999', 'fleet_vehicle_id'];
         yield 'per_page mayor que 100' => ['per_page=101', 'per_page'];
     }
 
@@ -112,35 +114,50 @@ class WorkOrderApiTest extends TestCase
 
     public function test_store_opens_a_received_order_for_the_session_user(): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 80_000]);
+        $driver = Driver::factory()->create(['name' => 'Carlos Rivas', 'license_number' => 'LIC-0001']);
+        $vehicle = FleetVehicle::factory()->create(['plate' => 'P512330', 'odometer' => 80_000, 'driver_id' => $driver->id]);
         $promised = now()->addDay()->setTime(17, 0);
 
         $this->postJson('/api/work-orders', [
-            'vehicle_id' => $vehicle->id,
+            'fleet_vehicle_id' => $vehicle->id,
             'mileage_in' => 80_200,
             'reported_issue' => 'Ruido al frenar.',
             'promised_at' => $promised->toIso8601String(),
-            // Se ignoran: el cliente sale del vehículo, el creador de la sesión.
-            'client_id' => 999_999,
+            // Se ignoran: el conductor sale del vehículo, el creador de la sesión.
+            'driver_id' => 999_999,
             'created_by' => 999_999,
             'status' => 'delivered',
         ])
             ->assertCreated()
             ->assertJsonStructure(['data' => self::DETAIL_JSON_STRUCTURE])
             ->assertJsonPath('data.status', 'received')
-            ->assertJsonPath('data.client_id', $vehicle->client_id)
+            ->assertJsonPath('data.vehicle.plate', 'P512330')
+            ->assertJsonPath('data.driver', ['id' => $driver->id, 'name' => 'Carlos Rivas', 'license_number' => 'LIC-0001'])
             ->assertJsonPath('data.creator.id', $this->user->id)
             ->assertJsonPath('data.mileage_in', 80_200)
             ->assertJsonPath('data.promised_at', $promised->toIso8601String())
             ->assertJsonPath('data.items', [])
             ->assertJsonPath('data.total', '0.00');
 
-        $this->assertSame(80_200, $vehicle->fresh()->mileage);
+        // El odómetro es dato de la API.
+        $this->assertSame(80_000, $vehicle->fresh()->odometer);
+    }
+
+    public function test_store_rejects_an_inactive_vehicle(): void
+    {
+        $vehicle = FleetVehicle::factory()->inactive()->create(['plate' => 'P512330']);
+
+        $this->postJson('/api/work-orders', $this->payload($vehicle))
+            ->assertConflict()
+            ->assertJsonPath('error.code', 'FLEET_VEHICLE_INACTIVE')
+            ->assertJsonPath('error.details.0.field', 'fleet_vehicle_id');
+
+        $this->assertDatabaseCount('work_orders', 0);
     }
 
     public function test_store_returns_the_folio_built_from_the_id(): void
     {
-        $response = $this->postJson('/api/work-orders', $this->payload(Vehicle::factory()->create()));
+        $response = $this->postJson('/api/work-orders', $this->payload(FleetVehicle::factory()->create()));
 
         $id = $response->json('data.id');
         $response->assertJsonPath('data.folio', sprintf('OT-%06d', $id));
@@ -148,8 +165,8 @@ class WorkOrderApiTest extends TestCase
 
     public function test_store_rejects_a_mileage_below_the_vehicle_with_the_field(): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 80_000]);
-        $message = 'El kilometraje de entrada no puede ser menor que el registrado en el vehículo (80,000 km).';
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
+        $message = 'El kilometraje de entrada no puede ser menor que el último registrado del vehículo (80,000 km).';
 
         $this->postJson('/api/work-orders', $this->payload($vehicle, ['mileage_in' => 79_000]))
             ->assertUnprocessable()
@@ -181,8 +198,8 @@ class WorkOrderApiTest extends TestCase
      */
     public static function invalidStorePayloads(): iterable
     {
-        yield 'sin vehículo' => [['vehicle_id' => null], 'vehicle_id'];
-        yield 'vehículo inexistente' => [['vehicle_id' => 999_999], 'vehicle_id'];
+        yield 'sin vehículo' => [['fleet_vehicle_id' => null], 'fleet_vehicle_id'];
+        yield 'vehículo inexistente' => [['fleet_vehicle_id' => 999_999], 'fleet_vehicle_id'];
         yield 'sin kilometraje' => [['mileage_in' => null], 'mileage_in'];
         yield 'kilometraje negativo' => [['mileage_in' => -1], 'mileage_in'];
         yield 'kilometraje decimal' => [['mileage_in' => 10.5], 'mileage_in'];
@@ -198,7 +215,7 @@ class WorkOrderApiTest extends TestCase
     #[DataProvider('invalidStorePayloads')]
     public function test_store_validates_the_payload(array $override, string $field): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 1_000]);
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 1_000]);
 
         $this->assertValidationError($this->postJson('/api/work-orders', $this->payload($vehicle, $override)), $field);
         $this->assertDatabaseCount('work_orders', 0);
@@ -206,7 +223,7 @@ class WorkOrderApiTest extends TestCase
 
     public function test_validation_messages_are_in_spanish(): void
     {
-        $vehicle = Vehicle::factory()->create();
+        $vehicle = FleetVehicle::factory()->create();
 
         $this->postJson('/api/work-orders', $this->payload($vehicle, ['mileage_in' => -1, 'promised_at' => '2020-01-01']))
             ->assertUnprocessable()
@@ -216,8 +233,31 @@ class WorkOrderApiTest extends TestCase
 
     public function test_store_accepts_today_as_promised_date(): void
     {
-        $this->postJson('/api/work-orders', $this->payload(Vehicle::factory()->create(), ['promised_at' => now()->toDateString()]))
+        $this->postJson('/api/work-orders', $this->payload(FleetVehicle::factory()->create(), ['promised_at' => now()->toDateString()]))
             ->assertCreated();
+    }
+
+    // --- GET /api/fleet/vehicles/{id}/workshop ----------------------------
+
+    public function test_workshop_status_tells_the_last_mileage_and_the_open_order(): void
+    {
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
+        $open = WorkOrder::factory()->for($vehicle, 'vehicle')->create(['mileage_in' => 80_500]);
+
+        $this->getJson("/api/fleet/vehicles/{$vehicle->id}/workshop")
+            ->assertOk()
+            ->assertExactJson(['data' => [
+                'is_active' => true,
+                'last_mileage' => 80_500,
+                'open_work_order' => ['id' => $open->id, 'folio' => $open->folio(), 'status' => 'received'],
+            ]]);
+    }
+
+    public function test_workshop_status_of_a_missing_vehicle_is_not_found(): void
+    {
+        $this->getJson('/api/fleet/vehicles/999999/workshop')
+            ->assertNotFound()
+            ->assertJsonPath('error.code', 'FLEET_VEHICLE_NOT_FOUND');
     }
 
     // --- GET /api/work-orders/{id} ----------------------------------------
@@ -430,11 +470,11 @@ class WorkOrderApiTest extends TestCase
      * @param  array<string, mixed>  $override
      * @return array<string, mixed>
      */
-    private function payload(Vehicle $vehicle, array $override = []): array
+    private function payload(FleetVehicle $vehicle, array $override = []): array
     {
         return [
-            'vehicle_id' => $vehicle->id,
-            'mileage_in' => $vehicle->mileage,
+            'fleet_vehicle_id' => $vehicle->id,
+            'mileage_in' => $vehicle->odometer ?? 0,
             'reported_issue' => 'Revisión general.',
             ...$override,
         ];

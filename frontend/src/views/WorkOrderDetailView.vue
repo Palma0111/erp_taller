@@ -5,7 +5,6 @@ import AppAlert from '@/components/ui/AppAlert.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppModal from '@/components/ui/AppModal.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import ModuleLink from '@/components/ui/ModuleLink.vue'
 import WorkOrderDetailsForm from '@/components/workOrders/WorkOrderDetailsForm.vue'
 import WorkOrderItems from '@/components/workOrders/WorkOrderItems.vue'
 import WorkOrderStatusBadge from '@/components/workOrders/WorkOrderStatusBadge.vue'
@@ -201,22 +200,25 @@ async function save(payload: WorkOrderUpdatePayload): Promise<void> {
                 <dt>Vehículo</dt>
                 <dd>
                   <RouterLink
-                    :to="{ name: 'vehicle-record', params: { id: order.vehicle.id } }"
+                    :to="{ name: 'fleet-vehicle-detail', params: { id: order.vehicle.id } }"
                     class="plate"
-                    :aria-label="`Expediente del vehículo ${order.vehicle.plate}`"
+                    :aria-label="`Ficha del vehículo ${order.vehicle.plate}`"
                   >
                     {{ order.vehicle.plate }}
                   </RouterLink>
-                  <span class="ms-2">{{ order.vehicle.brand }} {{ order.vehicle.model }}</span>
+                  <span class="ms-2">{{ [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') }}</span>
                 </dd>
               </div>
               <div class="data-list-wide">
-                <dt>Cliente</dt>
-                <dd>
-                  <ModuleLink :to="{ name: 'client-detail', params: { id: order.client.id } }">
-                    {{ order.client.name }}
-                  </ModuleLink>
-                  <span class="d-block text-data">{{ order.client.phone }}</span>
+                <dt>Conductor al recibirlo</dt>
+                <dd data-testid="order-driver">
+                  <template v-if="order.driver">
+                    {{ order.driver.name }}
+                    <span v-if="order.driver.license_number" class="d-block text-data">
+                      Licencia {{ order.driver.license_number }}
+                    </span>
+                  </template>
+                  <template v-else>Sin conductor asignado</template>
                 </dd>
               </div>
               <div>

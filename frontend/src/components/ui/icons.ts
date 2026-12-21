@@ -48,6 +48,13 @@ export const icons = {
     'M7.5 7h4v3.5h-4z',
     'M14 9h2.5l2 2v6.25a1.25 1.25 0 0 1-2.5 0V14H14',
   ],
+  // Flota: camión de carga con su cabina.
+  truck: [
+    'M2.5 5.5h11.5v11H2.5z',
+    'M14 9h4l3.5 3.5v4H14',
+    'M4.5 18.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M15 18.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+  ],
   // Sincronizar: dos flechas en círculo.
   refresh: ['M19.5 12a7.5 7.5 0 0 1-13 5.1', 'M4.5 12a7.5 7.5 0 0 1 13-5.1', 'M17.5 3v4h-4', 'M6.5 21v-4h4'],
 } as const satisfies Record<string, readonly string[]>

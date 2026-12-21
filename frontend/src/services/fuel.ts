@@ -45,9 +45,18 @@ export async function listFleetVehicles(filters: FleetVehicleFilters = {}): Prom
   return data
 }
 
-/** Con conductor y expediente del taller. */
+/** Con su conductor actual. */
 export async function getFleetVehicle(id: number): Promise<FleetVehicle> {
   const { data } = await http.get<Resource<FleetVehicle>>(`/fleet/vehicles/${id}`)
+  return data.data
+}
+
+/**
+ * Vehículo de la flota por su placa exacta; la API la normaliza, así que
+ * acepta minúsculas, espacios y guiones. Sin coincidencia responde 404.
+ */
+export async function findFleetVehicleByPlate(plate: string): Promise<FleetVehicle> {
+  const { data } = await http.get<Resource<FleetVehicle>>('/fleet/vehicles/search', { params: { plate } })
   return data.data
 }
 
