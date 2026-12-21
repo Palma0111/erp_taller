@@ -6,11 +6,13 @@ import AppPagination from '@/components/ui/AppPagination.vue'
 import SearchPicker from '@/components/ui/SearchPicker.vue'
 import { useRequest } from '@/composables/useRequest'
 import { listDrivers, listFleetVehicles, listFuelDispatches, listFuelTanks } from '@/services/fuel'
+import { READING_ISSUE_LABELS, type FuelReadingIssue } from '@/types/fuel'
 import { formatDateTime, formatFuelMoney, formatGallons, formatQuantity } from '@/utils/format'
 
 /**
  * Despachos con sus filtros en la URL
- * (?desde=2026-12-01&hasta=2026-12-15&vehiculo=3&conductor=2&tanque=1&anulados=0&pagina=2).
+ * (?desde=2026-12-01&hasta=2026-12-15&vehiculo=3&conductor=2&tanque=1&anulados=0&revisar=1&pagina=2).
+ * revisar=1: solo los vigentes con lecturas para revisar.
  */
 const route = useRoute()
 const router = useRouter()
@@ -43,11 +45,12 @@ const filters = computed(() => ({
   driverId: queryId('conductor'),
   tankId: queryId('tanque'),
   voided: route.query.anulados === '1' ? true : route.query.anulados === '0' ? false : null,
+  unusualReadings: route.query.revisar === '1',
 }))
 
 const filtered = computed(() => {
   const { page: _page, ...rest } = filters.value
-  return Object.values(rest).some((value) => value !== null)
+  return Object.values(rest).some((value) => value !== null && value !== false)
 })
 
 function reload(): void {
@@ -62,7 +65,7 @@ const loadMessage = computed(() => {
 })
 
 // Cambiar un filtro vuelve a la primera página.
-type Filter = 'desde' | 'hasta' | 'vehiculo' | 'conductor' | 'tanque' | 'anulados'
+type Filter = 'desde' | 'hasta' | 'vehiculo' | 'conductor' | 'tanque' | 'anulados' | 'revisar'
 
 function setFilter(name: Filter, value: string | number | null | undefined): void {
   router.push({ query: { ...route.query, [name]: value ? String(value) : undefined, pagina: undefined } })
@@ -124,6 +127,10 @@ async function searchDrivers(search: string): Promise<Option[]> {
 }
 
 const optionName = (option: Option) => option.name
+
+function issuesText(issues: FuelReadingIssue[]): string {
+  return issues.map((issue) => READING_ISSUE_LABELS[issue]).join('. ')
+}
 </script>
 
 <template>
@@ -196,6 +203,18 @@ const optionName = (option: Option) => option.name
           <option value="1">Solo anulados</option>
         </select>
       </div>
+      <div>
+        <label for="dispatch-readings" class="filter-label">Lecturas</label>
+        <select
+          id="dispatch-readings"
+          class="form-select form-select-sm"
+          :value="filters.unusualReadings ? '1' : ''"
+          @change="onFilterChange('revisar', $event)"
+        >
+          <option value="">Todas</option>
+          <option value="1">Para revisar</option>
+        </select>
+      </div>
     </div>
 
     <div v-if="loadError" class="panel-body">
@@ -238,6 +257,14 @@ const optionName = (option: Option) => option.name
                 {{ formatDateTime(dispatch.dispatched_at) }}
               </RouterLink>
               <span v-if="dispatch.is_voided" class="dispatch-voided-label">Anulado</span>
+              <span
+                v-else-if="dispatch.reading_issues.length"
+                class="dispatch-issues-label"
+                :title="issuesText(dispatch.reading_issues)"
+                data-testid="reading-issues"
+              >
+                Revisar: {{ issuesText(dispatch.reading_issues) }}
+              </span>
             </td>
             <td class="text-data text-nowrap">{{ dispatch.fleet_vehicle.plate }}</td>
             <td class="d-none d-lg-table-cell">{{ dispatch.driver.name }}</td>
@@ -298,6 +325,13 @@ const optionName = (option: Option) => option.name
   .dispatch-value {
     text-decoration: line-through;
   }
+}
+
+.dispatch-issues-label {
+  display: block;
+  color: $color-warning-text;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .dispatch-voided-label {

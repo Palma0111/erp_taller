@@ -76,7 +76,10 @@ class DashboardApiTest extends TestCase
                 'low_stock_products' => 0,
                 'fuel' => [
                     'low_stock_tanks' => 0,
-                    'this_month' => ['from' => '2026-12-01', 'to' => '2026-12-15', 'dispatches' => 0, 'gallons' => '0.000', 'out_of_range_vehicles' => 0],
+                    'tanks' => [],
+                    'today' => ['date' => '2026-12-15', 'dispatches' => 0, 'gallons' => '0.000', 'mine' => ['dispatches' => 0, 'gallons' => '0.000']],
+                    'this_month' => ['from' => '2026-12-01', 'to' => '2026-12-15', 'dispatches' => 0, 'gallons' => '0.000', 'out_of_range_vehicles' => 0, 'unusual_readings' => 0],
+                    'recent_dispatches' => [],
                     'fleet_sync' => ['status' => 'never', 'last_run_at' => null],
                 ],
                 'timezone' => self::TIMEZONE,

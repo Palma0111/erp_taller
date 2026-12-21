@@ -19,8 +19,9 @@ use Illuminate\Database\Eloquent\Collection;
 class FleetRepository
 {
     /**
-     * Por placa. Busca en placa (normalizada), marca, modelo e identificador
-     * externo. Sin includeInactive, solo activos.
+     * Por placa. Busca en placa (normalizada), marca, modelo, identificador
+     * externo y nombre del conductor asignado, si sigue activo: uno que ya no
+     * está en la flota no encuentra vehículos. Sin includeInactive, solo activos.
      *
      * @return LengthAwarePaginator<int, FleetVehicle>
      */
@@ -34,7 +35,8 @@ class FleetRepository
                 $query->where(function (Builder $query) use ($term, $plate): void {
                     $query->where('brand', 'like', $term)
                         ->orWhere('model', 'like', $term)
-                        ->orWhere('external_id', 'like', $term);
+                        ->orWhere('external_id', 'like', $term)
+                        ->orWhereHas('driver', fn (Builder $query) => $query->where('is_active', true)->where('name', 'like', $term));
                     if ($plate !== '') {
                         $query->orWhere('plate', 'like', $this->like($plate));
                     }

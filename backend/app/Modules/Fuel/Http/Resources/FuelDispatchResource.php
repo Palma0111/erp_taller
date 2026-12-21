@@ -12,7 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * km_per_gallon salen del despacho anterior del vehículo (vacíos en el
  * primero). voidable dice si todavía se puede anular: vigente y del día, en la
  * zona horaria del taller; el permiso lo revisa la ruta. El dinero va en null
- * para quien no tiene fuel.costs.
+ * para quien no tiene fuel.costs. reading_issues: las lecturas para revisar
+ * (FuelDispatch::readingIssues()).
  *
  * @mixin FuelDispatch
  */
@@ -48,6 +49,7 @@ class FuelDispatchResource extends JsonResource
             'km_per_gallon' => $this->km_per_gallon,
             'meter_start' => $this->meter_start,
             'meter_end' => $this->meter_end,
+            'reading_issues' => $this->readingIssues(),
             'unit_cost' => $seesCosts ? $this->unit_cost : null,
             'total' => $seesCosts ? $this->total : null,
             'source' => $this->source->value,

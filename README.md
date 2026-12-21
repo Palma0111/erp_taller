@@ -52,17 +52,19 @@ Falta decidir qué queda de Facturación ahora que no hay clientes externos; el 
   - el mecánico edita el diagnóstico y las notas de una orden; la falla y la fecha prometida se ven en solo lectura;
   - si la API niega una acción (por ejemplo, porque el administrador cambió el rol a mitad del uso), se muestra su mensaje y los botones se actualizan con los permisos nuevos;
   - una página que el rol no puede abrir muestra «Sin acceso» (`/sin-acceso`) en lugar de un error.
-- **Panel** (`/`), la página de inicio, para todos los roles, cada uno con las tarjetas de sus módulos:
+- **Panel** (`/`), la página de inicio, para todos los roles, cada uno con las tarjetas de sus módulos, y el botón «Despachar» para quien tiene `fuel.dispatch`:
   - tarjetas con las órdenes recibidas, en proceso, terminadas por entregar y atrasadas; cada una lleva a su lista filtrada;
   - las entregadas en el mes en curso y su total (el total, solo para quien entrega órdenes);
   - los repuestos bajo el mínimo, que llevan al inventario filtrado;
-  - el combustible: los tanques bajo el mínimo, los galones despachados en el mes y los vehículos con rendimiento fuera de rango; cada tarjeta lleva a su pantalla filtrada;
-  - las atrasadas, los repuestos y tanques bajo el mínimo y los vehículos fuera de rango se resaltan cuando hay alguno;
+  - el combustible: los galones despachados hoy (y cuántos registraste tú, si despachas) y en el mes, los despachos del mes con lecturas para revisar y los vehículos con rendimiento fuera de rango; cada tarjeta lleva a su pantalla filtrada;
+  - el nivel de cada tanque activo, con su barra y la marca del mínimo, y cuántos están bajo el mínimo;
+  - los últimos 5 despachos, con los anulados y los que hay que revisar marcados;
+  - las atrasadas, los repuestos y tanques bajo el mínimo, las lecturas para revisar y los vehículos fuera de rango se resaltan cuando hay alguno;
   - un aviso si la última sincronización de la flota falló, si tiene más de 3 horas o si nunca se ha hecho.
 - **Mi cuenta** (`/mi-cuenta`): ver tu nombre, correo y rol, y cambiar tu contraseña. Al cambiarla se cierran tus sesiones en otros equipos.
 - **Flota** (`/flota`), para todos los roles (`fleet.view`), en tres pestañas. Los vehículos y conductores no se capturan en el ERP: vienen de la API de la flota y se ven en solo lectura.
   - la barra de sincronización dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
-  - **Vehículos** (`/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/flota?combustible=diesel&inactivos=1`);
+  - **Vehículos** (`/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca, modelo o nombre del conductor (el asignado hoy, si sigue activo), filtrar por combustible e incluir los inactivos (todo queda en la URL: `/flota?combustible=diesel&inactivos=1`);
   - **Conductores** (`/flota/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
   - **Sincronizaciones** (`/flota/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
   - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos ni órdenes hasta que el proveedor los vuelva a enviar activos.
@@ -102,7 +104,7 @@ Falta decidir qué queda de Facturación ahora que no hay clientes externos; el 
   - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
 - **Combustible** (`/combustible`), para quien tiene `fuel.view`, en tres pestañas, con el botón «Despachar» para quien tiene `fuel.dispatch`. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2. El dinero del combustible (costo por galón, totales y valor de la existencia) solo lo ve quien tiene `fuel.costs`; el despachador no, aunque escribe el costo al registrar una entrada:
   - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan, salvo que su mínimo sea 0. Filtrar por combustible, «Solo bajo mínimo» e incluir los desactivados (queda en la URL: `/combustible/tanques?bajo_minimo=1`). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
-  - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque y anulados (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0`);
+  - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque, anulados y lecturas para revisar (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0&revisar=1`). Un despacho vigente se marca «Revisar» si el medidor de la bomba no da los galones o no sigue al despacho anterior del tanque (más de 0.100 gal, `FUEL_METER_TOLERANCE`), o si el vehículo recorrió más de 1,500 km desde su carga anterior (`FUEL_MAX_DISTANCE`); se corrige anulándolo;
   - **Reportes** (`/combustible/reportes`): consumo por vehículo o por conductor, rendimiento frente al esperado y conciliación de los tanques, en el período elegido (por defecto, el mes en curso). El reporte y las fechas quedan en la URL: `/combustible/reportes?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15`. En el de rendimiento, «Solo fuera de rango» deja los vehículos por revisar (`&fuera_de_rango=1`). «Exportar CSV» lo descarga para Excel, y cada vehículo o conductor del consumo lleva a sus despachos;
 - **Despachar** (`/combustible/despachar`), con `fuel.dispatch`, pensado para el teléfono junto a la bomba:
   - en orden: placa, conductor, tanque, galones y kilometraje. La placa y el conductor se buscan al escribir y se eligen con el dedo o con el teclado; si hay un solo resultado, se elige al pasar al campo siguiente;
@@ -116,7 +118,7 @@ Falta decidir qué queda de Facturación ahora que no hay clientes externos; el 
   - con `fuel.stock`, «Registrar entrada» con galones, costo por galón, proveedor y factura, y «Ajustar por medición» con lo medido y el motivo; antes de guardar dice la diferencia que se va a registrar;
   - con `fuel.manage`, editar sus datos, desactivarlo o reactivarlo; el combustible no se cambia si ya tiene movimientos. Desactivado no recibe entradas, ajustes ni despachos, y sus botones no aparecen;
   - ver el historial paginado de movimientos y filtrarlo por tipo: entrada, ajuste, despacho o anulación.
-- **Búsqueda rápida por placa:** está siempre visible y lleva directo a la ficha del vehículo de la flota. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
+- **Búsqueda rápida por placa o conductor:** está siempre visible, sugiere vehículos mientras se escribe, como al despachar, y elegir uno (con clic o Enter) lleva a su ficha. Incluye los inactivos. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
 - La placa se guarda en mayúsculas, sin espacios ni guiones.
@@ -606,7 +608,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/products/{id}/entries`       | Registrar una entrada con `quantity`, `unit_cost` y `note` opcional |
 | `POST`   | `/products/{id}/adjustments`   | Ajustar con un conteo físico: `counted_stock` y `reason` |
 | `GET`    | `/products/{id}/movements`     | Historial de existencias, del más reciente al más antiguo |
-| `GET`    | `/fleet/vehicles?search={texto}&fuel_type={combustible}&include_inactive=1` | Flota por placa, con su conductor; `search` busca por placa (escrita como sea), marca, modelo o identificador externo; sin `include_inactive`, solo los activos |
+| `GET`    | `/fleet/vehicles?search={texto}&fuel_type={combustible}&include_inactive=1` | Flota por placa, con su conductor; `search` busca por placa (escrita como sea), marca, modelo, identificador externo o nombre del conductor asignado, si está activo; sin `include_inactive`, solo los activos |
 | `GET`    | `/fleet/vehicles/search?plate={placa}` | Buscar un vehículo de la flota por placa, escrita como sea; si hay dos con la misma placa, el activo |
 | `GET`    | `/fleet/vehicles/{id}`         | Detalle con su conductor actual y la capacidad del tanque que vale (`tank_capacity` y `tank_capacity_source`) |
 | `GET`    | `/fleet/vehicles/{id}/workshop` | Lo que el taller sabe del vehículo: `is_active`, `last_mileage` (el último kilometraje conocido, o `null`) y `open_work_order` (`id`, `folio`, `status`, o `null`). Pide `work_orders.view` |

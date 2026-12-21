@@ -71,6 +71,7 @@ export function fuelDispatch(id: number, overrides: Partial<FuelDispatch> = {}):
     km_per_gallon: '16.13',
     meter_start: null,
     meter_end: null,
+    reading_issues: [],
     unit_cost: '3.8000',
     total: '58.9000',
     source: 'manual',

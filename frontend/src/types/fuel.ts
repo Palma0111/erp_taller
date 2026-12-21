@@ -11,6 +11,19 @@ export const FUEL_TYPE_LABELS: Record<FuelType, string> = {
   special: 'Especial',
 }
 
+/**
+ * Lectura de un despacho que conviene revisar: el medidor no da los galones,
+ * no sigue al despacho anterior del tanque, o el vehículo recorrió demasiados
+ * km desde su carga anterior. Un anulado no tiene.
+ */
+export type FuelReadingIssue = 'meter_mismatch' | 'meter_gap' | 'long_distance'
+
+export const READING_ISSUE_LABELS: Record<FuelReadingIssue, string> = {
+  meter_mismatch: 'El medidor no da los galones',
+  meter_gap: 'El medidor no sigue al despacho anterior',
+  long_distance: 'Demasiados km desde la carga anterior',
+}
+
 /** Conductor del proveedor de la flota (DriverResource). */
 export interface Driver {
   id: number
@@ -198,6 +211,7 @@ export interface FuelDispatch {
   km_per_gallon: string | null
   meter_start: string | null
   meter_end: string | null
+  reading_issues: FuelReadingIssue[]
   unit_cost: string | null
   total: string | null
   source: 'manual' | 'pump'

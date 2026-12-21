@@ -101,7 +101,7 @@ function vehicleName(vehicle: { brand: string | null; model: string | null; year
     <div class="panel-header fleet-filters">
       <form class="fleet-search" role="search" @submit.prevent="applySearch">
         <label for="fleet-search-input" class="visually-hidden">
-          Buscar vehículo por placa, marca o modelo
+          Buscar vehículo por placa, marca, modelo o conductor
         </label>
         <AppIcon name="search" :size="18" class="fleet-search-icon" />
         <input
@@ -109,7 +109,7 @@ function vehicleName(vehicle: { brand: string | null; model: string | null; year
           v-model="searchInput"
           type="search"
           class="form-control"
-          placeholder="Buscar por placa, marca o modelo"
+          placeholder="Placa, marca, modelo o conductor"
           :maxlength="SEARCH_MAX_LENGTH"
           autocomplete="off"
           @input="onSearchInput"

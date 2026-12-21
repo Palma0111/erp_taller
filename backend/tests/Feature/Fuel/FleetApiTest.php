@@ -95,6 +95,27 @@ class FleetApiTest extends TestCase
         $this->getJson('/api/fleet/vehicles?search=%25')->assertJsonPath('meta.total', 0);
     }
 
+    public function test_index_searches_by_the_current_active_driver(): void
+    {
+        $jose = Driver::factory()->create(['name' => 'José Martínez']);
+        $maria = Driver::factory()->create(['name' => 'María Hernández']);
+        $vehicle = FleetVehicle::factory()->create(['plate' => 'P100000']);
+        $vehicle->forceFill(['driver_id' => $jose->id])->save();
+        FleetVehicle::factory()->create(['plate' => 'P200000']);
+
+        $this->getJson('/api/fleet/vehicles?search='.urlencode('jose mart'))->assertJsonPath('data.*.plate', ['P100000']);
+
+        // Le asignan otro conductor: lo encuentra el nuevo y ya no el anterior.
+        $vehicle->forceFill(['driver_id' => $maria->id])->save();
+        $this->getJson('/api/fleet/vehicles?search=jose')->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/fleet/vehicles?search=maria')->assertJsonPath('data.*.plate', ['P100000']);
+
+        // Un conductor que ya no está no encuentra nada, ni incluyendo vehículos inactivos.
+        $maria->forceFill(['is_active' => false])->save();
+        $this->getJson('/api/fleet/vehicles?search=maria&include_inactive=1')->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/fleet/vehicles?search=P100000')->assertJsonPath('meta.total', 1);
+    }
+
     public function test_index_filters_by_fuel_type(): void
     {
         FleetVehicle::factory()->fuel(FuelType::Diesel)->create(['plate' => 'P100000']);

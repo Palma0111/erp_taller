@@ -25,7 +25,7 @@ import type {
 
 export interface FleetVehicleFilters {
   page?: number
-  /** Busca por placa (escrita como sea), marca, modelo o identificador externo. */
+  /** Busca por placa (escrita como sea), marca, modelo, identificador externo o conductor activo. */
   search?: string
   fuelType?: FuelType | null
   /** Incluye los inactivos; por defecto la API solo lista activos. */
@@ -48,15 +48,6 @@ export async function listFleetVehicles(filters: FleetVehicleFilters = {}): Prom
 /** Con su conductor actual. */
 export async function getFleetVehicle(id: number): Promise<FleetVehicle> {
   const { data } = await http.get<Resource<FleetVehicle>>(`/fleet/vehicles/${id}`)
-  return data.data
-}
-
-/**
- * Vehículo de la flota por su placa exacta; la API la normaliza, así que
- * acepta minúsculas, espacios y guiones. Sin coincidencia responde 404.
- */
-export async function findFleetVehicleByPlate(plate: string): Promise<FleetVehicle> {
-  const { data } = await http.get<Resource<FleetVehicle>>('/fleet/vehicles/search', { params: { plate } })
   return data.data
 }
 
@@ -182,6 +173,8 @@ export interface FuelDispatchFilters {
   tankId?: number | null
   /** true, solo anulados; false, solo vigentes; sin valor, todos. */
   voided?: boolean | null
+  /** Solo los vigentes con lecturas para revisar. */
+  unusualReadings?: boolean
 }
 
 /** Despachos, del más reciente al más antiguo. */
@@ -196,6 +189,7 @@ export async function listFuelDispatches(filters: FuelDispatchFilters = {}): Pro
       driver_id: filters.driverId ?? undefined,
       fuel_tank_id: filters.tankId ?? undefined,
       voided: filters.voided == null ? undefined : Number(filters.voided),
+      unusual_readings: filters.unusualReadings ? 1 : undefined,
     },
   })
   return data

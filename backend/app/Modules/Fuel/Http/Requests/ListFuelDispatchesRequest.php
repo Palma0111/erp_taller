@@ -6,7 +6,8 @@ use App\Shared\Http\Requests\PaginatedRequest;
 
 /**
  * Despachos: paginación y filtros por días del taller (from y to, incluidos),
- * vehículo, conductor, tanque y voided (1 solo anulados, 0 solo vigentes).
+ * vehículo, conductor, tanque, voided (1 solo anulados, 0 solo vigentes) y
+ * unusual_readings (1, solo los que tienen lecturas para revisar).
  */
 class ListFuelDispatchesRequest extends PaginatedRequest
 {
@@ -23,6 +24,7 @@ class ListFuelDispatchesRequest extends PaginatedRequest
             'driver_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'fuel_tank_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'voided' => ['sometimes', 'boolean'],
+            'unusual_readings' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -39,6 +41,7 @@ class ListFuelDispatchesRequest extends PaginatedRequest
             'driver_id' => 'conductor',
             'fuel_tank_id' => 'tanque',
             'voided' => 'anulados',
+            'unusual_readings' => 'lecturas para revisar',
         ];
     }
 
@@ -83,6 +86,11 @@ class ListFuelDispatchesRequest extends PaginatedRequest
     public function voided(): ?bool
     {
         return $this->has('voided') ? $this->boolean('voided') : null;
+    }
+
+    public function unusualReadings(): bool
+    {
+        return $this->boolean('unusual_readings');
     }
 
     private function optionalId(string $field): ?int

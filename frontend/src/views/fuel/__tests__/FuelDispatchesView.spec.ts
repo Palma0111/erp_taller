@@ -39,6 +39,7 @@ const NO_FILTERS = {
   driverId: null,
   tankId: null,
   voided: null,
+  unusualReadings: false,
 }
 
 // jsdom no implementa <dialog>.showModal().
@@ -109,10 +110,26 @@ describe('FuelDispatchesView', () => {
       driverId: 8,
       tankId: 4,
       voided: false,
+      unusualReadings: false,
     })
     expect(wrapper.get<HTMLInputElement>('#dispatch-vehicle').element.value).toBe('C123456')
     expect(wrapper.get<HTMLInputElement>('#dispatch-driver').element.value).toBe('Conductor n.º 8')
     expect(wrapper.get<HTMLSelectElement>('#dispatch-tank').element.value).toBe('4')
+  })
+
+  it('filtra los que tienen lecturas para revisar y dice por qué', async () => {
+    listMock.mockResolvedValue(page([fuelDispatch(1, { reading_issues: ['meter_mismatch'] }), fuelDispatch(2)]))
+    const { router, wrapper } = await setup('?revisar=1')
+
+    expect(listMock).toHaveBeenCalledWith({ ...NO_FILTERS, unusualReadings: true })
+    expect(wrapper.get<HTMLSelectElement>('#dispatch-readings').element.value).toBe('1')
+    const issues = wrapper.findAll('[data-testid="reading-issues"]')
+    expect(issues).toHaveLength(1)
+    expect(issues[0]!.text()).toBe('Revisar: El medidor no da los galones')
+
+    await wrapper.get('#dispatch-readings').setValue('')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   })
 
   it('ignora filtros que no son válidos', async () => {

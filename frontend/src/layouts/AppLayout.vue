@@ -105,7 +105,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   padding: $space-4;
 }
 
-// Barra fija sobre el contenido con la búsqueda rápida por placa.
+// Barra fija sobre el contenido con la búsqueda rápida de la flota.
 .app-toolbar {
   position: relative;
   z-index: 1;

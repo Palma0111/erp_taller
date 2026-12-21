@@ -5,6 +5,9 @@ namespace App\Modules\Dashboard\Services;
 use App\Models\User;
 use App\Modules\Auth\Enums\Permission;
 use App\Modules\Fuel\Enums\ConsumptionGroup;
+use App\Modules\Fuel\Models\FuelDispatch;
+use App\Modules\Fuel\Models\FuelTank;
+use App\Modules\Fuel\Repositories\FuelDispatchRepository;
 use App\Modules\Fuel\Repositories\FuelTankRepository;
 use App\Modules\Fuel\Services\FleetService;
 use App\Modules\Fuel\Services\FuelReportService;
@@ -19,14 +22,18 @@ use Carbon\CarbonImmutable;
  * Cada regla vive en su módulo, para que el Panel y las
  * listas filtradas a las que lleva cuenten lo mismo.
  *
- * Son ocho consultas fijas como máximo: no crecen con el número de órdenes ni de despachos.
+ * Son trece consultas fijas como máximo: no crecen con el número de órdenes ni de despachos.
  */
 class DashboardService
 {
+    /** Cuántos despachos recientes muestra el Panel. */
+    public const RECENT_DISPATCHES = 5;
+
     public function __construct(
         private readonly WorkOrderRepository $orders,
         private readonly ProductRepository $products,
         private readonly FuelTankRepository $tanks,
+        private readonly FuelDispatchRepository $dispatches,
         private readonly FuelReportService $fuelReports,
         private readonly FleetService $fleet,
     ) {}
@@ -41,7 +48,10 @@ class DashboardService
      *     low_stock_products: ?int,
      *     fuel: ?array{
      *         low_stock_tanks: int,
-     *         this_month: array{from: string, to: string, dispatches: int, gallons: string, out_of_range_vehicles: int},
+     *         tanks: list<array<string, mixed>>,
+     *         today: array{date: string, dispatches: int, gallons: string, mine: ?array{dispatches: int, gallons: string}},
+     *         this_month: array{from: string, to: string, dispatches: int, gallons: string, out_of_range_vehicles: int, unusual_readings: int},
+     *         recent_dispatches: list<array<string, mixed>>,
      *         fleet_sync: array{status: string, last_run_at: ?string},
      *     },
      *     timezone: string,
@@ -61,7 +71,7 @@ class DashboardService
             'low_stock_products' => $user->hasPermission(Permission::ProductsView)
                 ? $this->products->countActiveLowStock()
                 : null,
-            'fuel' => $user->hasPermission(Permission::FuelView) ? $this->fuel($now) : null,
+            'fuel' => $user->hasPermission(Permission::FuelView) ? $this->fuel($now, $user) : null,
             'timezone' => $timezone,
         ];
     }
@@ -101,28 +111,61 @@ class DashboardService
 
     /**
      * El mes del combustible llega hasta hoy, y trae sus fechas para que el
-     * Panel enlace a los reportes del mismo período.
+     * Panel enlace a los reportes del mismo período. «Mis despachos» de hoy
+     * salen solo para quien puede despachar.
      *
      * @return array{
      *     low_stock_tanks: int,
-     *     this_month: array{from: string, to: string, dispatches: int, gallons: string, out_of_range_vehicles: int},
+     *     tanks: list<array<string, mixed>>,
+     *     today: array{date: string, dispatches: int, gallons: string, mine: ?array{dispatches: int, gallons: string}},
+     *     this_month: array{from: string, to: string, dispatches: int, gallons: string, out_of_range_vehicles: int, unusual_readings: int},
+     *     recent_dispatches: list<array<string, mixed>>,
      *     fleet_sync: array{status: string, last_run_at: ?string},
      * }
      */
-    private function fuel(CarbonImmutable $now): array
+    private function fuel(CarbonImmutable $now, User $user): array
     {
         $period = new ReportPeriod($now->startOfMonth()->format('Y-m-d'), $now->format('Y-m-d'));
         $dispatched = $this->fuelReports->consumption($period, ConsumptionGroup::Vehicle)['totals'];
+        $tanks = $this->tanks->allActive();
+        $today = $now->startOfDay();
+        $todayTotals = $this->dispatches->totalsBetween($today, $today->addDay(), $user->id);
 
         return [
-            'low_stock_tanks' => $this->tanks->countActiveLowStock(),
+            'low_stock_tanks' => $tanks->filter(fn (FuelTank $tank): bool => $tank->isLowStock())->count(),
+            'tanks' => $tanks->map(fn (FuelTank $tank): array => [
+                'id' => $tank->id,
+                'name' => $tank->name,
+                'fuel_type' => $tank->fuel_type->value,
+                'capacity' => $tank->capacity,
+                'stock' => $tank->stock,
+                'min_stock' => $tank->min_stock,
+                'low_stock' => $tank->isLowStock(),
+            ])->values()->all(),
+            'today' => [
+                'date' => $today->format('Y-m-d'),
+                'dispatches' => $todayTotals['dispatches'],
+                'gallons' => $todayTotals['gallons'],
+                'mine' => $user->hasPermission(Permission::FuelDispatch) ? $todayTotals['mine'] : null,
+            ],
             'this_month' => [
                 'from' => $period->from,
                 'to' => $period->to,
                 'dispatches' => $dispatched['dispatches'],
                 'gallons' => $dispatched['gallons'],
                 'out_of_range_vehicles' => count($this->fuelReports->efficiency($period, onlyOutOfRange: true)['rows']),
+                'unusual_readings' => $this->dispatches->countUnusualReadings($period->start, $period->end),
             ],
+            'recent_dispatches' => $this->dispatches->latest(self::RECENT_DISPATCHES)->map(fn (FuelDispatch $dispatch): array => [
+                'id' => $dispatch->id,
+                'dispatched_at' => $dispatch->dispatched_at->toIso8601String(),
+                'tank' => ['id' => $dispatch->tank->id, 'name' => $dispatch->tank->name],
+                'fleet_vehicle' => ['id' => $dispatch->fleetVehicle->id, 'plate' => $dispatch->fleetVehicle->plate],
+                'driver' => ['id' => $dispatch->driver->id, 'name' => $dispatch->driver->name],
+                'gallons' => $dispatch->gallons,
+                'is_voided' => $dispatch->isVoided(),
+                'reading_issues' => $dispatch->readingIssues(),
+            ])->values()->all(),
             'fleet_sync' => $this->fleet->syncHealth(),
         ];
     }

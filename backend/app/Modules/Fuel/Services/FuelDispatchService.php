@@ -171,6 +171,7 @@ class FuelDispatchService
         ?int $driverId = null,
         ?int $tankId = null,
         ?bool $voided = null,
+        bool $unusualReadings = false,
     ): LengthAwarePaginator {
         $timezone = (string) config('workshop.timezone');
 
@@ -182,6 +183,7 @@ class FuelDispatchService
             $driverId,
             $tankId,
             $voided,
+            $unusualReadings,
         );
     }
 
