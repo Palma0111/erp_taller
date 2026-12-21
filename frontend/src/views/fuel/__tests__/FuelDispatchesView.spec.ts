@@ -152,6 +152,16 @@ describe('FuelDispatchesView', () => {
     expect(wrapper.text()).toContain('Ningún despacho coincide con los filtros.')
   })
 
+  it.each([
+    ['?anulados=0', 'Ningún despacho coincide con los filtros.'],
+    ['?revisar=1', 'Ningún despacho coincide con los filtros.'],
+    ['', 'Todavía no hay despachos.'],
+  ])('sin despachos, con "%s" dice: %s', async (query, message) => {
+    const { wrapper } = await setup(query)
+
+    expect(wrapper.text()).toContain(message)
+  })
+
   it('filtra por un vehículo buscado, también inactivo, y borrarlo quita el filtro', async () => {
     vi.mocked(listFleetVehicles).mockResolvedValue(page([fleetVehicle(6, { plate: 'P999001', is_active: false })]))
     const { router, wrapper } = await setup()

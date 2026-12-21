@@ -49,8 +49,9 @@ const filters = computed(() => ({
 }))
 
 const filtered = computed(() => {
-  const { page: _page, ...rest } = filters.value
-  return Object.values(rest).some((value) => value !== null && value !== false)
+  // voided en false también filtra: son solo los vigentes.
+  const { page: _page, unusualReadings, ...rest } = filters.value
+  return unusualReadings || Object.values(rest).some((value) => value !== null)
 })
 
 function reload(): void {
