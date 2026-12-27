@@ -48,8 +48,17 @@ function apply(input: HTMLInputElement, raw: string, rawCaret: number, deletingF
   if (value !== previous) emit('update:modelValue', value)
 }
 
+// El evento input no dice qué tecla lo causó.
+let lastKey = ''
+
+function onKeydown(event: KeyboardEvent): void {
+  lastKey = event.code
+}
+
 function onInput(event: Event): void {
   const input = event.target as HTMLInputElement
+  const code = lastKey
+  lastKey = ''
   const { data = null, inputType = '', isComposing = false } = event as InputEvent
 
   // Reescribir el campo a media composición (teclados de Android) duplica letras.
@@ -66,7 +75,7 @@ function onInput(event: Event): void {
     const after = raw.slice(caret)
     // Un dictado o una sugerencia del teclado entra completo, como al pegar.
     const inserted =
-      data.length === 1 ? props.mask.typed?.(data, before + after) : props.mask.pasted?.(data)
+      data.length === 1 ? props.mask.typed?.(data, before + after, code) : props.mask.pasted?.(data)
     raw = before + (inserted ?? data) + after
     caret = before.length + (inserted ?? data).length
   }
@@ -98,6 +107,7 @@ function onPaste(event: ClipboardEvent): void {
   <input
     type="text"
     :value="text"
+    @keydown="onKeydown"
     @input="onInput"
     @compositionend="onCompositionEnd"
     @paste="onPaste"

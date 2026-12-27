@@ -23,6 +23,9 @@ describe('máscaras de números', () => {
     ['1234.5', '1,234.5'],
     ['1234.567', '1,234.56'],
     ['$ 1,234.50', '1,234.50'],
+    ['-1234.5', '-1,234.5'],
+    ['-123', '-123'],
+    ['10-5', '105'],
   ])('muestra %j como %j', (text, expected) => {
     expect(shown(twoDecimalsMask, text)).toBe(expected)
   })
@@ -42,6 +45,8 @@ describe('máscaras de números', () => {
     ['0,125', '0.125'],
     ['1.234', '1.234'],
     ['$12.50', '12.50'],
+    ['-1,234.5', '-1234.5'],
+    ['$ -5', '-5'],
   ])('pegar %j se lee como %j', (text, expected) => {
     expect(gallonsMask.pasted!(text)).toBe(expected)
   })

@@ -9,13 +9,19 @@ export interface InputMask {
   clean(text: string): string
   /** Valor limpio, completo o a medio escribir, a lo que se muestra. */
   format(value: string): string
-  /** Reinterpreta un carácter recién tecleado; `rest` es el resto del campo. */
-  typed?(character: string, rest: string): string
+  /**
+   * Reinterpreta un carácter recién tecleado; `rest` es el resto del campo y
+   * `code`, la tecla física (KeyboardEvent.code), vacía si no se conoce.
+   */
+  typed?(character: string, rest: string, code: string): string
   /** Reinterpreta un texto que entra completo: pegado, dictado o sugerido. */
   pasted?(text: string): string
 }
 
 const identity = (value: string): string => value
+
+/** "-" si el número lleva el signo al inicio: "-5", "$ -5". */
+const signOf = (text: string): string => (/^[\s$]*-/.test(text) ? '-' : '')
 
 /**
  * Número pegado a la forma 1234.56. Con los dos separadores, el decimal es el
@@ -41,25 +47,33 @@ function normalizePastedNumber(text: string, isInteger: boolean): string {
   return decimals === '' || isInteger ? integer : `${integer}.${decimals}`
 }
 
-/** Número sin signo con comas de miles y hasta `scale` decimales. */
+/**
+ * Número con comas de miles y hasta `scale` decimales. Ningún campo admite
+ * negativos, pero el signo se conserva para que la validación lo rechace:
+ * quitarlo guardaría -5 como 5.
+ */
 export function decimalMask(scale: number): InputMask {
   return {
     clean(text) {
       const [integer = '', ...rest] = text.replace(/[^\d.]/g, '').split('.')
-      if (rest.length === 0 || scale === 0) return integer
-      return `${integer}.${rest.join('').slice(0, scale)}`
+      const signed = signOf(text) + integer
+      if (rest.length === 0 || scale === 0) return signed
+      return `${signed}.${rest.join('').slice(0, scale)}`
     },
     format(value) {
       const [integer = '', decimals] = value.split('.')
       const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
       return decimals === undefined ? grouped : `${grouped}.${decimals}`
     },
-    // La coma del teclado numérico en español vale como punto decimal.
-    typed(character, rest) {
+    // La coma de la tecla de coma se ignora: quien escribe "1,500" separa miles,
+    // y esas comas se ponen solas. La del teclado numérico en español, o la de
+    // un teléfono, es la única tecla decimal que hay: vale como punto.
+    typed(character, rest, code) {
+      if (character === ',' && code === 'Comma') return ''
       if (character !== ',' && character !== '.') return character
       return scale === 0 || rest.includes('.') ? '' : '.'
     },
-    pasted: (text) => normalizePastedNumber(text, scale === 0),
+    pasted: (text) => signOf(text) + normalizePastedNumber(text, scale === 0),
   }
 }
 

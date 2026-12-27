@@ -32,7 +32,7 @@ describe('StockAdjustmentForm', () => {
     expect(wrapper.get('[data-testid="difference"]').text()).toBe(message)
   })
 
-  it.each(['', '-', 'diez'])('no avisa nada con "%s"', async (counted) => {
+  it.each(['', '-', '-1', 'diez'])('no avisa nada con "%s"', async (counted) => {
     const wrapper = setup()
 
     await fields(wrapper).counted.setValue(counted)

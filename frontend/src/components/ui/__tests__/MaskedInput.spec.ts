@@ -27,9 +27,10 @@ async function edit(value: string, caret: number, init: InputEventInit = {}) {
   await wrapper.vm.$nextTick()
 }
 
-/** Teclea en la posición del cursor. */
-async function type(text: string) {
+/** Teclea en la posición del cursor; `codes` dice la tecla física de un carácter. */
+async function type(text: string, codes: Record<string, string> = {}) {
   for (const data of text) {
+    input().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: data, code: codes[data] ?? '' }))
     const at = input().selectionStart!
     const value = input().value
     await edit(value.slice(0, at) + data + value.slice(at), at + 1, { inputType: 'insertText', data })
@@ -67,10 +68,31 @@ describe('MaskedInput', () => {
     expect(input().value).toBe('2,500.5')
   })
 
-  it('la coma tecleada vale como punto decimal, una sola vez', async () => {
+  it('la tecla de coma se ignora: "1,500" son mil quinientos', async () => {
     setup(gallonsMask)
-    await type('3,5,2')
+    await type('1,500.25', { ',': 'Comma' })
+    expect(value()).toBe('1500.25')
+    expect(input().value).toBe('1,500.25')
+  })
+
+  it.each(['NumpadDecimal', ''])('la coma de la tecla %j vale como punto decimal, una sola vez', async (code) => {
+    setup(gallonsMask)
+    await type('3,5,2', { ',': code })
     expect(value()).toBe('3.52')
+  })
+
+  it('conserva el signo menos, para que la validación lo rechace', async () => {
+    setup(gallonsMask)
+    await type('-1234')
+    expect(value()).toBe('-1234')
+    expect(input().value).toBe('-1,234')
+    expect(input().selectionStart).toBe(6)
+  })
+
+  it('un signo menos a la mitad se ignora', async () => {
+    setup(gallonsMask)
+    await type('12-3')
+    expect(value()).toBe('123')
   })
 
   it('un punto en un entero se ignora sin borrar el resto', async () => {
