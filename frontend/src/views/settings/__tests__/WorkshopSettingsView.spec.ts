@@ -118,8 +118,8 @@ describe('WorkshopSettingsView', () => {
     expect(updateMock).toHaveBeenCalledWith({
       trade_name: 'Taller Nuevo',
       legal_name: 'Servicios Automotrices P&P, S.A. de C.V.',
-      nit: '0614-123456-102-3',
-      nrc: '123456-7',
+      nit: '06141234561023',
+      nrc: '1234567',
       economic_activity: 'Reparación mecánica de automotores',
       address: 'Calle El Progreso 123, San Salvador',
       phone: '+50322223333',

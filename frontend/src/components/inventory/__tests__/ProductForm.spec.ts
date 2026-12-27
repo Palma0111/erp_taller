@@ -43,7 +43,7 @@ describe('ProductForm', () => {
     expect(wrapper.emitted('submit')).toEqual([
       [
         {
-          code: 'pf-1001',
+          code: 'PF-1001',
           name: 'Pastillas de freno',
           unit: 'juego',
           price: '35.5',

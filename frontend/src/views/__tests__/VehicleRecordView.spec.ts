@@ -80,7 +80,7 @@ async function openAndSubmit(wrapper: Awaited<ReturnType<typeof setup>>) {
   await newOrder.trigger('click')
 
   const modal = wrapper.get('[data-title="Nueva orden de trabajo"]')
-  await modal.get('input[type="number"]').setValue('80350')
+  await modal.get('input[inputmode="numeric"]').setValue('80350')
   await modal.get('textarea').setValue('Ruido al frenar.')
   await modal.get('form').trigger('submit')
   await flushPromises()

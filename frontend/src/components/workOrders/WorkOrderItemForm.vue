@@ -2,12 +2,14 @@
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import { useRequest } from '@/composables/useRequest'
 import type { ApiError } from '@/services/apiError'
 import { listProducts } from '@/services/products'
 import type { Product } from '@/types/product'
 import type { WorkOrderItem, WorkOrderItemPayload, WorkOrderItemType } from '@/types/workOrder'
 import { formatMoney, formatQuantity } from '@/utils/format'
+import { twoDecimalsMask } from '@/utils/inputMasks'
 
 /**
  * Línea de una orden: tipo, descripción, cantidad y precio unitario.
@@ -266,10 +268,10 @@ function onSubmit(): void {
       :hint="selected ? `En ${selected.unit}; hasta 2 decimales.` : 'Horas o unidades; hasta 2 decimales.'"
       :error="fieldErrors.quantity"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.quantity"
-        type="text"
+        :mask="twoDecimalsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
@@ -290,10 +292,10 @@ function onSubmit(): void {
     >
       <div class="input-group" :class="{ 'has-validation': field.invalid }">
         <span class="input-group-text">$</span>
-        <input
+        <MaskedInput
           :id="field.id"
           v-model="values.unitPrice"
-          type="text"
+          :mask="twoDecimalsMask"
           inputmode="decimal"
           class="form-control text-data"
           :class="{ 'is-invalid': field.invalid }"

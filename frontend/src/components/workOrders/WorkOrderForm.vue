@@ -2,10 +2,12 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { WorkOrderPayload } from '@/types/workOrder'
 import { fromDateTimeInput, startOfTodayInput } from '@/utils/dateTimeInput'
 import { formatMileage } from '@/utils/format'
+import { integerMask } from '@/utils/inputMasks'
 
 /**
  * Formulario para abrir una orden sobre un vehículo. No llama a la API:
@@ -29,7 +31,7 @@ const emit = defineEmits<{
 const FIELDS = ['mileage_in', 'reported_issue', 'promised_at'] as const
 const TEXT_MAX_LENGTH = 2000
 
-// v-model en un input numérico entrega número, o '' si está vacío.
+// El kilometraje empieza como número; al escribirlo es texto, o '' si está vacío.
 // La fecha prometida es la de un <input type="datetime-local">: hora local, sin zona.
 const values = reactive<{
   mileageIn: number | string
@@ -75,17 +77,16 @@ function onSubmit(): void {
       :hint="`Registrado en el vehículo: ${formatMileage(vehicle.mileage)}. No puede ser menor.`"
       :error="fieldErrors.mileage_in"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.mileageIn"
-        type="number"
+        :mask="integerMask"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        :min="vehicle.mileage"
-        step="1"
         inputmode="numeric"
+        autocomplete="off"
         required
       />
     </FormField>

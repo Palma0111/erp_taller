@@ -2,8 +2,10 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { Client, ClientPayload } from '@/types/client'
+import { phoneMask } from '@/utils/inputMasks'
 
 /**
  * Formulario de cliente para crear o editar. No llama a la API: emite los
@@ -78,16 +80,16 @@ function onSubmit(): void {
       hint="Solo dígitos; puede empezar con +."
       :error="fieldErrors.phone"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.phone"
+        :mask="phoneMask"
         type="tel"
         inputmode="tel"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="20"
         autocomplete="tel"
         placeholder="+50370000000"
         required

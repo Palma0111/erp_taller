@@ -2,12 +2,14 @@
 import { computed, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import SearchPicker from '@/components/ui/SearchPicker.vue'
 import type { ApiError } from '@/services/apiError'
 import { listDrivers, listFleetVehicles } from '@/services/fuel'
 import type { FleetVehicle, FuelDispatchPayload, FuelTank } from '@/types/fuel'
 import { fuelTotal } from '@/utils/decimal'
 import { formatFuelMoney, formatGallons } from '@/utils/format'
+import { gallonsMask, integerMask } from '@/utils/inputMasks'
 
 /**
  * Despacho junto a la bomba: placa, conductor, tanque, galones, kilometraje y
@@ -219,10 +221,10 @@ onMounted(() => platePicker.value?.focus())
       hint="Hasta 3 decimales."
       :error="fieldErrors.gallons"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.gallons"
-        type="text"
+        :mask="gallonsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
@@ -238,13 +240,12 @@ onMounted(() => platePicker.value?.focus())
       class="col-6"
       label="Kilometraje"
       required
-      hint="Sin comas."
       :error="fieldErrors.odometer"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.odometer"
-        type="text"
+        :mask="integerMask"
         inputmode="numeric"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"

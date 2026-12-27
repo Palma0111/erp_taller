@@ -2,8 +2,10 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { Vehicle, VehiclePayload } from '@/types/vehicle'
+import { integerMask, plateMask, vinMask } from '@/utils/inputMasks'
 
 /**
  * Formulario de vehículo para registrar o editar. No llama a la API: emite
@@ -30,7 +32,7 @@ const FIELDS = ['plate', 'brand', 'model', 'color', 'year', 'mileage', 'vin'] as
 const MIN_YEAR = 1950
 const MAX_YEAR = new Date().getFullYear() + 1
 
-// v-model en inputs numéricos entrega número, o '' si el campo está vacío.
+// El año es número y el kilometraje, texto al escribirlo; '' si el campo está vacío.
 const values = reactive<{
   plate: string
   brand: string
@@ -86,15 +88,14 @@ function onSubmit(): void {
       hint="Se guarda en mayúsculas, sin espacios ni guiones."
       :error="fieldErrors.plate"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.plate"
-        type="text"
+        :mask="plateMask"
         class="form-control text-data text-uppercase"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="20"
         autocomplete="off"
         spellcheck="false"
         required
@@ -167,16 +168,16 @@ function onSubmit(): void {
       required
       :error="fieldErrors.mileage"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.mileage"
-        type="number"
+        :mask="integerMask"
         inputmode="numeric"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        min="0"
+        autocomplete="off"
         required
       />
     </FormField>
@@ -188,15 +189,14 @@ function onSubmit(): void {
       hint="Opcional. 17 caracteres, sin las letras I, O ni Q."
       :error="fieldErrors.vin"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.vin"
-        type="text"
+        :mask="vinMask"
         class="form-control text-data text-uppercase"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="17"
         autocomplete="off"
         spellcheck="false"
       />
