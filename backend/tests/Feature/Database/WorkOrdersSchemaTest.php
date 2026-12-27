@@ -22,22 +22,29 @@ class WorkOrdersSchemaTest extends TestCase
     /** Código de MySQL/MariaDB: el padre no se puede borrar porque tiene hijos. */
     private const FK_ROW_IS_REFERENCED = 1451;
 
-    public function test_vehicle_with_work_orders_cannot_be_deleted(): void
+    public function test_fleet_vehicle_with_work_orders_cannot_be_deleted(): void
     {
         $order = $this->insertWorkOrder();
 
-        $this->assertParentIsProtected('vehicles', $order['vehicle_id']);
+        $this->assertParentIsProtected('fleet_vehicles', $order['fleet_vehicle_id']);
     }
 
-    public function test_client_with_work_orders_cannot_be_deleted_even_without_vehicles(): void
+    public function test_driver_of_a_work_order_cannot_be_deleted_even_after_reassignment(): void
     {
-        // La OT guarda al cliente de ese momento; después el vehículo cambió de dueño.
+        // La OT guarda al conductor de ese momento; después la API asignó otro.
         $order = $this->insertWorkOrder();
-        DB::table('vehicles')->where('id', $order['vehicle_id'])->update([
-            'client_id' => $this->insertClient('Nuevo dueño'),
+        DB::table('fleet_vehicles')->where('id', $order['fleet_vehicle_id'])->update([
+            'driver_id' => $this->insertDriver(),
         ]);
 
-        $this->assertParentIsProtected('clients', $order['client_id']);
+        $this->assertParentIsProtected('drivers', $order['driver_id']);
+    }
+
+    public function test_work_order_without_driver_is_allowed(): void
+    {
+        $order = $this->insertWorkOrder(['driver_id' => null]);
+
+        $this->assertDatabaseHas('work_orders', ['id' => $order['id'], 'driver_id' => null]);
     }
 
     public function test_user_with_work_orders_cannot_be_deleted(): void
@@ -50,7 +57,7 @@ class WorkOrdersSchemaTest extends TestCase
     public function test_work_order_with_nonexistent_vehicle_violates_foreign_key(): void
     {
         $exception = $this->catchQueryException(
-            fn () => $this->insertWorkOrder(['vehicle_id' => 999_999]),
+            fn () => $this->insertWorkOrder(['fleet_vehicle_id' => 999_999]),
         );
 
         $this->assertSame(self::FK_PARENT_MISSING, $exception->errorInfo[1]);
@@ -105,8 +112,8 @@ class WorkOrdersSchemaTest extends TestCase
     {
         $indexes = collect(Schema::getIndexes('work_orders'))->pluck('columns');
 
-        $this->assertContains(['vehicle_id', 'status'], $indexes);
-        $this->assertContains(['client_id'], $indexes);
+        $this->assertContains(['fleet_vehicle_id', 'status'], $indexes);
+        $this->assertContains(['driver_id'], $indexes);
         $this->assertContains(['created_by'], $indexes);
         $this->assertContains(['status'], $indexes);
     }
@@ -121,11 +128,13 @@ class WorkOrdersSchemaTest extends TestCase
         $this->assertDatabaseHas($table, ['id' => $id]);
     }
 
-    private function insertClient(string $name = 'Cliente de prueba'): int
+    private function insertDriver(): int
     {
-        return DB::table('clients')->insertGetId([
-            'name' => $name,
-            'phone' => '+50370000000',
+        return DB::table('drivers')->insertGetId([
+            'external_id' => fake()->unique()->numerify('DR-####'),
+            'name' => 'Conductor de prueba',
+            'content_hash' => hash('sha256', fake()->uuid()),
+            'synced_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -133,24 +142,23 @@ class WorkOrdersSchemaTest extends TestCase
 
     /**
      * @param  array<string, mixed>  $overrides
-     * @return array{id: int, vehicle_id: int, client_id: int, created_by: int}
+     * @return array{id: int, fleet_vehicle_id: int, driver_id: ?int, created_by: int}
      */
     private function insertWorkOrder(array $overrides = []): array
     {
-        $clientId = $this->insertClient();
+        $driverId = $this->insertDriver();
         $values = [
-            'vehicle_id' => DB::table('vehicles')->insertGetId([
-                'client_id' => $clientId,
+            'fleet_vehicle_id' => DB::table('fleet_vehicles')->insertGetId([
+                'external_id' => fake()->unique()->numerify('FL-####'),
                 'plate' => 'P'.fake()->unique()->numerify('######'),
-                'brand' => 'Toyota',
-                'model' => 'Corolla',
-                'color' => 'Gris',
-                'year' => 2020,
-                'mileage' => 50_000,
+                'fuel_type' => 'diesel',
+                'driver_id' => $driverId,
+                'content_hash' => hash('sha256', fake()->uuid()),
+                'synced_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]),
-            'client_id' => $clientId,
+            'driver_id' => $driverId,
             'created_by' => DB::table('users')->insertGetId([
                 'name' => 'Recepción',
                 'email' => fake()->unique()->safeEmail(),
@@ -171,8 +179,8 @@ class WorkOrdersSchemaTest extends TestCase
 
         return [
             'id' => $id,
-            'vehicle_id' => $values['vehicle_id'],
-            'client_id' => $values['client_id'],
+            'fleet_vehicle_id' => $values['fleet_vehicle_id'],
+            'driver_id' => $values['driver_id'],
             'created_by' => $values['created_by'],
         ];
     }

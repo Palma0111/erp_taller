@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Modules\Auth\Enums\Role;
 use App\Modules\Auth\Exceptions\LastAdminException;
 use App\Modules\Auth\Exceptions\OwnAccessLockedException;
+use App\Modules\Auth\Exceptions\RootAlreadyExistsException;
+use App\Modules\Auth\Exceptions\RootLockedException;
 use App\Modules\Auth\Exceptions\UseAccountPasswordException;
 use App\Modules\Auth\Exceptions\UserEmailTakenException;
 use App\Modules\Auth\Exceptions\UserNotFoundException;
@@ -20,6 +22,9 @@ use Illuminate\Support\Str;
  * Los usuarios no se borran: las órdenes y los movimientos guardan quién los
  * registró. Se desactivan, y eso cierra sus sesiones. Siempre queda al menos
  * un administrador activo, y nadie se quita el acceso a sí mismo.
+ *
+ * La cuenta root es una sola, se crea desde la terminal y nadie la modifica
+ * desde la gestión de usuarios.
  */
 class UserService
 {
@@ -59,6 +64,42 @@ class UserService
     }
 
     /**
+     * Crea la única cuenta root: un administrador que además puede simular
+     * otros roles.
+     *
+     * @throws RootAlreadyExistsException
+     * @throws UserEmailTakenException
+     */
+    public function createRoot(string $name, string $email, string $password): User
+    {
+        return DB::transaction(function () use ($name, $email, $password): User {
+            if ($this->users->findRootForUpdate() !== null) {
+                throw new RootAlreadyExistsException;
+            }
+
+            return $this->users->markAsRoot($this->create($name, $email, $password, Role::Admin));
+        });
+    }
+
+    /**
+     * Contraseña nueva para root desde la terminal, por si se pierde. Cierra
+     * sus sesiones. Devuelve null si todavía no hay root.
+     */
+    public function resetRootPassword(string $password): ?User
+    {
+        return DB::transaction(function () use ($password): ?User {
+            $root = $this->users->findRootForUpdate();
+
+            if ($root !== null) {
+                $this->replacePassword($root, $password);
+                $this->users->deleteSessions($root->id);
+            }
+
+            return $root;
+        });
+    }
+
+    /**
      * Reemplaza nombre, correo, rol y estado. Bloquea primero a los
      * administradores activos y después al usuario, para que dos cambios
      * simultáneos no dejen el sistema sin administradores.
@@ -66,6 +107,7 @@ class UserService
      * @param  array{name: string, email: string, role: string, is_active: bool}  $data
      *
      * @throws UserNotFoundException
+     * @throws RootLockedException
      * @throws UserEmailTakenException
      * @throws OwnAccessLockedException
      * @throws LastAdminException
@@ -75,6 +117,7 @@ class UserService
         return DB::transaction(function () use ($id, $data, $actor): User {
             $adminIds = $this->users->lockActiveAdminIds();
             $user = $this->users->findForUpdate($id) ?? throw new UserNotFoundException($id);
+            $this->ensureIsNotRoot($user);
 
             $email = self::normalizeEmail($data['email']);
             $this->ensureEmailIsFree($email, $user->id);
@@ -118,6 +161,7 @@ class UserService
      * todas las sesiones de ese usuario.
      *
      * @throws UserNotFoundException
+     * @throws RootLockedException
      * @throws UseAccountPasswordException
      */
     public function setPassword(int $id, string $password, User $actor): User
@@ -128,6 +172,7 @@ class UserService
 
         return DB::transaction(function () use ($id, $password): User {
             $user = $this->users->findForUpdate($id) ?? throw new UserNotFoundException($id);
+            $this->ensureIsNotRoot($user);
 
             $this->replacePassword($user, $password);
             $this->users->deleteSessions($user->id);
@@ -151,6 +196,16 @@ class UserService
     public static function normalizeEmail(string $email): string
     {
         return Str::lower(trim($email));
+    }
+
+    /**
+     * @throws RootLockedException
+     */
+    private function ensureIsNotRoot(User $user): void
+    {
+        if ($user->is_root) {
+            throw new RootLockedException;
+        }
     }
 
     private function replacePassword(User $user, string $password): void

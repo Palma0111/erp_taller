@@ -109,17 +109,6 @@ export const phoneMask: InputMask = {
   format: identity,
 }
 
-export const plateMask: InputMask = {
-  clean: (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15),
-  format: identity,
-}
-
-/** Un VIN no lleva I, O ni Q. */
-export const vinMask: InputMask = {
-  clean: (text) => text.toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, '').slice(0, 17),
-  format: identity,
-}
-
 /** Código de producto: conserva los separadores, que son parte del código. */
 export const productCodeMask: InputMask = {
   clean: (text) => text.toUpperCase().replace(/[^A-Z0-9 ./-]/g, '').slice(0, 30),

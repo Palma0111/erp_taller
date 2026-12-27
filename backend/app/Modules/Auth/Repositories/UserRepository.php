@@ -75,6 +75,19 @@ class UserRepository
         return User::query()->create($attributes);
     }
 
+    public function findRootForUpdate(): ?User
+    {
+        return User::query()->where('is_root', true)->lockForUpdate()->first();
+    }
+
+    /** is_root no es asignable en masa: este es el único lugar que lo marca. */
+    public function markAsRoot(User $user): User
+    {
+        $user->forceFill(['is_root' => true])->save();
+
+        return $user;
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */

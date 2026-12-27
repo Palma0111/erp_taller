@@ -29,9 +29,9 @@ class FuelTankService
     /**
      * @return LengthAwarePaginator<int, FuelTank>
      */
-    public function list(int $perPage, ?string $search = null, ?FuelType $fuelType = null, bool $includeInactive = false): LengthAwarePaginator
+    public function list(int $perPage, ?string $search = null, ?FuelType $fuelType = null, bool $includeInactive = false, bool $onlyLowStock = false): LengthAwarePaginator
     {
-        return $this->tanks->paginate($perPage, $search, $fuelType, $includeInactive);
+        return $this->tanks->paginate($perPage, $search, $fuelType, $includeInactive, $onlyLowStock);
     }
 
     /**

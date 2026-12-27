@@ -39,6 +39,7 @@ const NO_FILTERS = {
   driverId: null,
   tankId: null,
   voided: null,
+  unusualReadings: false,
 }
 
 // jsdom no implementa <dialog>.showModal().
@@ -56,7 +57,7 @@ async function testRouter(url: string) {
     routes: [
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
       { path: '/combustible/despachos/:id', name: 'fuel-dispatch-detail', component: stub },
-      { path: '/combustible/flota/:id', name: 'fuel-fleet-detail', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
       { path: '/combustible/tanques/:id', name: 'fuel-tank-detail', component: stub },
     ],
   })
@@ -109,10 +110,26 @@ describe('FuelDispatchesView', () => {
       driverId: 8,
       tankId: 4,
       voided: false,
+      unusualReadings: false,
     })
     expect(wrapper.get<HTMLInputElement>('#dispatch-vehicle').element.value).toBe('C123456')
     expect(wrapper.get<HTMLInputElement>('#dispatch-driver').element.value).toBe('Conductor n.º 8')
     expect(wrapper.get<HTMLSelectElement>('#dispatch-tank').element.value).toBe('4')
+  })
+
+  it('filtra los que tienen lecturas para revisar y dice por qué', async () => {
+    listMock.mockResolvedValue(page([fuelDispatch(1, { reading_issues: ['meter_mismatch'] }), fuelDispatch(2)]))
+    const { router, wrapper } = await setup('?revisar=1')
+
+    expect(listMock).toHaveBeenCalledWith({ ...NO_FILTERS, unusualReadings: true })
+    expect(wrapper.get<HTMLSelectElement>('#dispatch-readings').element.value).toBe('1')
+    const issues = wrapper.findAll('[data-testid="reading-issues"]')
+    expect(issues).toHaveLength(1)
+    expect(issues[0]!.text()).toBe('Revisar: El medidor no da los galones')
+
+    await wrapper.get('#dispatch-readings').setValue('')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   })
 
   it('ignora filtros que no son válidos', async () => {
@@ -133,6 +150,16 @@ describe('FuelDispatchesView', () => {
     expect(router.currentRoute.value.query).toEqual({ desde: '2026-12-10', anulados: '1' })
     expect(listMock).toHaveBeenLastCalledWith({ ...NO_FILTERS, from: '2026-12-10', voided: true })
     expect(wrapper.text()).toContain('Ningún despacho coincide con los filtros.')
+  })
+
+  it.each([
+    ['?anulados=0', 'Ningún despacho coincide con los filtros.'],
+    ['?revisar=1', 'Ningún despacho coincide con los filtros.'],
+    ['', 'Todavía no hay despachos.'],
+  ])('sin despachos, con "%s" dice: %s', async (query, message) => {
+    const { wrapper } = await setup(query)
+
+    expect(wrapper.text()).toContain(message)
   })
 
   it('filtra por un vehículo buscado, también inactivo, y borrarlo quita el filtro', async () => {

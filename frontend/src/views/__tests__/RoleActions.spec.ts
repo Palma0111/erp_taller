@@ -6,16 +6,12 @@ import { product } from '@/components/inventory/__tests__/fixtures'
 import WorkOrderItems from '@/components/workOrders/WorkOrderItems.vue'
 import { paginated, workOrder, workOrderItem } from '@/components/workOrders/__tests__/fixtures'
 import { signInAs } from '@/composables/__tests__/session'
-import { listClients } from '@/services/clients'
 import { getProduct, listProducts, listStockMovements } from '@/services/products'
-import { getVehicle } from '@/services/vehicles'
 import { getWorkOrder, listWorkOrders } from '@/services/workOrders'
 import type { Role } from '@/types/auth'
 import type { WorkOrder } from '@/types/workOrder'
-import ClientsView from '../ClientsView.vue'
 import ProductDetailView from '../ProductDetailView.vue'
 import ProductsView from '../ProductsView.vue'
-import VehicleRecordView from '../VehicleRecordView.vue'
 import WorkOrderDetailView from '../WorkOrderDetailView.vue'
 
 /**
@@ -24,17 +20,6 @@ import WorkOrderDetailView from '../WorkOrderDetailView.vue'
  * API rechazaría.
  */
 
-vi.mock('@/services/clients', () => ({
-  listClients: vi.fn(),
-  createClient: vi.fn(),
-  updateClient: vi.fn(),
-  deleteClient: vi.fn(),
-}))
-vi.mock('@/services/vehicles', () => ({
-  getVehicle: vi.fn(),
-  updateVehicle: vi.fn(),
-  deleteVehicle: vi.fn(),
-}))
 vi.mock('@/services/workOrders', () => ({
   listWorkOrders: vi.fn(),
   createWorkOrder: vi.fn(),
@@ -72,9 +57,7 @@ async function mountAt(path: string, component: Component, props: Record<string,
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/clientes', name: 'clients', component: stub },
-      { path: '/clientes/:id', name: 'client-detail', component: stub },
-      { path: '/vehiculos/:id', name: 'vehicle-record', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/ordenes/:id', name: 'work-order-detail', component: stub },
       { path: '/inventario', name: 'products', component: stub },
@@ -99,77 +82,6 @@ function buttonTexts(wrapper: Wrapper): string[] {
 
 beforeEach(() => {
   vi.clearAllMocks()
-})
-
-describe('Clientes', () => {
-  beforeEach(() => {
-    vi.mocked(listClients).mockResolvedValue({
-      data: [
-        {
-          id: 3,
-          name: 'Lucía Pereira',
-          phone: '+50370000000',
-          email: null,
-          address: null,
-          notes: null,
-          created_at: '2026-12-08T15:10:36+00:00',
-          updated_at: '2026-12-08T15:10:36+00:00',
-        },
-      ],
-      meta: { current_page: 1, last_page: 1, per_page: 15, total: 1, from: 1, to: 1 },
-    })
-  })
-
-  it.each<[Role, boolean]>([
-    ['admin', true],
-    ['reception', true],
-    ['mechanic', false],
-    ['inventory_manager', false],
-  ])('%s: crear, editar y eliminar → %s', async (role, allowed) => {
-    await signInAs(role)
-    const wrapper = await mountAt('/clientes', ClientsView)
-
-    expect(buttonTexts(wrapper).includes('Nuevo cliente')).toBe(allowed)
-    expect(wrapper.find('[aria-label="Editar a Lucía Pereira"]').exists()).toBe(allowed)
-    expect(wrapper.find('[aria-label="Eliminar a Lucía Pereira"]').exists()).toBe(allowed)
-    // Ver la lista no pide permiso.
-    expect(wrapper.text()).toContain('Lucía Pereira')
-  })
-})
-
-describe('Expediente del vehículo', () => {
-  beforeEach(() => {
-    vi.mocked(getVehicle).mockResolvedValue({
-      id: 7,
-      client_id: 3,
-      plate: 'P123456',
-      brand: 'Toyota',
-      model: 'Corolla',
-      color: 'Gris',
-      year: 2018,
-      mileage: 80000,
-      vin: null,
-      client: { id: 3, name: 'Lucía Pereira', phone: '+50370000000' },
-      created_at: '2026-12-01T15:00:00+00:00',
-      updated_at: '2026-12-01T15:00:00+00:00',
-    })
-    vi.mocked(listWorkOrders).mockResolvedValue(paginated([]))
-  })
-
-  it.each<[Role, string[]]>([
-    ['admin', ['Nueva orden', 'Editar', 'Eliminar']],
-    ['reception', ['Nueva orden', 'Editar', 'Eliminar']],
-    ['mechanic', []],
-    ['inventory_manager', []],
-  ])('%s ve %j', async (role, expected) => {
-    await signInAs(role)
-    const wrapper = await mountAt('/vehiculos/7', VehicleRecordView, { id: 7 })
-
-    const actions = wrapper.find('.page-actions')
-    expect(actions.exists() ? actions.findAll('button').map((button) => button.text()) : []).toEqual(
-      expected,
-    )
-  })
 })
 
 describe('Orden de trabajo', () => {

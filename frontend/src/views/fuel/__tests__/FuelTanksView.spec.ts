@@ -30,9 +30,6 @@ function testRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/combustible/flota', name: 'fuel-fleet', component: stub },
-      { path: '/combustible/conductores', name: 'fuel-drivers', component: stub },
-      { path: '/combustible/sincronizaciones', name: 'fuel-sync-runs', component: stub },
       { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
       { path: '/combustible/reportes', name: 'fuel-reports', component: stub },
@@ -87,13 +84,25 @@ describe('FuelTanksView', () => {
 
   it('lee los filtros de la URL y al cambiarlos vuelve a la primera página', async () => {
     const { router, wrapper } = await setup('/combustible/tanques?combustible=diesel&desactivados=1&pagina=2')
-    expect(listMock).toHaveBeenLastCalledWith({ page: 2, fuelType: 'diesel', includeInactive: true })
+    expect(listMock).toHaveBeenLastCalledWith({ page: 2, fuelType: 'diesel', includeInactive: true, lowStock: false })
 
     await wrapper.get('select').setValue('special')
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({ combustible: 'special', desactivados: '1' })
-    expect(listMock).toHaveBeenLastCalledWith({ page: 1, fuelType: 'special', includeInactive: true })
+    expect(listMock).toHaveBeenLastCalledWith({ page: 1, fuelType: 'special', includeInactive: true, lowStock: false })
+  })
+
+  it('filtra los que están bajo el mínimo y lo deja en la URL', async () => {
+    const { router, wrapper } = await setup('/combustible/tanques?bajo_minimo=1&pagina=2')
+    expect(listMock).toHaveBeenLastCalledWith({ page: 2, fuelType: null, includeInactive: false, lowStock: true })
+    expect(wrapper.text()).toContain('Ningún tanque coincide con los filtros.')
+
+    await wrapper.get('#tank-filter-low').setValue(false)
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/combustible/tanques')
+    expect(listMock).toHaveBeenLastCalledWith({ page: 1, fuelType: null, includeInactive: false, lowStock: false })
   })
 
   it.each<[Role, boolean]>([
@@ -135,22 +144,14 @@ describe('FuelTanksView', () => {
 })
 
 describe('FuelView', () => {
-  it.each([
-    ['/combustible/flota', true],
-    ['/combustible/sincronizaciones', true],
-    ['/combustible/tanques', false],
-    ['/combustible/despachos', false],
-    ['/combustible/reportes', false],
-  ])('%s muestra la barra de sincronización: %s', async (url, visible) => {
+  it('tiene tanques, despachos y reportes; la flota está en su propio módulo', async () => {
     const router = testRouter()
-    await router.push(url)
+    await router.push('/combustible/tanques')
 
-    const wrapper = mount(FuelView, {
-      global: { plugins: [router], stubs: { FleetSyncStatus: { template: '<div class="sync-stub" />' } } },
-    })
+    const wrapper = mount(FuelView, { global: { plugins: [router] } })
 
-    expect(wrapper.find('.sync-stub').exists()).toBe(visible)
-    expect(wrapper.get('nav').text()).toContain('Tanques')
+    expect(wrapper.findAll('nav a').map((tab) => tab.text())).toEqual(['Tanques', 'Despachos', 'Reportes'])
+    expect(wrapper.text()).not.toContain('Sincronizar')
   })
 
   it.each<[Role, boolean]>([

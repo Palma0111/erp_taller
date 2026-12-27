@@ -14,11 +14,12 @@ function fields(wrapper: ReturnType<typeof setup>) {
 }
 
 describe('WorkOrderItemForm', () => {
-  it('una línea nueva empieza como mano de obra con cantidad 1', () => {
+  it('una línea nueva empieza con cantidad 1 y no pide el tipo', () => {
     const wrapper = setup()
     const { quantity, unitPrice } = fields(wrapper)
 
-    expect((wrapper.get('input[value="labor"]').element as HTMLInputElement).checked).toBe(true)
+    expect(wrapper.find('input[type="radio"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Mano de obra')
     expect((quantity.element as HTMLInputElement).value).toBe('1')
     expect((unitPrice.element as HTMLInputElement).value).toBe('')
   })
@@ -27,7 +28,6 @@ describe('WorkOrderItemForm', () => {
     const wrapper = setup()
     const { description, quantity, unitPrice } = fields(wrapper)
 
-    await wrapper.get('input[value="part"]').setValue(true)
     await description.setValue('  Pastillas delanteras  ')
     await quantity.setValue(' 2 ')
     await unitPrice.setValue('24.99')
@@ -42,10 +42,17 @@ describe('WorkOrderItemForm', () => {
     const wrapper = setup({ item: workOrderItem(4, { type: 'part', type_label: 'Repuesto', unit_price: '24.99' }) })
     const { description, quantity, unitPrice } = fields(wrapper)
 
-    expect((wrapper.get('input[value="part"]').element as HTMLInputElement).checked).toBe(true)
     expect((description.element as HTMLInputElement).value).toBe('Cambio de pastillas')
     expect((quantity.element as HTMLInputElement).value).toBe('1.50')
     expect((unitPrice.element as HTMLInputElement).value).toBe('24.99')
+  })
+
+  it('una línea de mano de obra anterior se edita sin cambiar de tipo', async () => {
+    const wrapper = setup({ item: workOrderItem(4) })
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ type: 'labor', unit_price: '1000.00' })
   })
 
   it('muestra los errores de cada campo, también el de decimales', () => {

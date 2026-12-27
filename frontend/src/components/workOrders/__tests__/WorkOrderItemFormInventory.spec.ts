@@ -21,9 +21,8 @@ function textFields(wrapper: ReturnType<typeof setup>) {
   return { description: description!, quantity: quantity!, unitPrice: unitPrice! }
 }
 
-/** Elige «Repuesto», escribe en el buscador y espera los resultados. */
+/** Escribe en el buscador y espera los resultados. */
 async function searchFor(wrapper: ReturnType<typeof setup>, term: string) {
-  await wrapper.get('input[value="part"]').setValue(true)
   await wrapper.get('input[type="search"]').setValue(term)
   vi.advanceTimersByTime(300)
   await flushPromises()
@@ -43,12 +42,8 @@ describe('WorkOrderItemForm: repuestos del inventario', () => {
 
   afterEach(() => vi.useRealTimers())
 
-  it('el buscador solo aparece en un repuesto nuevo y no consulta la API al abrir', async () => {
+  it('el buscador aparece en una línea nueva y no consulta la API al abrir', async () => {
     const wrapper = setup()
-    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
-
-    await wrapper.get('input[value="part"]').setValue(true)
-
     expect(wrapper.find('input[type="search"]').exists()).toBe(true)
     expect(listMock).not.toHaveBeenCalled()
   })
@@ -109,18 +104,6 @@ describe('WorkOrderItemForm: repuestos del inventario', () => {
     expect(wrapper.emitted('submit')?.[0]?.[0]).not.toHaveProperty('product_id')
   })
 
-  it('pasar a mano de obra suelta el producto elegido', async () => {
-    const wrapper = setup()
-
-    await searchFor(wrapper, 'pastillas')
-    await wrapper.findAll('[data-testid="product-results"] button')[0]!.trigger('click')
-    await wrapper.get('input[value="labor"]').setValue(true)
-    await wrapper.get('form').trigger('submit')
-
-    expect(wrapper.find('[data-testid="selected-product"]').exists()).toBe(false)
-    expect(wrapper.emitted('submit')?.[0]?.[0]).not.toHaveProperty('product_id')
-  })
-
   it('avisa cuando ningún producto coincide', async () => {
     listMock.mockResolvedValue(page([]))
     const wrapper = setup()
@@ -141,7 +124,7 @@ describe('WorkOrderItemForm: repuestos del inventario', () => {
     })
     const wrapper = setup({ item })
 
-    expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('no cambia de producto')
     expect(wrapper.get('[data-testid="selected-product"]').text()).toContain('PF-1001')
     expect(wrapper.findAll('button').some((button) => button.text() === 'Quitar')).toBe(false)
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)

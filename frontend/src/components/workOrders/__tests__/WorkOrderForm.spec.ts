@@ -5,8 +5,8 @@ import WorkOrderForm from '../WorkOrderForm.vue'
 
 const VEHICLE = { id: 7, mileage: 80_000 }
 
-function setup(error: ApiError | null = null) {
-  return mount(WorkOrderForm, { props: { formId: 'work-order-form', vehicle: VEHICLE, error } })
+function setup(error: ApiError | null = null, vehicle: { id: number; mileage: number | null } = VEHICLE) {
+  return mount(WorkOrderForm, { props: { formId: 'work-order-form', vehicle, error } })
 }
 
 function inputs(wrapper: ReturnType<typeof setup>) {
@@ -18,12 +18,21 @@ function inputs(wrapper: ReturnType<typeof setup>) {
 }
 
 describe('WorkOrderForm', () => {
-  it('empieza con el kilometraje del vehículo y lo muestra como mínimo', () => {
+  it('empieza con el último kilometraje conocido y lo muestra como mínimo', () => {
     const wrapper = setup()
     const { mileage } = inputs(wrapper)
 
     expect((mileage.element as HTMLInputElement).value).toBe('80,000')
-    expect(wrapper.text()).toContain('Registrado en el vehículo: 80,000 km')
+    expect(wrapper.text()).toContain('Último registrado: 80,000 km')
+    expect(wrapper.text()).toContain('Lo que cuenta el conductor')
+  })
+
+  it('sin kilometraje conocido empieza vacío y lo avisa', () => {
+    const wrapper = setup(null, { id: 7, mileage: null })
+    const { mileage } = inputs(wrapper)
+
+    expect((mileage.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.text()).toContain('todavía no tiene kilometraje registrado')
   })
 
   it('emite los datos con la fecha prometida en ISO (UTC)', async () => {
@@ -39,7 +48,7 @@ describe('WorkOrderForm', () => {
     expect(wrapper.emitted('submit')).toEqual([
       [
         {
-          vehicle_id: 7,
+          fleet_vehicle_id: 7,
           mileage_in: 80_350,
           reported_issue: 'Ruido al frenar.',
           promised_at: '2026-12-12T23:00:00.000Z',

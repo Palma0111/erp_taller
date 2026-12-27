@@ -187,11 +187,11 @@ async function saveTank(payload: FuelTankPayload): Promise<void> {
                 <dt>Mínimo</dt>
                 <dd class="text-data">{{ formatGallons(tank.min_stock) }} gal</dd>
               </div>
-              <div>
+              <div v-if="tank.average_cost !== null">
                 <dt>Costo promedio por galón</dt>
                 <dd class="text-data" data-testid="average-cost">{{ formatFuelMoney(tank.average_cost) }}</dd>
               </div>
-              <div>
+              <div v-if="tank.stock_value !== null">
                 <dt>Valor de la existencia</dt>
                 <dd class="text-data">{{ formatFuelMoney(tank.stock_value) }}</dd>
               </div>

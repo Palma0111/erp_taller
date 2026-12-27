@@ -26,9 +26,11 @@ class FuelPermissionsTest extends TestCase
      * @var array<string, list<string>>
      */
     private const MATRIX = [
+        'fuel.view' => ['admin', 'inventory_manager', 'fuel_dispatcher'],
         'fuel.dispatch' => ['admin', 'fuel_dispatcher'],
         'fuel.stock' => ['admin', 'inventory_manager', 'fuel_dispatcher'],
         'fuel.manage' => ['admin'],
+        'fuel.costs' => ['admin', 'inventory_manager'],
     ];
 
     /**
@@ -59,14 +61,5 @@ class FuelPermissionsTest extends TestCase
         $this->getJson('/api/auth/me')
             ->assertUnauthorized()
             ->assertJsonPath('error.code', 'ACCOUNT_DISABLED');
-    }
-
-    public function test_the_dispatcher_can_read_every_module(): void
-    {
-        $this->actingAs(User::factory()->fuelDispatcher()->create());
-
-        foreach (['/api/dashboard', '/api/clients', '/api/vehicles', '/api/work-orders', '/api/products', '/api/settings/workshop'] as $uri) {
-            $this->getJson($uri)->assertOk();
-        }
     }
 }

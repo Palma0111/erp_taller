@@ -4,7 +4,7 @@ namespace App\Modules\Fuel\Exceptions;
 
 use App\Shared\Exceptions\DomainException;
 
-/** El proveedor dio de baja el vehículo: ya no se le despacha. */
+/** El proveedor dio de baja el vehículo: ya no se le despacha ni se le abren órdenes. */
 final class FleetVehicleInactiveException extends DomainException
 {
     public function __construct(public readonly string $plate)

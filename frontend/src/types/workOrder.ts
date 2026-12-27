@@ -16,20 +16,22 @@ export interface WorkOrderSummary {
   folio: string
   status: WorkOrderStatus
   status_label: string
-  vehicle_id: number
-  /** Cliente al momento de abrir la orden; no cambia si el vehículo cambia de dueño. */
-  client_id: number
+  fleet_vehicle_id: number
+  /** Conductor al abrir la orden; no cambia si la API le asigna otro al vehículo. */
+  driver_id: number | null
+  /** Vehículo de la flota; marca y modelo pueden faltar si la API no los trae. */
   vehicle: {
     id: number
     plate: string
-    brand: string
-    model: string
+    brand: string | null
+    model: string | null
   }
-  client: {
+  /** null si el vehículo no tenía conductor al abrir la orden. */
+  driver: {
     id: number
     name: string
-    phone: string
-  }
+    license_number: string | null
+  } | null
   mileage_in: number
   reported_issue: string
   total: string
@@ -49,7 +51,7 @@ export interface WorkOrderItemProduct {
   unit: string
 }
 
-/** Línea de una orden: mano de obra o repuesto. */
+/** Línea de una orden: un repuesto, o mano de obra en órdenes anteriores. */
 export interface WorkOrderItem {
   id: number
   type: WorkOrderItemType
@@ -86,12 +88,12 @@ export interface WorkOrder extends WorkOrderSummary {
 }
 
 /**
- * Datos para abrir una orden. El cliente sale del vehículo y el creador de
+ * Datos para abrir una orden. El conductor sale del vehículo y el creador de
  * la sesión. El kilometraje admite null para que la API responda con su
  * validación; la fecha prometida va en ISO con zona horaria.
  */
 export interface WorkOrderPayload {
-  vehicle_id: number
+  fleet_vehicle_id: number
   mileage_in: number | null
   reported_issue: string
   promised_at: string | null
@@ -118,4 +120,16 @@ export interface WorkOrderItemPayload {
   description: string
   quantity: string
   unit_price: string
+}
+
+/**
+ * Lo que la ficha de un vehículo de la flota necesita para abrirle una
+ * orden (GET /fleet/vehicles/{id}/workshop).
+ */
+export interface FleetVehicleWorkshop {
+  is_active: boolean
+  /** El kilometraje más alto conocido: el de la API o el de una orden; null si no hay. */
+  last_mileage: number | null
+  /** La orden recibida o en proceso; null si no tiene. */
+  open_work_order: { id: number; folio: string; status: WorkOrderStatus } | null
 }

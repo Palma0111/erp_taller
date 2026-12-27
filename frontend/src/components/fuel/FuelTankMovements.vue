@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppAlert from '@/components/ui/AppAlert.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
 import { useRequest } from '@/composables/useRequest'
 import { listFuelMovements } from '@/services/fuel'
 import { FUEL_MOVEMENT_TYPE_LABELS, type FuelMovement, type FuelMovementType } from '@/types/fuel'
-import { formatDateTime, formatFuelMoney, formatGallons, orDash } from '@/utils/format'
+import { formatDateTime, formatFuelMoney, formatGallons, formatSignedGallons, orDash } from '@/utils/format'
 
 /**
  * Historial de un tanque, del más reciente al más antiguo, con filtro por
@@ -19,6 +19,8 @@ const TYPES = Object.entries(FUEL_MOVEMENT_TYPE_LABELS) as [FuelMovementType, st
 
 const type = ref<FuelMovementType | ''>('')
 const { data: movements, loading, error, run } = useRequest(listFuelMovements)
+// Sin permiso para ver costos, la API los manda en null.
+const showCosts = computed(() => movements.value?.data.some((movement) => movement.unit_cost !== null) ?? false)
 
 function load(page = 1): void {
   void run(props.tankId, { page, type: type.value || null })
@@ -35,11 +37,6 @@ defineExpose({ reload })
 
 function isNegative(quantity: string): boolean {
   return quantity.startsWith('-')
-}
-
-/** Galones con signo explícito: "+500.000", "−19.750". */
-function signed(quantity: string): string {
-  return isNegative(quantity) ? `−${formatGallons(quantity.slice(1))}` : `+${formatGallons(quantity)}`
 }
 
 /** Lo que se anotó del movimiento: proveedor y factura, o el motivo. */
@@ -86,7 +83,7 @@ function detail(movement: FuelMovement): string {
             <th scope="col">Fecha</th>
             <th scope="col" class="d-none d-sm-table-cell">Movimiento</th>
             <th scope="col" class="text-end">Galones</th>
-            <th scope="col" class="d-none d-xl-table-cell text-end">Costo/gal y total</th>
+            <th v-if="showCosts" scope="col" class="d-none d-xl-table-cell text-end">Costo/gal y total</th>
             <th scope="col" class="text-end">Quedó</th>
             <th scope="col" class="d-none d-lg-table-cell">Detalle</th>
             <th scope="col" class="d-none d-xl-table-cell">Registró</th>
@@ -103,9 +100,12 @@ function detail(movement: FuelMovement): string {
               class="text-data text-end text-nowrap fw-semibold"
               :class="isNegative(movement.quantity) ? 'movement-out' : 'movement-in'"
             >
-              {{ signed(movement.quantity) }}
+              {{ formatSignedGallons(movement.quantity) }}
             </td>
-            <td class="d-none d-xl-table-cell text-data text-end text-nowrap">
+            <td
+              v-if="movement.unit_cost !== null && movement.total !== null"
+              class="d-none d-xl-table-cell text-data text-end text-nowrap"
+            >
               {{ formatFuelMoney(movement.unit_cost) }}
               <span class="d-block movement-total">{{ formatFuelMoney(movement.total) }}</span>
             </td>

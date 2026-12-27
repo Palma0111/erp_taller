@@ -12,10 +12,10 @@ async function mountAs(role: Role) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'dashboard', component: stub },
-      { path: '/clientes', name: 'clients', component: stub },
+      { path: '/flota', name: 'fleet', component: stub },
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/inventario', name: 'products', component: stub },
-      { path: '/combustible/flota', name: 'fuel-fleet', component: stub },
+      { path: '/combustible/tanques', name: 'fuel-tanks', component: stub },
       { path: '/configuracion/taller', name: 'settings-workshop', component: stub },
       { path: '/mi-cuenta', name: 'account', component: stub, meta: { module: 'account' } },
       { path: '/login', name: 'login', component: stub },
@@ -52,23 +52,34 @@ describe('AppSidebar', () => {
     expect(moduleLabels(await mountAs('admin'))).toContain('Configuración')
   })
 
-  it.each<Role>(['reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
-    '%s no ve Configuración, pero sí los módulos de consulta',
-    async (role) => {
-      const labels = moduleLabels(await mountAs(role))
+  it.each<[Role, string[]]>([
+    ['admin', ['Panel', 'Flota', 'Órdenes', 'Inventario', 'Combustible', 'Configuración']],
+    ['reception', ['Panel', 'Flota', 'Órdenes', 'Inventario']],
+    ['mechanic', ['Panel', 'Flota', 'Órdenes']],
+    ['inventory_manager', ['Panel', 'Flota', 'Inventario', 'Combustible']],
+    ['fuel_dispatcher', ['Panel', 'Flota', 'Combustible']],
+  ])('%s ve solo sus módulos', async (role, modules) => {
+    expect(moduleLabels(await mountAs(role))).toEqual(modules)
+  })
 
-      expect(labels).not.toContain('Configuración')
-      expect(labels).toEqual(expect.arrayContaining(['Clientes', 'Órdenes', 'Inventario']))
+  it.each<Role>(['admin', 'reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
+    '%s ve Flota en lugar de Clientes, con enlace a los vehículos',
+    async (role) => {
+      const wrapper = await mountAs(role)
+
+      expect(moduleLabels(wrapper)).not.toContain('Clientes')
+      const item = wrapper.findAll('.sidebar-nav li').find((li) => li.text().includes('Flota'))!
+      expect(item.get('a').attributes('href')).toBe('/flota')
     },
   )
 
-  it.each<Role>(['admin', 'reception', 'mechanic', 'inventory_manager', 'fuel_dispatcher'])(
-    '%s ve Combustible disponible, con enlace a la flota',
+  it.each<Role>(['admin', 'inventory_manager', 'fuel_dispatcher'])(
+    '%s ve Combustible disponible, con enlace a los tanques',
     async (role) => {
       const wrapper = await mountAs(role)
 
       const item = wrapper.findAll('.sidebar-nav li').find((li) => li.text().includes('Combustible'))!
-      expect(item.get('a').attributes('href')).toBe('/combustible/flota')
+      expect(item.get('a').attributes('href')).toBe('/combustible/tanques')
       expect(item.find('.is-upcoming').exists()).toBe(false)
       expect(item.text()).not.toContain('Próximamente')
     },

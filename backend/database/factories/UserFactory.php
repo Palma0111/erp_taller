@@ -62,6 +62,11 @@ class UserFactory extends Factory
         return $this->role(Role::FuelDispatcher);
     }
 
+    public function root(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => Role::Admin, 'is_root' => true]);
+    }
+
     public function inactive(): static
     {
         return $this->state(fn (array $attributes) => ['is_active' => false]);

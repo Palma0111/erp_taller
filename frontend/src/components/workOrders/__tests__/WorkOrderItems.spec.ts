@@ -73,11 +73,11 @@ describe('WorkOrderItems', () => {
     const wrapper = setup()
     const rows = wrapper
       .findAll('tbody tr')
-      .map((row) => row.findAll('td').slice(0, 5).map((cell) => cell.text().replace(/\s+/g, ' ')))
+      .map((row) => row.findAll('td').slice(0, 4).map((cell) => cell.text().replace(/\s+/g, ' ')))
 
     expect(rows).toEqual([
-      ['Mano de obra', 'Cambio de pastillas Mano de obra · 1.5 × $1,000.00', '1.5', '$1,000.00', '$1,500.00'],
-      ['Repuesto', 'Pastillas delanteras Repuesto · 3 × $24.99', '3', '$24.99', '$74.97'],
+      ['Cambio de pastillas Mano de obra1.5 × $1,000.00', '1.5', '$1,000.00', '$1,500.00'],
+      ['Pastillas delanteras 3 × $24.99', '3', '$24.99', '$74.97'],
     ])
     expect(wrapper.get('[data-testid="order-total"]').text()).toBe('$1,574.97')
   })
@@ -96,7 +96,7 @@ describe('WorkOrderItems', () => {
     await flushPromises()
 
     expect(addMock).toHaveBeenCalledWith(12, {
-      type: 'labor',
+      type: 'part',
       description: 'Líquido de frenos',
       quantity: '1',
       unit_price: '24.99',

@@ -6,10 +6,8 @@ import {
   nitMask,
   nrcMask,
   phoneMask,
-  plateMask,
   productCodeMask,
   twoDecimalsMask,
-  vinMask,
   type InputMask,
 } from '../inputMasks'
 
@@ -83,9 +81,7 @@ describe('máscaras de texto', () => {
     expect(phoneMask.clean('2222+3333')).toBe('22223333')
   })
 
-  it('placa, VIN y código en mayúsculas y sin caracteres inválidos', () => {
-    expect(plateMask.clean('p 123-abc')).toBe('P123ABC')
-    expect(vinMask.clean('1hgcm82633a00435ioq2')).toBe('1HGCM82633A004352')
+  it('código en mayúsculas y sin caracteres inválidos', () => {
     expect(productCodeMask.clean('fil-123_ñ a/b.c')).toBe('FIL-123 A/B.C')
   })
 })

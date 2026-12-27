@@ -11,7 +11,7 @@ import WorkOrderStatusBadge from './WorkOrderStatusBadge.vue'
 
 /**
  * Historial de órdenes de un vehículo, de la más reciente a la más antigua.
- * La página es estado local: la URL del expediente ya identifica al vehículo.
+ * La página es estado local: la URL de la ficha ya identifica al vehículo.
  */
 const props = defineProps<{
   vehicleId: number

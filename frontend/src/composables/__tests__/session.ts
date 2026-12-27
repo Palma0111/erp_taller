@@ -3,40 +3,54 @@ import { useAuth } from '@/composables/useAuth'
 import * as authService from '@/services/auth'
 import type { Permission, Role, User } from '@/types/auth'
 
+const ALL_PERMISSIONS: readonly Permission[] = [
+  'fleet.view',
+  'work_orders.view',
+  'products.view',
+  'fuel.view',
+  'work_orders.manage',
+  'work_orders.diagnose',
+  'work_orders.progress',
+  'work_orders.close',
+  'work_orders.items',
+  'products.manage',
+  'stock.manage',
+  'settings.manage',
+  'users.manage',
+  'fuel.dispatch',
+  'fuel.stock',
+  'fuel.manage',
+  'fuel.costs',
+]
+
 /**
  * Permisos de cada rol, como los manda la API en GET /auth/me. La matriz real
  * vive en el backend (Role::permissions); esta copia solo arma usuarios de
  * prueba.
  */
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
-  admin: [
-    'clients.manage',
-    'vehicles.manage',
+  admin: ALL_PERMISSIONS,
+  reception: [
+    'fleet.view',
+    'work_orders.view',
+    'products.view',
     'work_orders.manage',
     'work_orders.diagnose',
     'work_orders.progress',
     'work_orders.close',
     'work_orders.items',
+  ],
+  mechanic: ['fleet.view', 'work_orders.view', 'work_orders.diagnose', 'work_orders.progress'],
+  inventory_manager: [
+    'products.view',
+    'fleet.view',
+    'fuel.view',
     'products.manage',
     'stock.manage',
-    'settings.manage',
-    'users.manage',
-    'fuel.dispatch',
     'fuel.stock',
-    'fuel.manage',
+    'fuel.costs',
   ],
-  reception: [
-    'clients.manage',
-    'vehicles.manage',
-    'work_orders.manage',
-    'work_orders.diagnose',
-    'work_orders.progress',
-    'work_orders.close',
-    'work_orders.items',
-  ],
-  mechanic: ['work_orders.diagnose', 'work_orders.progress'],
-  inventory_manager: ['products.manage', 'stock.manage', 'fuel.stock'],
-  fuel_dispatcher: ['fuel.dispatch', 'fuel.stock'],
+  fuel_dispatcher: ['fleet.view', 'fuel.view', 'fuel.dispatch', 'fuel.stock'],
 }
 
 const LABELS: Record<Role, string> = {

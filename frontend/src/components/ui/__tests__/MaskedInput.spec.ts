@@ -1,6 +1,6 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { gallonsMask, integerMask, nitMask, plateMask, type InputMask } from '@/utils/inputMasks'
+import { gallonsMask, integerMask, nitMask, productCodeMask, type InputMask } from '@/utils/inputMasks'
 import MaskedInput from '../MaskedInput.vue'
 
 let wrapper: VueWrapper<InstanceType<typeof MaskedInput>>
@@ -116,9 +116,9 @@ describe('MaskedInput', () => {
   })
 
   it('descarta lo inválido y lo quita también de la vista', async () => {
-    setup(plateMask, 'P123')
+    setup(productCodeMask, 'P123')
     input().setSelectionRange(4, 4)
-    await type('-a')
+    await type('_a')
     expect(input().value).toBe('P123A')
   })
 
@@ -154,9 +154,9 @@ describe('MaskedInput', () => {
   })
 
   it('no reescribe el campo a media composición', async () => {
-    setup(plateMask)
-    await edit('p-1', 3, { isComposing: true })
-    expect(input().value).toBe('p-1')
+    setup(productCodeMask)
+    await edit('p_1', 3, { isComposing: true })
+    expect(input().value).toBe('p_1')
     expect(value()).toBe('P1')
 
     input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))

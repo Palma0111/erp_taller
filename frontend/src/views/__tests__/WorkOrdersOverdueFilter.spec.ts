@@ -18,8 +18,7 @@ async function setup(url: string) {
     history: createMemoryHistory(),
     routes: [
       { path: '/ordenes', name: 'work-orders', component: WorkOrdersView },
-      { path: '/vehiculos/:id', name: 'vehicle-record', component: stub },
-      { path: '/clientes/:id', name: 'client-detail', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
       { path: '/ordenes/:id', name: 'work-order-detail', component: stub },
     ],
   })

@@ -25,7 +25,7 @@ import type {
 
 export interface FleetVehicleFilters {
   page?: number
-  /** Busca por placa (escrita como sea), marca, modelo o identificador externo. */
+  /** Busca por placa (escrita como sea), marca, modelo, identificador externo o conductor activo. */
   search?: string
   fuelType?: FuelType | null
   /** Incluye los inactivos; por defecto la API solo lista activos. */
@@ -45,7 +45,7 @@ export async function listFleetVehicles(filters: FleetVehicleFilters = {}): Prom
   return data
 }
 
-/** Con conductor y expediente del taller. */
+/** Con su conductor actual. */
 export async function getFleetVehicle(id: number): Promise<FleetVehicle> {
   const { data } = await http.get<Resource<FleetVehicle>>(`/fleet/vehicles/${id}`)
   return data.data
@@ -98,6 +98,8 @@ export interface FuelTankFilters {
   fuelType?: FuelType | null
   /** Incluye los desactivados; por defecto la API solo lista activos. */
   includeInactive?: boolean
+  /** Solo los que están en su mínimo o por debajo. */
+  lowStock?: boolean
 }
 
 /** Tanques por nombre, con su existencia y costo promedio. */
@@ -108,6 +110,7 @@ export async function listFuelTanks(filters: FuelTankFilters = {}): Promise<Pagi
       per_page: filters.perPage,
       fuel_type: filters.fuelType || undefined,
       include_inactive: filters.includeInactive ? 1 : undefined,
+      low_stock: filters.lowStock ? 1 : undefined,
     },
   })
   return data
@@ -144,6 +147,7 @@ export async function adjustFuelStock(id: number, payload: FuelAdjustmentPayload
 
 export interface FuelMovementFilters {
   page?: number
+  perPage?: number
   type?: FuelMovementType | null
 }
 
@@ -153,7 +157,7 @@ export async function listFuelMovements(
   filters: FuelMovementFilters = {},
 ): Promise<Paginated<FuelMovement>> {
   const { data } = await http.get<Paginated<FuelMovement>>(`/fuel/tanks/${tankId}/movements`, {
-    params: { page: filters.page ?? 1, type: filters.type || undefined },
+    params: { page: filters.page ?? 1, per_page: filters.perPage, type: filters.type || undefined },
   })
   return data
 }
@@ -169,6 +173,8 @@ export interface FuelDispatchFilters {
   tankId?: number | null
   /** true, solo anulados; false, solo vigentes; sin valor, todos. */
   voided?: boolean | null
+  /** Solo los vigentes con lecturas para revisar. */
+  unusualReadings?: boolean
 }
 
 /** Despachos, del más reciente al más antiguo. */
@@ -183,6 +189,7 @@ export async function listFuelDispatches(filters: FuelDispatchFilters = {}): Pro
       driver_id: filters.driverId ?? undefined,
       fuel_tank_id: filters.tankId ?? undefined,
       voided: filters.voided == null ? undefined : Number(filters.voided),
+      unusual_readings: filters.unusualReadings ? 1 : undefined,
     },
   })
   return data
@@ -220,8 +227,14 @@ export async function getFuelConsumption(
   return data.data
 }
 
-export async function getFuelEfficiency(period: FuelReportPeriod): Promise<FuelEfficiencyReport> {
-  const { data } = await http.get<Resource<FuelEfficiencyReport>>('/fuel/reports/efficiency', { params: period })
+/** Con outOfRange, solo los vehículos que se salen de su rango. */
+export async function getFuelEfficiency(
+  period: FuelReportPeriod,
+  outOfRange = false,
+): Promise<FuelEfficiencyReport> {
+  const { data } = await http.get<Resource<FuelEfficiencyReport>>('/fuel/reports/efficiency', {
+    params: { ...period, out_of_range: outOfRange ? 1 : undefined },
+  })
   return data.data
 }
 
@@ -232,14 +245,19 @@ export async function getFuelReconciliation(period: FuelReportPeriod): Promise<F
   return data.data
 }
 
-/** El reporte en CSV para Excel. groupBy solo aplica al de consumo. */
+/** El reporte en CSV para Excel. groupBy solo aplica al de consumo, y outOfRange al de rendimiento. */
 export async function getFuelReportCsv(
   report: FuelReportName,
   period: FuelReportPeriod,
-  groupBy?: FuelConsumptionGroup,
+  options: { groupBy?: FuelConsumptionGroup; outOfRange?: boolean } = {},
 ): Promise<Blob> {
   const { data } = await http.get<Blob>(`/fuel/reports/${report}`, {
-    params: { ...period, group_by: groupBy, format: 'csv' },
+    params: {
+      ...period,
+      group_by: options.groupBy,
+      out_of_range: options.outOfRange ? 1 : undefined,
+      format: 'csv',
+    },
     // Como blob: leerlo como texto le quitaría el BOM que Excel necesita.
     responseType: 'blob',
   })

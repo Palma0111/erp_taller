@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * rendimiento con 2. tank_capacity es la capacidad que vale: la del proveedor
  * y, si no la trae, la propia del ERP (tank_capacity_source dice cuál).
  *
- * El conductor y el expediente del taller van si se cargaron.
+ * El conductor actual, el que manda la API, va si se cargó.
  *
  * @mixin FleetVehicle
  */
@@ -44,10 +44,6 @@ class FleetVehicleResource extends JsonResource
             'tank_capacity' => $this->tankCapacity(),
             'tank_capacity_source' => $this->tankCapacitySource(),
             'expected_km_per_gallon' => $this->expected_km_per_gallon,
-            'workshop_vehicle' => $this->whenLoaded('workshopVehicle', fn () => $this->workshopVehicle === null ? null : [
-                'id' => $this->workshopVehicle->id,
-                'plate' => $this->workshopVehicle->plate,
-            ]),
             'is_active' => $this->is_active,
             'synced_at' => $this->synced_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

@@ -16,7 +16,7 @@ class ListWorkOrdersRequest extends PaginatedRequest
         return [
             ...parent::rules(),
             'status' => ['sometimes', Rule::enum(WorkOrderStatus::class)],
-            'vehicle_id' => ['sometimes', 'integer', 'exists:vehicles,id'],
+            'fleet_vehicle_id' => ['sometimes', 'integer', 'exists:fleet_vehicles,id'],
             'overdue' => ['sometimes', 'boolean'],
         ];
     }
@@ -29,7 +29,7 @@ class ListWorkOrdersRequest extends PaginatedRequest
         return [
             ...parent::attributes(),
             'status' => 'estado',
-            'vehicle_id' => 'vehículo',
+            'fleet_vehicle_id' => 'vehículo',
             'overdue' => 'atrasadas',
         ];
     }
@@ -43,7 +43,7 @@ class ListWorkOrdersRequest extends PaginatedRequest
 
     public function vehicleId(): ?int
     {
-        $vehicleId = $this->validated('vehicle_id');
+        $vehicleId = $this->validated('fleet_vehicle_id');
 
         return $vehicleId === null ? null : (int) $vehicleId;
     }

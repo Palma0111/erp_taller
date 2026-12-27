@@ -3,6 +3,7 @@
 namespace App\Modules\WorkOrders\Http\Requests;
 
 use App\Modules\WorkOrders\Enums\WorkOrderItemType;
+use App\Modules\WorkOrders\Models\WorkOrderItem;
 use App\Shared\Http\Requests\ApiFormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,6 +15,9 @@ use Illuminate\Validation\Rule;
  * Con product_id, la descripción y el precio son opcionales: si faltan,
  * salen del producto. En el PUT, omitir product_id conserva el producto de
  * la línea; como aquí no se sabe cuál es, entonces van descripción y precio.
+ *
+ * El tipo es siempre repuesto, salvo al editar una línea de mano de obra
+ * anterior, que puede seguir siéndolo.
  */
 class SaveWorkOrderItemRequest extends ApiFormRequest
 {
@@ -29,12 +33,26 @@ class SaveWorkOrderItemRequest extends ApiFormRequest
     public function rules(): array
     {
         return [
-            'type' => ['required', Rule::enum(WorkOrderItemType::class)],
+            'type' => ['required', Rule::enum(WorkOrderItemType::class)->only($this->allowedTypes())],
             'product_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id'],
             'description' => ['required_without:product_id', 'nullable', 'string', 'max:255'],
             'quantity' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:'.self::MAX_QUANTITY],
             'unit_price' => ['required_without:product_id', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:'.self::MAX_UNIT_PRICE],
         ];
+    }
+
+    /**
+     * @return list<WorkOrderItemType>
+     */
+    private function allowedTypes(): array
+    {
+        $item = $this->route('item');
+        $isLabor = $item !== null && WorkOrderItem::query()
+            ->whereKey($item)
+            ->where('type', WorkOrderItemType::Labor)
+            ->exists();
+
+        return $isLabor ? WorkOrderItemType::cases() : [WorkOrderItemType::Part];
     }
 
     /**

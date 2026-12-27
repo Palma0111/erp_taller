@@ -109,7 +109,7 @@ async function confirmVoid(): Promise<void> {
             <dt>Vehículo</dt>
             <dd>
               <RouterLink
-                :to="{ name: 'fuel-fleet-detail', params: { id: dispatch.fleet_vehicle.id } }"
+                :to="{ name: 'fleet-vehicle-detail', params: { id: dispatch.fleet_vehicle.id } }"
                 class="text-data"
               >
                 {{ dispatch.fleet_vehicle.plate }}
@@ -133,11 +133,11 @@ async function confirmVoid(): Promise<void> {
             <dt>Galones</dt>
             <dd class="text-data">{{ formatGallons(dispatch.gallons) }}</dd>
           </div>
-          <div>
+          <div v-if="dispatch.unit_cost !== null">
             <dt>Costo por galón</dt>
             <dd class="text-data">{{ formatFuelMoney(dispatch.unit_cost) }}</dd>
           </div>
-          <div>
+          <div v-if="dispatch.total !== null">
             <dt>Total</dt>
             <dd class="text-data" data-testid="total">{{ formatFuelMoney(dispatch.total) }}</dd>
           </div>

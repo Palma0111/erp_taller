@@ -24,13 +24,21 @@ export type NavigationItem = AvailableNavigationItem | UpcomingNavigationItem
 
 export const navigationItems: readonly NavigationItem[] = [
   { id: 'dashboard', label: 'Panel', icon: 'dashboard', status: 'available', routeName: 'dashboard' },
-  { id: 'clients', label: 'Clientes', icon: 'users', status: 'available', routeName: 'clients' },
+  {
+    id: 'fleet',
+    label: 'Flota',
+    icon: 'truck',
+    status: 'available',
+    routeName: 'fleet',
+    permission: 'fleet.view',
+  },
   {
     id: 'orders',
     label: 'Órdenes',
     icon: 'clipboard',
     status: 'available',
     routeName: 'work-orders',
+    permission: 'work_orders.view',
   },
   {
     id: 'inventory',
@@ -38,8 +46,16 @@ export const navigationItems: readonly NavigationItem[] = [
     icon: 'package',
     status: 'available',
     routeName: 'products',
+    permission: 'products.view',
   },
-  { id: 'fuel', label: 'Combustible', icon: 'fuel', status: 'available', routeName: 'fuel-fleet' },
+  {
+    id: 'fuel',
+    label: 'Combustible',
+    icon: 'fuel',
+    status: 'available',
+    routeName: 'fuel-tanks',
+    permission: 'fuel.view',
+  },
   {
     id: 'settings',
     label: 'Configuración',

@@ -2,12 +2,12 @@
 
 namespace App\Modules\Fuel\Repositories;
 
+use App\Modules\Fuel\Enums\FleetSyncStatus;
 use App\Modules\Fuel\Enums\FuelType;
 use App\Modules\Fuel\Models\Driver;
 use App\Modules\Fuel\Models\FleetSyncRun;
 use App\Modules\Fuel\Models\FleetVehicle;
-use App\Modules\Vehicles\Models\Vehicle;
-use App\Modules\Vehicles\Support\PlateNormalizer;
+use App\Shared\Support\PlateNormalizer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,8 +19,9 @@ use Illuminate\Database\Eloquent\Collection;
 class FleetRepository
 {
     /**
-     * Por placa. Busca en placa (normalizada), marca, modelo e identificador
-     * externo. Sin includeInactive, solo activos.
+     * Por placa. Busca en placa (normalizada), marca, modelo, identificador
+     * externo y nombre del conductor asignado, si sigue activo: uno que ya no
+     * está en la flota no encuentra vehículos. Sin includeInactive, solo activos.
      *
      * @return LengthAwarePaginator<int, FleetVehicle>
      */
@@ -34,7 +35,8 @@ class FleetRepository
                 $query->where(function (Builder $query) use ($term, $plate): void {
                     $query->where('brand', 'like', $term)
                         ->orWhere('model', 'like', $term)
-                        ->orWhere('external_id', 'like', $term);
+                        ->orWhere('external_id', 'like', $term)
+                        ->orWhereHas('driver', fn (Builder $query) => $query->where('is_active', true)->where('name', 'like', $term));
                     if ($plate !== '') {
                         $query->orWhere('plate', 'like', $this->like($plate));
                     }
@@ -68,9 +70,32 @@ class FleetRepository
             ->paginate($perPage);
     }
 
+    /**
+     * Por placa exacta, ya normalizada. La placa no es única (es dato del
+     * proveedor): gana el activo y, entre iguales, el más antiguo.
+     */
+    public function findVehicleByPlate(string $plate): ?FleetVehicle
+    {
+        return FleetVehicle::query()
+            ->with('driver')
+            ->where('plate', $plate)
+            ->orderByDesc('is_active')
+            ->orderBy('id')
+            ->first();
+    }
+
     public function findVehicle(int $id): ?FleetVehicle
     {
-        return FleetVehicle::query()->with(['driver', 'workshopVehicle'])->find($id);
+        return FleetVehicle::query()->with('driver')->find($id);
+    }
+
+    /**
+     * Lee el vehículo y bloquea su fila hasta que termine la transacción, para
+     * que dos órdenes abiertas a la vez no se salten la regla de una sola.
+     */
+    public function findVehicleForUpdate(int $id): ?FleetVehicle
+    {
+        return FleetVehicle::query()->lockForUpdate()->find($id);
     }
 
     /**
@@ -110,21 +135,6 @@ class FleetRepository
     }
 
     /**
-     * Expedientes del taller con esas placas (ya normalizadas): placa => id.
-     *
-     * @param  list<string>  $plates
-     * @return array<string, int>
-     */
-    public function workshopVehicleIdsByPlate(array $plates): array
-    {
-        if ($plates === []) {
-            return [];
-        }
-
-        return Vehicle::query()->whereIn('plate', array_values(array_unique($plates)))->pluck('id', 'plate')->all();
-    }
-
-    /**
      * @param  array<string, mixed>  $attributes
      */
     public function createRun(array $attributes): FleetSyncRun
@@ -144,6 +154,16 @@ class FleetRepository
             ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    /** La más reciente que ya terminó, bien o mal. */
+    public function latestFinishedRun(): ?FleetSyncRun
+    {
+        return FleetSyncRun::query()
+            ->where('status', '!=', FleetSyncStatus::Running)
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->first();
     }
 
     private function like(string $search): string

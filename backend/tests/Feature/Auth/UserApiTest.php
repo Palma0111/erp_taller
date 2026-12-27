@@ -96,7 +96,7 @@ class UserApiTest extends TestCase
             ->assertJsonPath('data.1.is_active', true)
             ->assertJsonPath('meta.total', 2);
         $this->assertSame(
-            ['id', 'name', 'email', 'role', 'role_label', 'is_active', 'created_at', 'updated_at'],
+            ['id', 'name', 'email', 'role', 'role_label', 'is_active', 'is_root', 'created_at', 'updated_at'],
             array_keys($response->json('data.0')),
         );
     }

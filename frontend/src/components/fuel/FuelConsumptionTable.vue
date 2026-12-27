@@ -4,7 +4,8 @@ import type { FuelConsumptionReport, FuelConsumptionRow } from '@/types/fuel'
 import { formatFuelMoney, formatGallons } from '@/utils/format'
 
 /**
- * Consumo del período, del que más gastó al que menos. Cada nombre lleva a sus
+ * Consumo del período, del que más gastó al que menos. Sin permiso para ver
+ * costos, no hay columna de costo. Cada nombre lleva a sus
  * despachos vigentes del mismo período, que son los que suma la fila.
  */
 const props = defineProps<{
@@ -25,7 +26,7 @@ function dispatchesLink(row: FuelConsumptionRow) {
         <th scope="col">{{ report.group_by === 'vehicle' ? 'Vehículo' : 'Conductor' }}</th>
         <th scope="col" class="d-none d-md-table-cell text-end">Despachos</th>
         <th scope="col" class="text-end">Galones</th>
-        <th scope="col" class="text-end">Costo</th>
+        <th v-if="report.totals.total !== null" scope="col" class="text-end">Costo</th>
       </tr>
     </thead>
     <tbody>
@@ -40,7 +41,7 @@ function dispatchesLink(row: FuelConsumptionRow) {
         </td>
         <td class="d-none d-md-table-cell text-data text-end">{{ row.dispatches }}</td>
         <td class="text-data text-end">{{ formatGallons(row.gallons) }}</td>
-        <td class="text-data text-end">{{ formatFuelMoney(row.total) }}</td>
+        <td v-if="row.total !== null" class="text-data text-end">{{ formatFuelMoney(row.total) }}</td>
       </tr>
     </tbody>
     <tfoot>
@@ -48,7 +49,7 @@ function dispatchesLink(row: FuelConsumptionRow) {
         <th scope="row">Total</th>
         <td class="d-none d-md-table-cell text-data text-end">{{ report.totals.dispatches }}</td>
         <td class="text-data text-end">{{ formatGallons(report.totals.gallons) }}</td>
-        <td class="text-data text-end">{{ formatFuelMoney(report.totals.total) }}</td>
+        <td v-if="report.totals.total !== null" class="text-data text-end">{{ formatFuelMoney(report.totals.total) }}</td>
       </tr>
     </tfoot>
   </table>

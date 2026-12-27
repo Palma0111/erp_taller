@@ -12,7 +12,7 @@ use RuntimeException;
  */
 abstract class DomainException extends RuntimeException
 {
-    /** Código estable en mayúsculas, por ejemplo CLIENT_NOT_FOUND. */
+    /** Código estable en mayúsculas, por ejemplo PRODUCT_NOT_FOUND. */
     abstract public function errorCode(): string;
 
     /** Código de estado HTTP con el que se responde. */

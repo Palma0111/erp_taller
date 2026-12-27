@@ -2,6 +2,8 @@
 
 namespace App\Modules\Fuel\Services;
 
+use App\Modules\Fuel\Enums\FleetSyncHealth;
+use App\Modules\Fuel\Enums\FleetSyncStatus;
 use App\Modules\Fuel\Enums\FuelType;
 use App\Modules\Fuel\Exceptions\FleetVehicleNotFoundException;
 use App\Modules\Fuel\Models\Driver;
@@ -39,6 +41,14 @@ class FleetService
     }
 
     /**
+     * @throws FleetVehicleNotFoundException
+     */
+    public function findVehicleByPlate(string $plate): FleetVehicle
+    {
+        return $this->fleet->findVehicleByPlate($plate) ?? throw new FleetVehicleNotFoundException;
+    }
+
+    /**
      * Cambia solo los datos propios que vienen en $data.
      *
      * @param  array<string, mixed>  $data
@@ -51,7 +61,7 @@ class FleetService
 
         $this->fleet->updateVehicle($vehicle, array_intersect_key($data, array_flip(self::EDITABLE_FIELDS)));
 
-        return $vehicle->refresh()->load(['driver', 'workshopVehicle']);
+        return $vehicle->refresh()->load('driver');
     }
 
     /**
@@ -68,5 +78,24 @@ class FleetService
     public function listSyncRuns(int $perPage): LengthAwarePaginator
     {
         return $this->fleet->paginateRuns($perPage);
+    }
+
+    /**
+     * Si la flota está al día, según la última sincronización terminada. Una
+     * en curso no cuenta: si se quedó colgada, la anterior acaba por vencer.
+     *
+     * @return array{status: string, last_run_at: ?string}
+     */
+    public function syncHealth(): array
+    {
+        $run = $this->fleet->latestFinishedRun();
+        $health = match (true) {
+            $run === null => FleetSyncHealth::Never,
+            $run->status === FleetSyncStatus::Failed => FleetSyncHealth::Failed,
+            $run->started_at->lt(now()->subHours((int) config('fleet.stale_after_hours'))) => FleetSyncHealth::Stale,
+            default => FleetSyncHealth::Ok,
+        };
+
+        return ['status' => $health->value, 'last_run_at' => $run?->started_at->toIso8601String()];
     }
 }

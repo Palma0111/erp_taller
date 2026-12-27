@@ -3,8 +3,10 @@ export type Role = 'admin' | 'reception' | 'mechanic' | 'inventory_manager' | 'f
 
 /** Permisos que puede traer la sesión. La matriz por rol vive en la API. */
 export type Permission =
-  | 'clients.manage'
-  | 'vehicles.manage'
+  | 'fleet.view'
+  | 'work_orders.view'
+  | 'products.view'
+  | 'fuel.view'
   | 'work_orders.manage'
   | 'work_orders.diagnose'
   | 'work_orders.progress'
@@ -17,8 +19,20 @@ export type Permission =
   | 'fuel.dispatch'
   | 'fuel.stock'
   | 'fuel.manage'
+  | 'fuel.costs'
 
-/** Usuario de la sesión, tal como lo devuelve GET /api/auth/me. */
+/** Simulación de roles; la API solo la manda a la cuenta root. */
+export interface RoleSimulation {
+  active: boolean
+  /** Cómo se llama la cuenta sin simular («Root»), aunque se esté simulando otro. */
+  own_role_label: string
+  roles: readonly { value: Role; label: string }[]
+}
+
+/**
+ * Usuario de la sesión, tal como lo devuelve GET /api/auth/me. Mientras simula
+ * un rol, role, role_label y permissions son los del rol simulado.
+ */
 export interface User {
   id: number
   name: string
@@ -27,6 +41,7 @@ export interface User {
   /** Nombre del rol para mostrar, en español. */
   role_label: string
   permissions: readonly Permission[]
+  simulation?: RoleSimulation
 }
 
 export interface LoginPayload {

@@ -58,6 +58,7 @@ function user(id: number, name: string, overrides: Partial<ManagedUser> = {}): M
     role: 'mechanic',
     role_label: 'Mecánico',
     is_active: true,
+    is_root: false,
     created_at: '2026-12-11T15:00:00+00:00',
     updated_at: '2026-12-11T15:00:00+00:00',
     ...overrides,
@@ -154,6 +155,16 @@ describe('UsersView', () => {
     expect(own.get('a[aria-label="Cambiar tu contraseña en Mi cuenta"]').attributes('href')).toBe(
       '/mi-cuenta',
     )
+  })
+
+  it('la cuenta root se ve, pero sin acciones', async () => {
+    listMock.mockResolvedValue(page([ana, user(2, 'Soporte', { role: 'admin', role_label: 'Root', is_root: true })]))
+    const { wrapper } = await setup()
+
+    const row = rowOf(wrapper, 'Soporte')
+    expect(row.text()).toContain('Root')
+    expect(row.text()).toContain('Protegida')
+    expect(row.findAll('button, a')).toHaveLength(0)
   })
 
   it('en la propia cuenta el rol está bloqueado', async () => {

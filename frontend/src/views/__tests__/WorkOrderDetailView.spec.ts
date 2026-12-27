@@ -42,8 +42,7 @@ export async function mountDetail(id = 12) {
     routes: [
       { path: '/ordenes', name: 'work-orders', component: stub },
       { path: '/ordenes/:id', name: 'work-order-detail', component: WorkOrderDetailView },
-      { path: '/vehiculos/:id', name: 'vehicle-record', component: stub },
-      { path: '/clientes/:id', name: 'client-detail', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
     ],
   })
   await router.push(`/ordenes/${id}`)
@@ -76,7 +75,7 @@ describe('WorkOrderDetailView: datos', () => {
     updateWorkOrderMock.mockReset()
   })
 
-  it('muestra folio, estado, vehículo, cliente, creador y fechas en hora local', async () => {
+  it('muestra folio, estado, vehículo, conductor, creador y fechas en hora local', async () => {
     getWorkOrderMock.mockResolvedValue(
       workOrder(12, {
         status: 'in_progress',
@@ -93,12 +92,20 @@ describe('WorkOrderDetailView: datos', () => {
     expect(wrapper.get('h1').text()).toContain('En proceso')
     expect(dataValue(wrapper, 'Diagnóstico')).toBe('Pastillas gastadas.')
     expect(dataValue(wrapper, 'Notas')).toBe('—')
-    expect(dataValue(wrapper, 'Cliente')).toBe('Lucía Pereira+50370000000')
+    expect(dataValue(wrapper, 'Conductor al recibirlo')).toBe('Lucía Pereira Licencia LIC-0003')
     expect(dataValue(wrapper, 'Km de entrada')).toBe('80,200 km')
     expect(dataValue(wrapper, 'Abrió')).toBe('Recepción')
     expect(dataValue(wrapper, 'Iniciada')).toBe('09/12/2026, 5:00 p. m.')
     expect(dataValue(wrapper, 'Terminada')).toBeUndefined()
-    expect(wrapper.get('a.plate').attributes('href')).toBe('/vehiculos/7')
+    expect(wrapper.get('a.plate').attributes('href')).toBe('/flota/7')
+  })
+
+  it('una orden sin conductor lo dice', async () => {
+    getWorkOrderMock.mockResolvedValue(workOrder(12, { driver_id: null, driver: null }))
+
+    const wrapper = await mountDetail(12)
+
+    expect(dataValue(wrapper, 'Conductor al recibirlo')).toBe('Sin conductor asignado')
   })
 
   it('una orden que no existe muestra el aviso sin «Reintentar»', async () => {

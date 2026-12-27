@@ -8,21 +8,35 @@ use App\Modules\WorkOrders\Models\WorkOrder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\WorkOrderSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Fuel\UsesFleetMockFolder;
 use Tests\TestCase;
 
 /**
- * WorkOrderSeeder corre sobre los datos del Sprint 1 y deja órdenes que
+ * WorkOrderSeeder corre sobre la flota sincronizada y deja órdenes que
  * cumplen las reglas del módulo.
  */
 class WorkOrderSeederTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesFleetMockFolder;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpFleetMockFolder();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownFleetMockFolder();
+        parent::tearDown();
+    }
 
     public function test_without_users_it_skips_and_the_rest_still_seeds(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseCount('vehicles', 15);
+        $this->assertDatabaseCount('fleet_vehicles', 15);
         $this->assertDatabaseCount('work_orders', 0);
     }
 
@@ -43,16 +57,17 @@ class WorkOrderSeederTest extends TestCase
 
         $orders = WorkOrder::query()->with(['vehicle', 'items'])->orderBy('id')->get();
 
-        foreach ($orders->groupBy('vehicle_id') as $vehicleOrders) {
+        foreach ($orders->groupBy('fleet_vehicle_id') as $vehicleOrders) {
             $vehicle = $vehicleOrders->first()->vehicle;
 
+            $this->assertTrue($vehicle->is_active, 'Solo vehículos activos');
             $this->assertLessThanOrEqual(1, $vehicleOrders->filter(fn (WorkOrder $o) => $o->status->isOpen())->count(), 'Una OT abierta por vehículo');
-            $this->assertSame($vehicle->mileage, $vehicleOrders->max('mileage_in'), 'La última visita deja el kilometraje del vehículo');
+            $this->assertSame($vehicle->odometer ?? 50_000, $vehicleOrders->max('mileage_in'), 'La última visita deja el kilometraje del vehículo');
             $this->assertSame($vehicleOrders->pluck('mileage_in')->all(), $vehicleOrders->pluck('mileage_in')->sort()->values()->all(), 'El kilometraje crece con el tiempo');
         }
 
         foreach ($orders as $order) {
-            $this->assertSame($order->vehicle->client_id, $order->client_id);
+            $this->assertSame($order->vehicle->driver_id, $order->driver_id);
 
             $column = $order->status->timestampColumn();
             if ($column !== null) {
