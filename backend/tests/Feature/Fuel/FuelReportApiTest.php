@@ -240,6 +240,23 @@ class FuelReportApiTest extends TestCase
             ->assertJsonPath('data.rows.0.status', $status);
     }
 
+    public function test_efficiency_can_show_only_what_is_out_of_range(): void
+    {
+        $low = $this->vehicle('P200002');
+        $this->at('2026-12-10 09:00');
+        foreach ([[$this->vehicle, 300], [$low, 100]] as [$vehicle, $distance]) {
+            $this->dispatchFuel('10', 1000, $vehicle);
+            $this->dispatchFuel('10', 1000 + $distance, $vehicle);
+        }
+
+        $this->getJson('/api/fuel/reports/efficiency'.self::DECEMBER_10.'&out_of_range=1')
+            ->assertJsonCount(1, 'data.rows')
+            ->assertJsonPath('data.rows.0.vehicle.plate', 'P200002');
+        $csv = $this->get('/api/fuel/reports/efficiency'.self::DECEMBER_10.'&out_of_range=1&format=csv')->assertOk()->getContent();
+        $this->assertStringContainsString('P200002', $csv);
+        $this->assertStringNotContainsString('P100001', $csv);
+    }
+
     public function test_efficiency_without_expected_or_without_a_previous_dispatch_is_not_compared(): void
     {
         $withoutExpected = $this->vehicle('P200002', null);

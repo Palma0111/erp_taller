@@ -3,6 +3,7 @@
 namespace App\Modules\Fuel\Models;
 
 use App\Modules\Fuel\Enums\FuelType;
+use App\Modules\Fuel\Support\FuelDecimal;
 use Database\Factories\FuelTankFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -38,6 +39,16 @@ class FuelTank extends Model
             'average_cost' => 'decimal:4',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * En su mínimo o por debajo. Un mínimo de 0 no avisa: el tanque no tiene
+     * mínimo. FuelTankRepository aplica la misma regla al filtrar y contar.
+     */
+    public function isLowStock(): bool
+    {
+        return FuelDecimal::compareGallons($this->min_stock, '0') > 0
+            && FuelDecimal::compareGallons($this->stock, $this->min_stock) <= 0;
     }
 
     /**

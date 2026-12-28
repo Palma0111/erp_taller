@@ -5,6 +5,7 @@ namespace App\Modules\Fuel\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Fuel\Enums\ConsumptionGroup;
 use App\Modules\Fuel\Http\Requests\FuelConsumptionRequest;
+use App\Modules\Fuel\Http\Requests\FuelEfficiencyRequest;
 use App\Modules\Fuel\Http\Requests\FuelReportRequest;
 use App\Modules\Fuel\Services\FuelReportService;
 use App\Shared\Support\Csv;
@@ -44,9 +45,9 @@ class FuelReportController extends Controller
         );
     }
 
-    public function efficiency(FuelReportRequest $request): JsonResponse|Response
+    public function efficiency(FuelEfficiencyRequest $request): JsonResponse|Response
     {
-        $report = $this->reports->efficiency($request->period());
+        $report = $this->reports->efficiency($request->period(), $request->onlyOutOfRange());
 
         if (! $request->wantsCsv()) {
             return response()->json(['data' => $report]);

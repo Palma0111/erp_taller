@@ -16,5 +16,24 @@ export interface Dashboard {
   }
   /** Productos activos en su mínimo o por debajo. */
   low_stock_products: number
+  fuel: {
+    /** Tanques activos en su mínimo o por debajo; un mínimo de 0 no avisa. */
+    low_stock_tanks: number
+    /** Del día 1 a hoy, en días del taller. */
+    this_month: {
+      from: string
+      to: string
+      /** Sin los anulados, igual que los galones. */
+      dispatches: number
+      /** Con 3 decimales, como texto: "1500.500". */
+      gallons: string
+      out_of_range_vehicles: number
+    }
+    fleet_sync: {
+      /** stale: la última tiene más de 3 horas; never: ninguna ha terminado. */
+      status: 'ok' | 'failed' | 'stale' | 'never'
+      last_run_at: string | null
+    }
+  }
   timezone: string
 }

@@ -6,7 +6,7 @@ import { useRequest } from '@/composables/useRequest'
 import { workOrderStatusInfo } from '@/config/workOrderStatus'
 import { getDashboard } from '@/services/dashboard'
 import type { WorkOrderStatus } from '@/types/workOrder'
-import { formatMoney } from '@/utils/format'
+import { formatGallons, formatMoney, formatTimeAgo } from '@/utils/format'
 
 const { data: dashboard, error: loadError, run: load } = useRequest(getDashboard)
 
@@ -15,7 +15,8 @@ onMounted(load)
 interface LinkCard {
   id: string
   label: string
-  value: number
+  value: number | string
+  unit?: string
   hint: string
   to: RouteLocationRaw
   /** Resalta la tarjeta: algo pide atención. */
@@ -65,6 +66,55 @@ const lowStockCard = computed<LinkCard | null>(() => {
   }
 })
 
+const fuelCards = computed<LinkCard[]>(() => {
+  if (!dashboard.value) return []
+  const { low_stock_tanks, this_month } = dashboard.value.fuel
+  const { from, to, dispatches, gallons, out_of_range_vehicles } = this_month
+  const period = { desde: from, hasta: to }
+
+  return [
+    {
+      id: 'low-stock-tanks',
+      label: 'Tanques bajo el mínimo',
+      value: low_stock_tanks,
+      hint: low_stock_tanks > 0 ? 'Hay que reponerlos.' : 'Ninguno está bajo su mínimo.',
+      to: { name: 'fuel-tanks', query: { bajo_minimo: '1' } },
+      alert: low_stock_tanks > 0,
+    },
+    {
+      id: 'fuel-month',
+      label: 'Despachado este mes',
+      value: formatGallons(gallons),
+      unit: 'gal',
+      hint: dispatches === 1 ? 'En 1 despacho, sin los anulados.' : `En ${dispatches} despachos, sin los anulados.`,
+      to: { name: 'fuel-dispatches', query: { ...period, anulados: '0' } },
+    },
+    {
+      id: 'out-of-range',
+      label: 'Rendimiento fuera de rango',
+      value: out_of_range_vehicles,
+      hint: out_of_range_vehicles > 0 ? 'Vehículos por revisar este mes.' : 'Ningún vehículo este mes.',
+      to: { name: 'fuel-reports', query: { reporte: 'rendimiento', ...period, fuera_de_rango: '1' } },
+      alert: out_of_range_vehicles > 0,
+    },
+  ]
+})
+
+/** Aviso si la copia de la flota puede estar desactualizada. */
+const syncNotice = computed(() => {
+  const sync = dashboard.value?.fuel.fleet_sync
+  switch (sync?.status) {
+    case 'failed':
+      return `La última sincronización de la flota falló (${formatTimeAgo(sync.last_run_at)}).`
+    case 'stale':
+      return `La flota lleva más de 3 horas sin sincronizarse: la última fue ${formatTimeAgo(sync.last_run_at)}.`
+    case 'never':
+      return 'La flota todavía no se ha sincronizado.'
+    default:
+      return null
+  }
+})
+
 /** "2026-12" → "diciembre de 2026". El día 15 evita que la zona horaria cambie el mes. */
 const monthLabel = computed(() => {
   if (!dashboard.value) return ''
@@ -92,6 +142,12 @@ const monthLabel = computed(() => {
     <p v-else-if="!dashboard" class="empty-state panel mb-0">Cargando el panel…</p>
 
     <template v-else>
+      <AppAlert v-if="syncNotice" variant="warning" class="dashboard-notice" data-testid="fleet-sync-notice">
+        {{ syncNotice }}
+        {{ ' ' }}
+        <RouterLink :to="{ name: 'fuel-sync-runs' }" class="alert-link">Ver sincronizaciones</RouterLink>
+      </AppAlert>
+
       <h2 class="dashboard-group">Órdenes en el taller</h2>
       <ul class="dashboard-grid" role="list">
         <li v-for="card in orderCards" :key="card.id">
@@ -135,6 +191,25 @@ const monthLabel = computed(() => {
           </RouterLink>
         </div>
       </div>
+
+      <h2 class="dashboard-group">Combustible</h2>
+      <ul class="dashboard-grid dashboard-grid-fuel" role="list">
+        <li v-for="card in fuelCards" :key="card.id">
+          <RouterLink
+            :to="card.to"
+            class="dashboard-card is-link"
+            :class="{ 'is-alert': card.alert }"
+            :data-card="card.id"
+          >
+            <span class="dashboard-label">{{ card.label }}</span>
+            <span class="dashboard-value">
+              {{ card.value }}
+              <small v-if="card.unit" class="dashboard-unit">{{ card.unit }}</small>
+            </span>
+            <span class="dashboard-hint">{{ card.hint }}</span>
+          </RouterLink>
+        </li>
+      </ul>
     </template>
   </section>
 </template>
@@ -165,6 +240,31 @@ const monthLabel = computed(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: $space-4;
+  margin-bottom: $space-6;
+
+  // La tarjeta ocupa lo que deja el título, sin salirse de la columna.
+  > div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dashboard-card {
+    flex: 1;
+    height: auto;
+  }
+}
+
+.dashboard-grid-fuel {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
+.dashboard-notice {
+  margin-bottom: $space-5;
+}
+
+.dashboard-unit {
+  font-size: 1rem;
 }
 
 .dashboard-card {
@@ -220,8 +320,19 @@ const monthLabel = computed(() => {
 }
 
 @media (max-width: ($breakpoint-desktop - 0.02px)) {
-  .dashboard-grid {
+  .dashboard-grid:not(.dashboard-grid-fuel) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  // Tres columnas angostas: que los galones del mes quepan en un renglón.
+  .dashboard-grid-fuel {
+    .dashboard-card {
+      padding: $space-4;
+    }
+
+    .dashboard-value {
+      font-size: 1.75rem;
+    }
   }
 }
 
@@ -231,7 +342,8 @@ const monthLabel = computed(() => {
     gap: $space-3;
   }
 
-  .dashboard-columns {
+  .dashboard-columns,
+  .dashboard-grid-fuel {
     grid-template-columns: minmax(0, 1fr);
   }
 

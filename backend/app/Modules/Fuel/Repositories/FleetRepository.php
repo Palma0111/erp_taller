@@ -2,6 +2,7 @@
 
 namespace App\Modules\Fuel\Repositories;
 
+use App\Modules\Fuel\Enums\FleetSyncStatus;
 use App\Modules\Fuel\Enums\FuelType;
 use App\Modules\Fuel\Models\Driver;
 use App\Modules\Fuel\Models\FleetSyncRun;
@@ -144,6 +145,16 @@ class FleetRepository
             ->orderByDesc('started_at')
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    /** La más reciente que ya terminó, bien o mal. */
+    public function latestFinishedRun(): ?FleetSyncRun
+    {
+        return FleetSyncRun::query()
+            ->where('status', '!=', FleetSyncStatus::Running)
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->first();
     }
 
     private function like(string $search): string

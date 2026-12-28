@@ -98,6 +98,8 @@ export interface FuelTankFilters {
   fuelType?: FuelType | null
   /** Incluye los desactivados; por defecto la API solo lista activos. */
   includeInactive?: boolean
+  /** Solo los que están en su mínimo o por debajo. */
+  lowStock?: boolean
 }
 
 /** Tanques por nombre, con su existencia y costo promedio. */
@@ -108,6 +110,7 @@ export async function listFuelTanks(filters: FuelTankFilters = {}): Promise<Pagi
       per_page: filters.perPage,
       fuel_type: filters.fuelType || undefined,
       include_inactive: filters.includeInactive ? 1 : undefined,
+      low_stock: filters.lowStock ? 1 : undefined,
     },
   })
   return data
@@ -220,8 +223,14 @@ export async function getFuelConsumption(
   return data.data
 }
 
-export async function getFuelEfficiency(period: FuelReportPeriod): Promise<FuelEfficiencyReport> {
-  const { data } = await http.get<Resource<FuelEfficiencyReport>>('/fuel/reports/efficiency', { params: period })
+/** Con outOfRange, solo los vehículos que se salen de su rango. */
+export async function getFuelEfficiency(
+  period: FuelReportPeriod,
+  outOfRange = false,
+): Promise<FuelEfficiencyReport> {
+  const { data } = await http.get<Resource<FuelEfficiencyReport>>('/fuel/reports/efficiency', {
+    params: { ...period, out_of_range: outOfRange ? 1 : undefined },
+  })
   return data.data
 }
 
@@ -232,14 +241,19 @@ export async function getFuelReconciliation(period: FuelReportPeriod): Promise<F
   return data.data
 }
 
-/** El reporte en CSV para Excel. groupBy solo aplica al de consumo. */
+/** El reporte en CSV para Excel. groupBy solo aplica al de consumo, y outOfRange al de rendimiento. */
 export async function getFuelReportCsv(
   report: FuelReportName,
   period: FuelReportPeriod,
-  groupBy?: FuelConsumptionGroup,
+  options: { groupBy?: FuelConsumptionGroup; outOfRange?: boolean } = {},
 ): Promise<Blob> {
   const { data } = await http.get<Blob>(`/fuel/reports/${report}`, {
-    params: { ...period, group_by: groupBy, format: 'csv' },
+    params: {
+      ...period,
+      group_by: options.groupBy,
+      out_of_range: options.outOfRange ? 1 : undefined,
+      format: 'csv',
+    },
     // Como blob: leerlo como texto le quitaría el BOM que Excel necesita.
     responseType: 'blob',
   })

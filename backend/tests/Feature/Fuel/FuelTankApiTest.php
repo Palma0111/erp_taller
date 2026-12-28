@@ -127,6 +127,30 @@ class FuelTankApiTest extends TestCase
         $this->getJson("/api/fuel/tanks/{$tank->id}")->assertJsonPath('data.low_stock', true);
     }
 
+    public function test_a_tank_without_a_minimum_is_never_low(): void
+    {
+        $tank = FuelTank::factory()->create(['min_stock' => '0']);
+
+        $this->getJson("/api/fuel/tanks/{$tank->id}")->assertJsonPath('data.low_stock', false);
+    }
+
+    public function test_index_filters_the_tanks_at_or_below_their_minimum(): void
+    {
+        $atMinimum = FuelTank::factory()->create(['name' => 'A', 'min_stock' => '200']);
+        $this->fill($atMinimum, '200', '4');
+        FuelTank::factory()->create(['name' => 'B', 'min_stock' => '200']);
+        $above = FuelTank::factory()->create(['min_stock' => '200']);
+        $this->fill($above, '200.001', '4');
+        FuelTank::factory()->create(['min_stock' => '0']);
+        FuelTank::factory()->inactive()->create(['min_stock' => '200']);
+
+        $response = $this->getJson('/api/fuel/tanks?low_stock=1')->assertOk();
+
+        $this->assertSame(['A', 'B'], $response->json('data.*.name'));
+        $this->assertSame([true, true], $response->json('data.*.low_stock'));
+        $this->getJson('/api/fuel/tanks?low_stock=quizas')->assertUnprocessable()->assertJsonPath('error.details.0.field', 'low_stock');
+    }
+
     public function test_show_responds_404_for_an_unknown_tank(): void
     {
         $this->getJson('/api/fuel/tanks/999999')

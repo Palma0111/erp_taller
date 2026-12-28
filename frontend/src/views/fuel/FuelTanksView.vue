@@ -24,7 +24,7 @@ const toast = useToast()
 const { can } = usePermissions()
 
 // Página y filtros viven en la URL
-// (?combustible=diesel&desactivados=1&pagina=2) para que "atrás" los conserve.
+// (?combustible=diesel&bajo_minimo=1&desactivados=1&pagina=2) para que "atrás" los conserve.
 const { data: tanks, loading, error: loadError, run: load } = useRequest(listFuelTanks)
 
 const FUEL_TYPES = Object.entries(FUEL_TYPE_LABELS) as [FuelType, string][]
@@ -40,16 +40,18 @@ const currentFuelType = computed<FuelType | null>(() => {
 })
 
 const includeInactive = computed(() => route.query.desactivados === '1')
+const onlyLowStock = computed(() => route.query.bajo_minimo === '1')
 
 function reload(): void {
   void load({
     page: currentPage.value,
     fuelType: currentFuelType.value,
     includeInactive: includeInactive.value,
+    lowStock: onlyLowStock.value,
   })
 }
 
-watch([currentPage, currentFuelType, includeInactive], reload, { immediate: true })
+watch([currentPage, currentFuelType, includeInactive, onlyLowStock], reload, { immediate: true })
 
 function goToPage(page: number): void {
   router.push({ query: { ...route.query, pagina: page > 1 ? String(page) : undefined } })
@@ -61,9 +63,9 @@ function setFuelType(event: Event): void {
   router.push({ query: { ...route.query, combustible: value || undefined, pagina: undefined } })
 }
 
-function setIncludeInactive(event: Event): void {
+function setFlag(name: 'bajo_minimo' | 'desactivados', event: Event): void {
   const checked = (event.target as HTMLInputElement).checked
-  router.push({ query: { ...route.query, desactivados: checked ? '1' : undefined, pagina: undefined } })
+  router.push({ query: { ...route.query, [name]: checked ? '1' : undefined, pagina: undefined } })
 }
 
 // Nuevo tanque: al guardarlo se abre su detalle, donde se registra su primera entrada.
@@ -105,11 +107,21 @@ async function save(payload: FuelTankPayload): Promise<void> {
         </select>
         <div class="form-check">
           <input
+            id="tank-filter-low"
+            class="form-check-input"
+            type="checkbox"
+            :checked="onlyLowStock"
+            @change="setFlag('bajo_minimo', $event)"
+          />
+          <label class="form-check-label" for="tank-filter-low">Solo bajo mínimo</label>
+        </div>
+        <div class="form-check">
+          <input
             id="tank-filter-inactive"
             class="form-check-input"
             type="checkbox"
             :checked="includeInactive"
-            @change="setIncludeInactive"
+            @change="setFlag('desactivados', $event)"
           />
           <label class="form-check-label" for="tank-filter-inactive">Incluir desactivados</label>
         </div>
@@ -129,7 +141,7 @@ async function save(payload: FuelTankPayload): Promise<void> {
 
     <p v-else-if="!tanks" class="empty-state mb-0">Cargando tanques…</p>
 
-    <p v-else-if="tanks.data.length === 0 && currentFuelType" class="empty-state mb-0">
+    <p v-else-if="tanks.data.length === 0 && (currentFuelType || onlyLowStock)" class="empty-state mb-0">
       Ningún tanque coincide con los filtros.
     </p>
 

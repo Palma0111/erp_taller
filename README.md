@@ -24,8 +24,9 @@ El sistema se construye por módulos, en sprints:
 - **Sprint 2:** inicio de sesión, búsqueda de clientes, pruebas automáticas del frontend y órdenes de trabajo completas, de la apertura a la entrega.
 - **Sprint 3:** inventario de repuestos, con entradas, ajustes e historial, conectado a las órdenes: el repuesto se descuenta al agregarlo y vuelve si se quita la línea o se cancela la orden.
 - **Sprint 4:** cuatro roles con sus permisos en la API y en la interfaz, Configuración (datos del taller y usuarios), «Mi cuenta» y la primera versión del Panel como página de inicio.
+- **Sprint 6:** combustible para la flota de la empresa: tanques propios, flota y conductores sincronizados desde un proveedor (simulado por ahora), despachos, reportes, un rol de despachador y sus tarjetas en el Panel. Se adelantó al Sprint 5.
 
-En construcción: el Sprint 6, despacho de combustible para la flota de la empresa. Se adelantó a Facturación: cobro (Sprint 5), que es el siguiente; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
+Lo que sigue es el Sprint 5, Facturación: cobro; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
@@ -35,9 +36,9 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
 | Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | 🚧 En construcción | Despacho de combustible del tanque propio a la flota; por ahora, el rol de despachador, la flota y los conductores sincronizados desde la API simulada, los tanques con sus entradas y ajustes, los despachos con su anulación, los reportes con su CSV, y las pantallas de flota, conductores, sincronizaciones, tanques, despachos y reportes |
+| Combustible             | ✅ Disponible  | Despacho de combustible del tanque propio a la flota: tanques con entradas y ajustes, flota y conductores sincronizados (proveedor simulado por ahora), despachos con su anulación y reportes con su CSV |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
-| Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo |
+| Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes, repuestos bajo el mínimo y combustible |
 
 ### Qué se puede hacer hoy
 
@@ -54,7 +55,9 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - tarjetas con las órdenes recibidas, en proceso, terminadas por entregar y atrasadas; cada una lleva a su lista filtrada;
   - las entregadas en el mes en curso y su total;
   - los repuestos bajo el mínimo, que llevan al inventario filtrado;
-  - las atrasadas y los repuestos bajo el mínimo se resaltan cuando hay alguno.
+  - el combustible: los tanques bajo el mínimo, los galones despachados en el mes y los vehículos con rendimiento fuera de rango; cada tarjeta lleva a su pantalla filtrada;
+  - las atrasadas, los repuestos y tanques bajo el mínimo y los vehículos fuera de rango se resaltan cuando hay alguno;
+  - un aviso si la última sincronización de la flota falló, si tiene más de 3 horas o si nunca se ha hecho.
 - **Mi cuenta** (`/mi-cuenta`): ver tu nombre, correo y rol, y cambiar tu contraseña. Al cambiarla se cierran tus sesiones en otros equipos.
 - **Clientes** (`/clientes`):
   - ver el listado paginado y buscar por nombre o teléfono;
@@ -99,9 +102,9 @@ En construcción: el Sprint 6, despacho de combustible para la flota de la empre
   - la barra de sincronización, en las pestañas de la flota, los conductores y las sincronizaciones, dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
   - **Flota** (`/combustible/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/combustible/flota?combustible=diesel&inactivos=1`);
   - **Conductores** (`/combustible/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
-  - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan. Filtrar por combustible e incluir los desactivados (queda en la URL). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
+  - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan, salvo que su mínimo sea 0. Filtrar por combustible, «Solo bajo mínimo» e incluir los desactivados (queda en la URL: `/combustible/tanques?bajo_minimo=1`). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
   - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque y anulados (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0`);
-  - **Reportes** (`/combustible/reportes`): consumo por vehículo o por conductor, rendimiento frente al esperado y conciliación de los tanques, en el período elegido (por defecto, el mes en curso). El reporte y las fechas quedan en la URL: `/combustible/reportes?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15`. «Exportar CSV» lo descarga para Excel, y cada vehículo o conductor del consumo lleva a sus despachos;
+  - **Reportes** (`/combustible/reportes`): consumo por vehículo o por conductor, rendimiento frente al esperado y conciliación de los tanques, en el período elegido (por defecto, el mes en curso). El reporte y las fechas quedan en la URL: `/combustible/reportes?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15`. En el de rendimiento, «Solo fuera de rango» deja los vehículos por revisar (`&fuera_de_rango=1`). «Exportar CSV» lo descarga para Excel, y cada vehículo o conductor del consumo lleva a sus despachos;
   - **Sincronizaciones** (`/combustible/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
   - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos hasta que el proveedor los vuelva a enviar activos.
 - **Vehículo de la flota** (`/combustible/flota/:id`):
@@ -136,7 +139,7 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 |-------|--------|-------------|----------------|
 | 1 · Sprint 3 ✅ | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
 | 2 · Sprint 4 ✅ | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y cuatro roles (administrador, recepción, mecánico y encargado de inventario). Primera versión del panel: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
-| 3 · Sprint 6 🚧 | Combustible | Tanques propios con entradas y ajustes por medición, flota y conductores sincronizados desde una API (simulada por ahora), despachos con su costo promedio, rendimiento por vehículo, reportes y tarjetas en el Panel | Se adelantó por decisión del taller; no depende del cobro, porque el combustible es consumo interno y no se factura |
+| 3 · Sprint 6 ✅ | Combustible | Tanques propios con entradas y ajustes por medición, flota y conductores sincronizados desde una API (simulada por ahora), despachos con su costo promedio, rendimiento por vehículo, reportes y tarjetas en el Panel | Se adelantó por decisión del taller; no depende del cobro, porque el combustible es consumo interno y no se factura |
 | 4 · Sprint 5, siguiente | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
 | 5 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
 | 6 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
@@ -337,7 +340,7 @@ Reglas (`FleetSyncService`):
 - **Nunca corren dos a la vez:** un candado de caché (`fleet-sync`) se lo impide. Si se pide una mientras corre otra, responde `409 FLEET_SYNC_IN_PROGRESS`.
 - **Lo que no cabe en la columna:** un texto que no cabe se recorta, y un año fuera de 1900–2100 queda vacío. Un identificador de más de 64 caracteres o una placa que solo trae separadores se omiten.
 
-**Tarea programada:** `php artisan fleet:sync` sincroniza y muestra qué cambió, y termina con error si el proveedor falló. Está programado cada hora en `routes/console.php`, sin solaparse. Para que corra solo, el servidor debe ejecutar `php artisan schedule:run` cada minuto: con cron en Linux, o con el Programador de tareas en Windows. En local se puede dejar corriendo `php artisan schedule:work`.
+**Tarea programada:** `php artisan fleet:sync` sincroniza y muestra qué cambió, y termina con error si el proveedor falló. Está programado cada hora en `routes/console.php`, sin solaparse. Para que corra solo, el servidor debe ejecutar `schedule:run` cada minuto; ver [Tareas programadas](#tareas-programadas). El Panel avisa si la última sincronización terminada falló o tiene más de 3 horas (`stale_after_hours` en `config/fleet.php`). En local se puede dejar corriendo `php artisan schedule:work`.
 
 ### Combustible: tanques
 
@@ -348,7 +351,7 @@ Los tanques propios de la empresa, con su existencia y su costo promedio. Siguen
   - guarda el tipo (`entry` entrada, `adjustment` ajuste, `dispatch` despacho, `void` anulación), los galones con signo, el costo por galón y el total con signo;
   - también la existencia y el costo promedio que quedaron, el proveedor y el número de factura en las entradas, el motivo en los ajustes, el usuario y la fecha;
   - **no se edita ni se borra:** un error se corrige con otro movimiento;
-  - los despachos y las anulaciones llegan con S6-T5.
+  - los [despachos](#combustible-despachos) y sus anulaciones también dejan aquí su movimiento.
 
 **Precisión:** los galones llevan 3 decimales, y el costo por galón y los totales en dinero, 4. El resto del ERP sigue con 2. Los cálculos usan `bcmath` (`FuelDecimal`), redondean con la mitad hacia arriba y en la API viajan como texto (`"1500.000"`, `"3.9000"`).
 
@@ -437,6 +440,24 @@ Comprobaciones rápidas:
 - `GET http://localhost:8000/api/clients` sin sesión responde `401` en JSON.
 - `GET http://localhost:8000/api/auth/me` sin sesión responde `401` en JSON.
 
+### Tareas programadas
+
+Al desplegar hay que programar una sola tarea, `schedule:run`, cada minuto; Laravel decide qué toca correr. Hoy es la [sincronización de la flota](#combustible-sincronización-de-la-flota), cada hora.
+
+En Linux, en el crontab del usuario que corre la aplicación:
+
+```cron
+* * * * * cd /ruta/erp-taller/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+En Windows con XAMPP, en una terminal abierta como administrador (ajusta las rutas):
+
+```bat
+schtasks /Create /TN "ERP Taller" /SC MINUTE /MO 1 /RU SYSTEM /TR "C:\xampp\php\php.exe C:\xampp\htdocs\erp-taller\backend\artisan schedule:run"
+```
+
+`php artisan schedule:list` muestra las tareas y cuándo corre cada una. Si la tarea se detiene, el Panel lo avisa a las 3 horas.
+
 ### Usuarios y sesión
 
 No hay usuarios de ejemplo ni contraseñas en el repositorio. El primer administrador se crea desde la terminal; los demás, desde la terminal o en Configuración → Usuarios:
@@ -476,7 +497,7 @@ Cada usuario tiene uno de cinco roles fijos. Ver cualquier módulo no pide permi
 | Tanques, sincronización de la flota, datos propios de vehículos y conductores, y anular despachos (`fuel.manage`) | ✅ | — | — | — | — |
 | Datos del taller y usuarios | ✅ | — | — | — | — |
 
-La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. Los permisos del combustible (`fuel.*`) ya existen, y sus rutas llegan con las tareas siguientes del Sprint 6. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
+La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
 
 En el frontend, `usePermissions().can('clients.manage')` consulta esa lista para mostrar u ocultar cada botón, y una ruta puede exigir un permiso con `meta.permission`. Los cambios de estado de una orden (`allowed_transitions`) ya vienen filtrados por la API según quién pregunta: el permiso que pide cada estado está en `WorkOrderStatus::permissionToMoveHere()`. Ocultar un botón no protege nada: la API vuelve a revisar cada acción.
 
@@ -548,7 +569,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
 | `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
 | `PUT`    | `/auth/password`               | Mi cuenta: cambiar la propia contraseña con `current_password`, `password` y `password_confirmation`; responde `204` |
-| `GET`    | `/dashboard`                   | [Panel](#panel), para todos los roles: órdenes por estado, atrasadas, entregadas en el mes con su total y productos bajo el mínimo |
+| `GET`    | `/dashboard`                   | [Panel](#panel), para todos los roles: órdenes por estado, atrasadas, entregadas en el mes con su total, productos bajo el mínimo y combustible |
 | `GET`    | `/users?search={texto}&include_inactive=1` | Usuarios, solo el administrador. Listado paginado por nombre; `search` busca por nombre o correo; sin `include_inactive`, solo los activos |
 | `GET`    | `/users/roles`                 | Los roles que se pueden asignar, con su nombre y qué hace cada uno (`value`, `label`, `description`) |
 | `POST`   | `/users`                       | Crear un usuario: `name`, `email`, `role`, `password` y `password_confirmation`; nace activo |
@@ -589,7 +610,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/fleet/drivers?search={texto}&include_inactive=1` | Conductores por nombre; `search` busca por nombre, licencia o identificador externo |
 | `POST`   | `/fleet/sync`                  | Sincronizar en el momento; responde `200` con el resultado, también si el proveedor falló (`status: failed` y su `error`). Pide `fuel.manage` |
 | `GET`    | `/fleet/sync-runs`             | Bitácora de sincronizaciones, de la más reciente a la más antigua |
-| `GET`    | `/fuel/tanks?search={texto}&fuel_type={combustible}&include_inactive=1` | Tanques por nombre, con existencia, costo promedio, lo que cabe (`free_capacity`), lo que vale (`stock_value`), si están en su mínimo (`low_stock`) y si el combustible ya no se puede cambiar (`fuel_type_locked`) |
+| `GET`    | `/fuel/tanks?search={texto}&fuel_type={combustible}&include_inactive=1&low_stock=1` | Tanques por nombre, con existencia, costo promedio, lo que cabe (`free_capacity`), lo que vale (`stock_value`), si están en su mínimo (`low_stock`) y si el combustible ya no se puede cambiar (`fuel_type_locked`) |
 | `POST`   | `/fuel/tanks`                  | Registrar un tanque, vacío: `name`, `fuel_type`, `capacity` y `min_stock` opcional. Pide `fuel.manage` |
 | `GET`    | `/fuel/tanks/{id}`             | Detalle de un tanque |
 | `PUT`    | `/fuel/tanks/{id}`             | Reemplazar los datos de un tanque, incluido `is_active` para desactivarlo. Pide `fuel.manage` |
@@ -601,7 +622,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `GET`    | `/fuel/dispatches/{id}`        | Detalle de un despacho, con `voidable` si todavía se puede anular |
 | `POST`   | `/fuel/dispatches/{id}/void`   | Anular con `reason`, el mismo día; devuelve los galones al tanque. Pide `fuel.manage` |
 | `GET`    | `/fuel/reports/consumption?from={AAAA-MM-DD}&to={AAAA-MM-DD}&group_by={vehicle\|driver}` | Galones y costo del período por vehículo (por defecto) o conductor, con los totales. Con `format=csv`, para Excel |
-| `GET`    | `/fuel/reports/efficiency?from={AAAA-MM-DD}&to={AAAA-MM-DD}` | Km por galón de cada vehículo en el período, frente al esperado. Con `format=csv`, para Excel |
+| `GET`    | `/fuel/reports/efficiency?from={AAAA-MM-DD}&to={AAAA-MM-DD}` | Km por galón de cada vehículo en el período, frente al esperado; `out_of_range=1` deja solo los que se salen de su rango. Con `format=csv`, para Excel |
 | `GET`    | `/fuel/reports/reconciliation?from={AAAA-MM-DD}&to={AAAA-MM-DD}` | Existencia inicial, entradas, despachos, ajustes y existencia final de cada tanque. Con `format=csv`, para Excel |
 
 Sobre las órdenes de trabajo:
@@ -636,6 +657,11 @@ Sobre el inventario:
     "work_orders": { "received": 3, "in_progress": 2, "completed": 1, "overdue": 1 },
     "delivered_this_month": { "month": "2026-12", "count": 5, "total": "1234.50" },
     "low_stock_products": 4,
+    "fuel": {
+      "low_stock_tanks": 1,
+      "this_month": { "from": "2026-12-01", "to": "2026-12-15", "dispatches": 12, "gallons": "1500.500", "out_of_range_vehicles": 2 },
+      "fleet_sync": { "status": "ok", "last_run_at": "2026-12-15T15:00:00+00:00" }
+    },
     "timezone": "America/El_Salvador"
   }
 }
@@ -645,7 +671,10 @@ Sobre el inventario:
 - **Atrasada** es una orden con fecha prometida anterior a este momento que todavía no se entrega ni se cancela. Una orden sin fecha prometida nunca está atrasada. `GET /work-orders?overdue=1` usa la misma regla.
 - **Entregadas en el mes** va del día 1 a las 00:00 al día 1 del mes siguiente, en la [zona horaria del taller](#backend). El total suma el de cada orden con la misma regla que su detalle: cada línea se redondea a 2 decimales y luego se suman.
 - **Bajo el mínimo** cuenta los productos activos en su mínimo o por debajo: los mismos que lista `GET /products?low_stock=1`.
-- **Son cuatro consultas fijas,** sin importar cuántas órdenes o productos haya.
+- **Tanques bajo el mínimo** cuenta los activos en su mínimo o por debajo: los mismos que lista `GET /fuel/tanks?low_stock=1`. Un tanque con mínimo 0 no avisa, aunque esté vacío.
+- **Combustible del mes** va del día 1 a hoy, en la zona horaria del taller y sin los despachos anulados. `out_of_range_vehicles` cuenta los mismos vehículos que `GET /fuel/reports/efficiency?out_of_range=1` con esas fechas.
+- **Sincronización de la flota:** `status` sale de la última sincronización que ya terminó: `failed` si falló, `stale` si empezó hace más de 3 horas, `never` si no hay ninguna, y `ok` en los demás casos.
+- **Son ocho consultas fijas,** sin importar cuántas órdenes, productos o despachos haya.
 
 Los errores siempre tienen la misma forma:
 
@@ -695,7 +724,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 | `Integrations`    | Fuentes de datos externas detrás de una interfaz, como el proveedor de la flota |
 
-Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller), `Fuel` (combustible, en construcción) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
+Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller), `Fuel` (combustible) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 
