@@ -401,7 +401,7 @@ class FuelDispatchApiTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_only_fuel_costs_sees_the_money_of_a_dispatch(Role $role): void
+    public function test_only_fuel_costs_sees_the_money_of_a_dispatch(Role $role, bool $dispatches, bool $voids): void
     {
         $id = $this->createDispatch();
         $this->actingAsRole($role);
