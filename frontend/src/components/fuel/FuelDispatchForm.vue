@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import FuelTankLastMovement from '@/components/fuel/FuelTankLastMovement.vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
@@ -116,13 +116,37 @@ function vehicleDetail(item: FleetVehicle): string {
   return [[item.brand, item.model].filter(Boolean).join(' '), item.fuel_type_label].filter(Boolean).join(' · ')
 }
 
+// Un kilometraje que sube demasiado se confirma aparte. La confirmación vale
+// solo para ese vehículo y ese kilometraje: si cambian, se quita.
+const confirmId = useId()
+const needsConfirmation = ref(false)
+const odometerConfirmed = ref(false)
+let sentReading = ''
+
+function currentReading(): string {
+  return `${vehicle.value?.id ?? ''}|${values.odometer.trim()}`
+}
+
+watch(currentReading, () => {
+  needsConfirmation.value = false
+  odometerConfirmed.value = false
+})
+watch(
+  () => props.error,
+  (error) => {
+    if (error?.code === 'MILEAGE_JUMP' && sentReading === currentReading()) needsConfirmation.value = true
+  },
+)
+
 function onSubmit(): void {
+  sentReading = currentReading()
   emit('submit', {
     fleet_vehicle_id: vehicle.value?.id ?? null,
     driver_id: driver.value?.id ?? null,
     fuel_tank_id: selectedTank.value?.id ?? null,
     gallons: values.gallons.trim(),
     odometer: values.odometer.trim(),
+    ...(odometerConfirmed.value ? { odometer_confirmed: true as const } : {}),
   })
 }
 
@@ -250,6 +274,15 @@ onMounted(() => platePicker.value?.focus())
         required
       />
     </FormField>
+
+    <div v-if="needsConfirmation" class="col-12">
+      <div class="form-check">
+        <input :id="confirmId" v-model="odometerConfirmed" type="checkbox" class="form-check-input" />
+        <label class="form-check-label" :for="confirmId">
+          El kilometraje <strong class="text-data">{{ values.odometer.trim() }}</strong> es correcto
+        </label>
+      </div>
+    </div>
 
     <div class="col-12 dispatch-footer">
       <!-- La región existe siempre, para que el lector de pantalla anuncie cada cambio. -->

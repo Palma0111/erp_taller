@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -280,6 +281,50 @@ class FleetSyncServiceTest extends TestCase
         $this->assertSame('12.000', $vehicle->provider_tank_capacity);
         $this->assertSame('11.900', $vehicle->local_tank_capacity);
         $this->assertSame('38.50', $vehicle->expected_km_per_gallon);
+    }
+
+    // --- Listas vacías ------------------------------------------------------
+
+    /**
+     * @return array<string, array{string, list<array<string, mixed>>, string}>
+     */
+    public static function emptyLists(): array
+    {
+        return [
+            'sin vehículos' => ['vehicles.json', [], 'vehículos'],
+            'sin conductores' => ['drivers.json', [], 'conductores'],
+            'vehículos sin identificador' => ['vehicles.json', [['plate' => 'P100001', 'fuel_type' => 'diesel']], 'vehículos'],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $records
+     */
+    #[DataProvider('emptyLists')]
+    public function test_an_empty_list_fails_and_changes_nothing(string $file, array $records, string $missing): void
+    {
+        $this->sync();
+        $vehicles = FleetVehicle::query()->where('is_active', true)->count();
+        $drivers = Driver::query()->where('is_active', true)->count();
+        $this->changeMock('vehicles.json', 'FL-0001', ['odometer' => 190000]);
+        $this->writeMockRecords($file, $records);
+
+        $run = $this->sync();
+
+        $this->assertSame(FleetSyncStatus::Failed, $run->status);
+        $this->assertSame("El proveedor de la flota respondió sin {$missing}; no se cambió nada, para no desactivarlos a todos.", $run->error);
+        $this->assertNull($run->summary);
+        $this->assertSame($vehicles, FleetVehicle::query()->where('is_active', true)->count());
+        $this->assertSame($drivers, Driver::query()->where('is_active', true)->count());
+        $this->assertSame(184250, $this->vehicle('FL-0001')->odometer);
+    }
+
+    public function test_empty_lists_are_fine_when_there_is_nothing_to_deactivate(): void
+    {
+        $this->writeMockRecords('vehicles.json', []);
+        $this->writeMockRecords('drivers.json', []);
+
+        $this->assertSame(FleetSyncStatus::Succeeded, $this->sync()->status);
     }
 
     // --- Registros inválidos ------------------------------------------------

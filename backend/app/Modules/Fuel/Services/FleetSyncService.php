@@ -31,6 +31,7 @@ use Throwable;
  * | Registro inactivo que vuelve activo    | Lo reactiva                      |
  * | Registro inválido                      | Lo omite, sin tocar su copia, y lo anota |
  * | El proveedor falla                     | No cambia nada y anota el error  |
+ * | No viene ningún vehículo (o conductor) | Igual, si hay copias activas     |
  *
  * Los datos propios del ERP (capacidad local del tanque y rendimiento
  * esperado) nunca se tocan. Todo se guarda en una transacción, y un candado
@@ -87,6 +88,15 @@ class FleetSyncService
                 return $this->finish($run, FleetSyncStatus::Failed, error: $e->getMessage());
             }
 
+            $missing = $this->missingList($drivers, $vehicles);
+            if ($missing !== null) {
+                return $this->finish(
+                    $run,
+                    FleetSyncStatus::Failed,
+                    error: "El proveedor de la flota respondió sin {$missing}; no se cambió nada, para no desactivarlos a todos.",
+                );
+            }
+
             try {
                 $this->skipped = [];
                 $summary = DB::transaction(fn (): array => [
@@ -107,6 +117,28 @@ class FleetSyncService
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Qué lista llegó sin ningún registro identificable habiendo copias
+     * activas: es una falla del proveedor, no una flota que desapareció.
+     * null si no falta ninguna.
+     *
+     * @param  list<FleetDriverData>  $drivers
+     * @param  list<FleetVehicleData>  $vehicles
+     */
+    private function missingList(array $drivers, array $vehicles): ?string
+    {
+        $isEmpty = fn (array $records): bool => ! array_any(
+            $records,
+            fn (FleetDriverData|FleetVehicleData $record): bool => $record->externalId !== null,
+        );
+
+        return match (true) {
+            $isEmpty($vehicles) && $this->fleet->vehiclesByExternalId()->contains('is_active', true) => 'vehículos',
+            $isEmpty($drivers) && $this->fleet->driversByExternalId()->contains('is_active', true) => 'conductores',
+            default => null,
+        };
     }
 
     /**

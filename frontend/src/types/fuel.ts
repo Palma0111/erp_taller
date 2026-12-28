@@ -185,6 +185,8 @@ export interface FuelDispatchPayload {
   fuel_tank_id: number | null
   gallons: string
   odometer: string
+  /** Acepta un kilometraje que sube demasiado (MILEAGE_JUMP). */
+  odometer_confirmed?: true
 }
 
 /** Aviso que no impide guardar el despacho, como un rendimiento fuera de rango. */

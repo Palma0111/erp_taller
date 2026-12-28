@@ -81,6 +81,7 @@ class FuelReportApiTest extends TestCase
             'driver_id' => ($driver ?? $this->driver)->id,
             'gallons' => $gallons,
             'odometer' => $odometer,
+            'odometer_confirmed' => true,
         ], $this->admin->id)->dispatch->id;
     }
 

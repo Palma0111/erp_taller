@@ -41,7 +41,7 @@ class FuelDispatchApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['workshop.timezone' => 'America/El_Salvador', 'fuel.efficiency_tolerance' => 20]);
+        config(['workshop.timezone' => 'America/El_Salvador', 'fuel.efficiency_tolerance' => 20, 'fuel.max_distance' => 1500]);
         $this->admin = $this->actingAsRole(Role::Admin);
         $this->tank = FuelTank::factory()->create(['name' => 'Tanque diésel', 'capacity' => '2000']);
         $this->app->make(FuelStockService::class)->registerEntry($this->tank->id, '1000', '3.8', null, null, $this->admin->id);
@@ -206,6 +206,21 @@ class FuelDispatchApiTest extends TestCase
             ->assertJsonPath('error.code', 'MILEAGE_BELOW_LAST')
             ->assertJsonPath('error.details.0.field', 'odometer')
             ->assertJsonPath('error.details.0.last_odometer', 50000);
+    }
+
+    public function test_store_asks_to_confirm_a_mileage_jump(): void
+    {
+        $this->postJson('/api/fuel/dispatches', $this->body(['odometer' => 505000]))
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'MILEAGE_JUMP')
+            ->assertJsonPath('error.details.0.field', 'odometer')
+            ->assertJsonPath('error.details.0.last_odometer', 50000)
+            ->assertJsonPath('error.details.0.max_distance', 1500);
+        $this->assertSame(0, FuelDispatch::query()->count());
+
+        $this->postJson('/api/fuel/dispatches', $this->body(['odometer' => 505000, 'odometer_confirmed' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.odometer', 505000);
     }
 
     public function test_store_rejects_more_than_the_vehicles_tank(): void

@@ -8,7 +8,7 @@ use App\Shared\Http\Requests\ApiFormRequest;
 /**
  * Despacho manual: tanque, vehículo de la flota, conductor, galones (hasta 3
  * decimales) y kilometraje; las lecturas del medidor son opcionales, pero van
- * juntas. El costo, la fecha y quién despachó los pone el servidor.
+ * juntas. odometer_confirmed acepta un kilometraje que sube demasiado. El costo, la fecha y quién despachó los pone el servidor.
  */
 class StoreFuelDispatchRequest extends ApiFormRequest
 {
@@ -29,6 +29,7 @@ class StoreFuelDispatchRequest extends ApiFormRequest
             'driver_id' => ['bail', 'required', 'integer', 'exists:drivers,id'],
             'gallons' => ['bail', 'required', 'numeric', 'decimal:0,3', 'gt:0', 'max:'.StoreFuelTankRequest::MAX_GALLONS],
             'odometer' => ['required', 'integer', 'min:0', 'max:'.self::MAX_ODOMETER],
+            'odometer_confirmed' => ['sometimes', 'boolean'],
             'meter_start' => ['nullable', 'required_with:meter_end', 'numeric', 'decimal:0,3', 'min:0', 'max:'.self::MAX_METER],
             'meter_end' => ['nullable', 'required_with:meter_start', 'numeric', 'decimal:0,3', 'gte:meter_start', 'max:'.self::MAX_METER],
         ];
@@ -45,6 +46,7 @@ class StoreFuelDispatchRequest extends ApiFormRequest
             'driver_id' => 'conductor',
             'gallons' => 'galones',
             'odometer' => 'kilometraje',
+            'odometer_confirmed' => 'confirmación del kilometraje',
             'meter_start' => 'lectura inicial del medidor',
             'meter_end' => 'lectura final del medidor',
         ];
@@ -67,7 +69,7 @@ class StoreFuelDispatchRequest extends ApiFormRequest
     }
 
     /**
-     * @return array{fuel_tank_id: int, fleet_vehicle_id: int, driver_id: int, gallons: string, odometer: int, meter_start: ?string, meter_end: ?string}
+     * @return array{fuel_tank_id: int, fleet_vehicle_id: int, driver_id: int, gallons: string, odometer: int, odometer_confirmed: bool, meter_start: ?string, meter_end: ?string}
      */
     public function dispatchData(): array
     {
@@ -80,6 +82,7 @@ class StoreFuelDispatchRequest extends ApiFormRequest
             'driver_id' => (int) $this->validated('driver_id'),
             'gallons' => FuelDecimal::gallons($this->validated('gallons')),
             'odometer' => (int) $this->validated('odometer'),
+            'odometer_confirmed' => $this->boolean('odometer_confirmed'),
             'meter_start' => $meterStart === null ? null : FuelDecimal::gallons($meterStart),
             'meter_end' => $meterEnd === null ? null : FuelDecimal::gallons($meterEnd),
         ];

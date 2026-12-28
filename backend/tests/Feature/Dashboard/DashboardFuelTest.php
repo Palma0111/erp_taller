@@ -71,6 +71,7 @@ class DashboardFuelTest extends TestCase
             'driver_id' => $this->driver->id,
             'gallons' => $gallons,
             'odometer' => $odometer,
+            'odometer_confirmed' => true,
             'meter_start' => $meterStart,
             'meter_end' => $meterEnd,
         ], ($by ?? $this->admin)->id)->dispatch->id;

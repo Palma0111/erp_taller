@@ -111,6 +111,7 @@ Falta decidir qué queda de Facturación ahora que no hay clientes externos; el 
   - al elegir el vehículo propone su conductor asignado y un tanque activo de su combustible, y solo ofrece tanques de ese combustible;
   - con un tanque elegido muestra su último movimiento: tipo, fecha, galones, cuánto quedó y quién lo registró;
   - muestra el costo estimado antes de guardar, solo a quien tiene `fuel.costs`; el definitivo lo calcula la API con el costo promedio del momento;
+  - si el kilometraje sube demasiado desde el último, pide revisarlo y, si es correcto, confirmarlo con una casilla;
   - cada error aparece junto a su campo. Al guardar muestra el despacho y el aviso de rendimiento, si lo hay, y queda vacío para el siguiente.
 - **Detalle del despacho** (`/combustible/despachos/:id`): todos sus datos. Con `fuel.manage`, «Anular despacho» pide confirmación y un motivo, y solo aparece el mismo día; los galones vuelven al tanque.
 - **Detalle del tanque** (`/combustible/tanques/:id`):
@@ -326,6 +327,7 @@ Reglas (`FleetSyncService`):
 | Registro inactivo que vuelve activo | Lo reactiva |
 | Registro inválido: sin identificador, sin placa, con combustible desconocido, conductor sin nombre o identificador repetido | Lo omite, sin tocar su copia si ya existía, y lo anota en la bitácora |
 | El proveedor falla | No cambia nada y anota el error |
+| Llega sin ningún vehículo, o sin ningún conductor, con identificador, y hay copias activas | Lo trata como una falla: no cambia nada y anota el error, para no desactivar toda la flota |
 
 - **Los datos del proveedor son de solo lectura;** la sincronización nunca toca los datos propios del ERP.
 - **Sincronizar dos veces sin cambios no escribe nada,** ni siquiera `updated_at`.
@@ -390,6 +392,7 @@ Reglas (`FuelDispatchService`):
 | El vehículo y el conductor están activos | `409 FLEET_VEHICLE_INACTIVE` / `409 DRIVER_INACTIVE` |
 | El tanque está activo | `409 FUEL_TANK_INACTIVE` |
 | El kilometraje no es menor que el último registrado: el del despacho vigente anterior o, en el primero, el del proveedor | `422 MILEAGE_BELOW_LAST`, con el último kilometraje |
+| El kilometraje no sube más de `FUEL_MAX_DISTANCE` km (1,500 por defecto) desde ese último, para que un número mal escrito no bloquee los despachos siguientes. Si es correcto, se reenvía con `odometer_confirmed: true` | `422 MILEAGE_JUMP`, con el último kilometraje y el límite |
 | Los galones caben en el tanque del vehículo (la capacidad del proveedor o, si no la trae, la propia; sin capacidad, no se revisa) | `422 EXCEEDS_TANK_CAPACITY` |
 
 - **Costo:** el costo promedio del tanque en ese momento; total = galones × costo, a 4 decimales. Despachar no cambia el costo promedio.
@@ -624,7 +627,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/fuel/tanks/{id}/adjustments` | Ajustar con una medición: `measured_stock` y `reason`. Responde `201`, o `200` si la medición coincidía. Pide `fuel.stock` |
 | `GET`    | `/fuel/tanks/{id}/movements?type={tipo}` | Historial del tanque, del más reciente al más antiguo. `type` opcional: `entry`, `adjustment`, `dispatch` o `void` |
 | `GET`    | `/fuel/dispatches?from={AAAA-MM-DD}&to={AAAA-MM-DD}&fleet_vehicle_id={id}&driver_id={id}&fuel_tank_id={id}&voided={0\|1}` | Despachos, del más reciente al más antiguo; las fechas son días del taller, incluidos; `voided=1` solo anulados y `voided=0` solo vigentes |
-| `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
+| `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `odometer_confirmed`, `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
 | `GET`    | `/fuel/dispatches/{id}`        | Detalle de un despacho, con `voidable` si todavía se puede anular |
 | `POST`   | `/fuel/dispatches/{id}/void`   | Anular con `reason`, el mismo día; devuelve los galones al tanque. Pide `fuel.manage` |
 | `GET`    | `/fuel/reports/consumption?from={AAAA-MM-DD}&to={AAAA-MM-DD}&group_by={vehicle\|driver}` | Galones y costo del período por vehículo (por defecto) o conductor, con los totales. Con `format=csv`, para Excel |
@@ -712,7 +715,7 @@ Códigos HTTP que usa la API:
 | `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`), un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`), un tanque (`FUEL_TANK_NOT_FOUND`) o un despacho (`FUEL_DISPATCH_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
 | `409`  | Conflicto con una regla: en órdenes de trabajo un salto de estado inválido, un vehículo inactivo (`FLEET_VEHICLE_INACTIVE`), una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) o modificar la cuenta root (`ROOT_LOCKED`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`); en los tanques, un nombre repetido (`FUEL_TANK_NAME_TAKEN`), un tanque desactivado (`FUEL_TANK_INACTIVE`) o cambiar el combustible de un tanque con movimientos (`TANK_FUEL_TYPE_LOCKED`) ([ver reglas](#combustible-tanques)); en los despachos, combustible insuficiente (`INSUFFICIENT_FUEL`), otro combustible (`FUEL_TYPE_MISMATCH`), un vehículo o conductor inactivo (`FLEET_VEHICLE_INACTIVE`, `DRIVER_INACTIVE`), un despacho ya anulado (`DISPATCH_VOIDED`) o anularlo otro día (`VOID_WINDOW_CLOSED`) ([ver reglas](#combustible-despachos)) |
-| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el último conocido del vehículo (`MILEAGE_BELOW_VEHICLE`), combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) o en el del vehículo (`EXCEEDS_TANK_CAPACITY`), o un kilometraje menor que el último del vehículo (`MILEAGE_BELOW_LAST`) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el último conocido del vehículo (`MILEAGE_BELOW_VEHICLE`), combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) o en el del vehículo (`EXCEEDS_TANK_CAPACITY`), un kilometraje menor que el último del vehículo (`MILEAGE_BELOW_LAST`), o uno que sube demasiado y hay que confirmar (`MILEAGE_JUMP`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura

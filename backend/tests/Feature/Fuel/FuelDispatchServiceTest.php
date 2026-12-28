@@ -13,6 +13,7 @@ use App\Modules\Fuel\Exceptions\FuelTankInactiveException;
 use App\Modules\Fuel\Exceptions\FuelTypeMismatchException;
 use App\Modules\Fuel\Exceptions\InsufficientFuelException;
 use App\Modules\Fuel\Exceptions\MileageBelowLastException;
+use App\Modules\Fuel\Exceptions\MileageJumpException;
 use App\Modules\Fuel\Exceptions\TankOverCapacityException;
 use App\Modules\Fuel\Exceptions\VoidWindowClosedException;
 use App\Modules\Fuel\Models\Driver;
@@ -49,7 +50,7 @@ class FuelDispatchServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['workshop.timezone' => 'America/El_Salvador', 'fuel.efficiency_tolerance' => 20]);
+        config(['workshop.timezone' => 'America/El_Salvador', 'fuel.efficiency_tolerance' => 20, 'fuel.max_distance' => 1500]);
         $this->dispatches = $this->app->make(FuelDispatchService::class);
         $this->stock = $this->app->make(FuelStockService::class);
         $this->userId = User::factory()->create()->id;
@@ -260,9 +261,58 @@ class FuelDispatchServiceTest extends TestCase
         $this->dispatch(['odometer' => 50499]);
     }
 
+    public function test_a_mileage_jump_is_not_saved_and_does_not_block_the_vehicle(): void
+    {
+        try {
+            $this->dispatch(['odometer' => 505000]);
+            $this->fail('Se esperaba que el kilometraje pidiera confirmación.');
+        } catch (MileageJumpException $e) {
+            $this->assertSame(
+                'El kilometraje sube 455,000 km desde el último registrado del vehículo P123456: 50,000 km. Revísalo; si es correcto, confírmalo.',
+                $e->getMessage(),
+            );
+        }
+
+        $this->assertSame(0, FuelDispatch::query()->count());
+        $this->assertSame('1000.000', $this->tank->fresh()->stock);
+        $this->travel(1)->days();
+        $this->assertSame(50500, $this->dispatch(['odometer' => 50500])->dispatch->odometer);
+    }
+
+    public function test_the_jump_is_measured_from_the_last_dispatch_and_the_limit_is_normal(): void
+    {
+        $this->dispatch(['odometer' => 51500]);
+        $this->assertSame(1500, $this->dispatch(['odometer' => 53000])->dispatch->distance);
+
+        $this->expectException(MileageJumpException::class);
+        $this->dispatch(['odometer' => 54501]);
+    }
+
+    public function test_a_confirmed_mileage_jump_is_saved(): void
+    {
+        $this->dispatch();
+
+        $result = $this->dispatch(['odometer' => 60000, 'odometer_confirmed' => true]);
+
+        $this->assertSame(10000, $result->dispatch->distance);
+    }
+
+    public function test_confirming_does_not_allow_a_lower_mileage(): void
+    {
+        $this->expectException(MileageBelowLastException::class);
+        $this->dispatch(['odometer' => 49999, 'odometer_confirmed' => true]);
+    }
+
+    public function test_without_a_known_mileage_there_is_no_jump(): void
+    {
+        $this->vehicle->forceFill(['odometer' => null])->save();
+
+        $this->assertSame(505000, $this->dispatch(['odometer' => 505000])->dispatch->odometer);
+    }
+
     public function test_a_voided_dispatch_does_not_count_as_the_last(): void
     {
-        $wrong = $this->dispatch(['odometer' => 55000])->dispatch;
+        $wrong = $this->dispatch(['odometer' => 55000, 'odometer_confirmed' => true])->dispatch;
         $this->dispatches->void($wrong->id, 'Kilometraje mal capturado', $this->userId);
 
         $result = $this->dispatch(['odometer' => 50400]);

@@ -203,6 +203,48 @@ describe('FuelDispatchCreateView', () => {
     expect(document.activeElement).toBe(wrapper.findAll('input')[index]!.element)
   })
 
+  it('pide confirmar un kilometraje que sube demasiado y lo reenvía confirmado', async () => {
+    createMock.mockRejectedValueOnce(
+      new ApiError(422, 'MILEAGE_JUMP', 'Sube demasiado.', [{ field: 'odometer', message: 'Sube demasiado.' }]),
+    )
+    const wrapper = await setup()
+    await choosePlate(wrapper, fleetVehicle(1))
+    await fields(wrapper).odometer.setValue('505000')
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+
+    await submit(wrapper)
+    expect(createMock.mock.lastCall![0]).not.toHaveProperty('odometer_confirmed')
+    expect(fields(wrapper).odometer.classes()).toContain('is-invalid')
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+
+    // Otro error no quita la confirmación.
+    createMock.mockRejectedValueOnce(new ApiError(409, 'INSUFFICIENT_FUEL', 'No alcanza.'))
+    await submit(wrapper)
+    createMock.mockResolvedValue({ dispatch: fuelDispatch(7), warnings: [] })
+    await submit(wrapper)
+
+    expect(createMock).toHaveBeenCalledTimes(3)
+    expect(createMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ odometer: '505000', odometer_confirmed: true }),
+    )
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+  })
+
+  it('al corregir el kilometraje se quita la confirmación', async () => {
+    createMock.mockRejectedValueOnce(new ApiError(422, 'MILEAGE_JUMP', 'Sube demasiado.'))
+    const wrapper = await setup()
+    await fields(wrapper).odometer.setValue('505000')
+    await submit(wrapper)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+
+    await fields(wrapper).odometer.setValue('50500')
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
+    createMock.mockResolvedValue({ dispatch: fuelDispatch(7), warnings: [] })
+    await submit(wrapper)
+
+    expect(createMock.mock.lastCall![0]).not.toHaveProperty('odometer_confirmed')
+  })
+
   it('muestra el último movimiento del tanque elegido y lo cambia con el tanque', async () => {
     movementsMock.mockImplementation(async (tankId) =>
       page(
