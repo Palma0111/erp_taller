@@ -4,6 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import AccountView from '@/views/AccountView.vue'
 import DashboardView from '@/views/DashboardView.vue'
 import ForbiddenView from '@/views/ForbiddenView.vue'
+import NotFoundView from '@/views/NotFoundView.vue'
 import DriversView from '@/views/fleet/DriversView.vue'
 import FleetSectionView from '@/views/fleet/FleetSectionView.vue'
 import FleetSyncRunsView from '@/views/fleet/FleetSyncRunsView.vue'
@@ -24,7 +25,7 @@ import UsersView from '@/views/settings/UsersView.vue'
 import WorkshopSettingsView from '@/views/settings/WorkshopSettingsView.vue'
 import WorkOrderDetailView from '@/views/WorkOrderDetailView.vue'
 import WorkOrdersView from '@/views/WorkOrdersView.vue'
-import { createAuthGuard, FORBIDDEN_ROUTE } from './guards'
+import { createAuthGuard, FORBIDDEN_ROUTE, NOT_FOUND_ROUTE } from './guards'
 
 const APP_NAME = 'ERP Taller'
 
@@ -188,6 +189,13 @@ const router = createRouter({
           name: FORBIDDEN_ROUTE,
           component: ForbiddenView,
           meta: { title: 'Sin acceso' },
+        },
+        {
+          // Cualquier otra dirección, para no dejar la página en blanco.
+          path: ':pathMatch(.*)*',
+          name: NOT_FOUND_ROUTE,
+          component: NotFoundView,
+          meta: { title: 'Página no encontrada' },
         },
       ],
     },
