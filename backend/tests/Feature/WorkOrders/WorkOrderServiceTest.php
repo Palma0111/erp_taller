@@ -3,9 +3,10 @@
 namespace Tests\Feature\WorkOrders;
 
 use App\Models\User;
-use App\Modules\Clients\Models\Client;
-use App\Modules\Vehicles\Exceptions\VehicleNotFoundException;
-use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\Fuel\Exceptions\FleetVehicleInactiveException;
+use App\Modules\Fuel\Exceptions\FleetVehicleNotFoundException;
+use App\Modules\Fuel\Models\Driver;
+use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\WorkOrders\Enums\WorkOrderItemType;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Exceptions\InvalidWorkOrderTransitionException;
@@ -45,39 +46,50 @@ class WorkOrderServiceTest extends TestCase
 
     // --- Crear -------------------------------------------------------------
 
-    public function test_create_takes_the_client_from_the_vehicle_and_updates_its_mileage(): void
+    public function test_create_takes_the_current_driver_and_leaves_the_odometer_alone(): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 80_000]);
+        $driver = Driver::factory()->create();
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000, 'driver_id' => $driver->id]);
         $user = User::factory()->create();
 
         $order = $this->service->create([
-            'vehicle_id' => $vehicle->id,
+            'fleet_vehicle_id' => $vehicle->id,
             'mileage_in' => 80_350,
             'reported_issue' => 'Ruido al frenar.',
             'promised_at' => '2026-12-12 17:00:00',
         ], $user->id);
 
         $this->assertSame(WorkOrderStatus::Received, $order->status);
-        $this->assertSame($vehicle->client_id, $order->client_id);
+        $this->assertSame($vehicle->id, $order->fleet_vehicle_id);
+        $this->assertSame($driver->id, $order->driver_id);
         $this->assertSame($user->id, $order->created_by);
         $this->assertSame(80_350, $order->mileage_in);
         $this->assertSame('2026-12-12 17:00:00', $order->promised_at?->format('Y-m-d H:i:s'));
-        $this->assertSame(80_350, $vehicle->fresh()->mileage);
+        // El odómetro es dato de la API: la orden no lo cambia.
+        $this->assertSame(80_000, $vehicle->fresh()->odometer);
         $this->assertTrue($order->relationLoaded('items'));
+        $this->assertTrue($order->relationLoaded('driver'));
+    }
+
+    public function test_create_without_a_driver_leaves_it_empty(): void
+    {
+        $vehicle = FleetVehicle::factory()->create(['driver_id' => null]);
+
+        $this->assertNull($this->createFor($vehicle)->driver_id);
     }
 
     public function test_create_accepts_the_same_mileage_as_the_vehicle(): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 80_000]);
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
 
         $order = $this->createFor($vehicle, mileage: 80_000);
 
         $this->assertSame(80_000, $order->mileage_in);
     }
 
-    public function test_create_rejects_a_mileage_below_the_vehicle(): void
+    public function test_create_rejects_a_mileage_below_the_odometer(): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 80_000]);
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
 
         try {
             $this->createFor($vehicle, mileage: 79_999);
@@ -88,16 +100,58 @@ class WorkOrderServiceTest extends TestCase
             $this->assertStringContainsString('80,000 km', $e->getMessage());
         }
 
-        $this->assertSame(80_000, $vehicle->fresh()->mileage);
+        $this->assertDatabaseCount('work_orders', 0);
+    }
+
+    public function test_create_rejects_a_mileage_below_a_previous_order(): void
+    {
+        // La API todavía no trae el kilometraje que se anotó en la visita anterior.
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
+        WorkOrder::factory()->delivered()->for($vehicle, 'vehicle')->create(['mileage_in' => 85_000]);
+
+        $this->expectException(MileageBelowVehicleException::class);
+        $this->expectExceptionMessage('85,000 km');
+
+        $this->createFor($vehicle, mileage: 84_999);
+    }
+
+    public function test_a_cancelled_order_does_not_raise_the_minimum_mileage(): void
+    {
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
+        WorkOrder::factory()->cancelled()->for($vehicle, 'vehicle')->create(['mileage_in' => 800_000]);
+
+        $this->assertSame(80_100, $this->createFor($vehicle, mileage: 80_100)->mileage_in);
+    }
+
+    public function test_create_without_odometer_nor_orders_accepts_any_mileage(): void
+    {
+        $vehicle = FleetVehicle::factory()->create(['odometer' => null]);
+
+        $this->assertSame(0, $this->createFor($vehicle, mileage: 0)->mileage_in);
+    }
+
+    public function test_create_rejects_an_inactive_vehicle(): void
+    {
+        $vehicle = FleetVehicle::factory()->inactive()->create(['plate' => 'P512330']);
+
+        try {
+            $this->createFor($vehicle);
+            $this->fail('Se esperaba FleetVehicleInactiveException.');
+        } catch (FleetVehicleInactiveException $e) {
+            $this->assertSame(409, $e->status());
+            $this->assertSame('fleet_vehicle_id', $e->details()[0]['field']);
+            $this->assertStringContainsString('P512330', $e->getMessage());
+        }
+
         $this->assertDatabaseCount('work_orders', 0);
     }
 
     public function test_create_fails_for_a_missing_vehicle(): void
     {
-        $this->expectException(VehicleNotFoundException::class);
+        $this->expectException(FleetVehicleNotFoundException::class);
 
         $this->service->create(
-            ['vehicle_id' => 999_999, 'mileage_in' => 1, 'reported_issue' => 'Revisión.'],
+            ['fleet_vehicle_id' => 999_999, 'mileage_in' => 1, 'reported_issue' => 'Revisión.'],
             User::factory()->create()->id,
         );
     }
@@ -145,19 +199,53 @@ class WorkOrderServiceTest extends TestCase
     {
         WorkOrder::factory()->create();
 
-        $this->createFor(Vehicle::factory()->create());
+        $this->createFor(FleetVehicle::factory()->create());
 
         $this->assertDatabaseCount('work_orders', 2);
     }
 
-    public function test_the_order_keeps_its_client_when_the_vehicle_changes_owner(): void
+    public function test_the_order_keeps_its_driver_when_the_vehicle_gets_another(): void
     {
-        $order = WorkOrder::factory()->create();
-        $originalClient = $order->client_id;
+        $vehicle = FleetVehicle::factory()->create(['driver_id' => Driver::factory()->create()->id]);
+        $order = $this->createFor($vehicle);
+        $originalDriver = $order->driver_id;
 
-        $order->vehicle->update(['client_id' => Client::factory()->create()->id]);
+        // Lo hace la sincronización cuando la API asigna otro conductor.
+        $vehicle->forceFill(['driver_id' => Driver::factory()->create()->id])->save();
 
-        $this->assertSame($originalClient, $order->fresh()->client_id);
+        $this->assertSame($originalDriver, $order->fresh()->driver_id);
+        $this->assertNotSame($originalDriver, $vehicle->fresh()->driver_id);
+    }
+
+    // --- Estado del taller por vehículo ------------------------------------
+
+    public function test_workshop_status_gives_the_last_mileage_and_the_open_order(): void
+    {
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000]);
+        $open = WorkOrder::factory()->inProgress()->for($vehicle, 'vehicle')->create(['mileage_in' => 81_000]);
+
+        $this->assertSame([
+            'is_active' => true,
+            'last_mileage' => 81_000,
+            'open_work_order' => ['id' => $open->id, 'folio' => $open->folio(), 'status' => 'in_progress'],
+        ], $this->service->workshopStatus($vehicle->id));
+    }
+
+    public function test_workshop_status_of_a_vehicle_without_orders(): void
+    {
+        $vehicle = FleetVehicle::factory()->inactive()->create(['odometer' => null]);
+
+        $this->assertSame(
+            ['is_active' => false, 'last_mileage' => null, 'open_work_order' => null],
+            $this->service->workshopStatus($vehicle->id),
+        );
+    }
+
+    public function test_workshop_status_fails_for_a_missing_vehicle(): void
+    {
+        $this->expectException(FleetVehicleNotFoundException::class);
+
+        $this->service->workshopStatus(999_999);
     }
 
     // --- Estados -----------------------------------------------------------
@@ -246,20 +334,22 @@ class WorkOrderServiceTest extends TestCase
         $updated = $this->service->update($order->id, [
             'reported_issue' => 'Ruido y vibración al frenar.',
             'diagnosis' => 'Discos delanteros rayados.',
-            'notes' => 'El cliente espera en el taller.',
+            'notes' => 'El conductor espera en el taller.',
             'promised_at' => '2026-12-11 12:00:00',
             'status' => 'delivered',
             'mileage_in' => 1,
-            'client_id' => 999_999,
+            'fleet_vehicle_id' => 999_999,
+            'driver_id' => 999_999,
         ]);
 
         $this->assertSame('Ruido y vibración al frenar.', $updated->reported_issue);
         $this->assertSame('Discos delanteros rayados.', $updated->diagnosis);
-        $this->assertSame('El cliente espera en el taller.', $updated->notes);
+        $this->assertSame('El conductor espera en el taller.', $updated->notes);
         $this->assertSame('2026-12-11 12:00:00', $updated->promised_at?->format('Y-m-d H:i:s'));
         $this->assertSame(WorkOrderStatus::Received, $updated->status);
         $this->assertSame($order->mileage_in, $updated->mileage_in);
-        $this->assertSame($order->client_id, $updated->client_id);
+        $this->assertSame($order->fleet_vehicle_id, $updated->fleet_vehicle_id);
+        $this->assertSame($order->driver_id, $updated->driver_id);
     }
 
     public function test_update_is_allowed_on_a_completed_order(): void
@@ -404,11 +494,11 @@ class WorkOrderServiceTest extends TestCase
         return ($state === 'received' ? $factory : $factory->{$state}())->create();
     }
 
-    private function createFor(Vehicle $vehicle, ?int $mileage = null): WorkOrder
+    private function createFor(FleetVehicle $vehicle, ?int $mileage = null): WorkOrder
     {
         return $this->service->create([
-            'vehicle_id' => $vehicle->id,
-            'mileage_in' => $mileage ?? $vehicle->mileage,
+            'fleet_vehicle_id' => $vehicle->id,
+            'mileage_in' => $mileage ?? $this->service->lastKnownMileage($vehicle->id, $vehicle->odometer) ?? 0,
             'reported_issue' => 'Revisión general.',
         ], User::factory()->create()->id);
     }

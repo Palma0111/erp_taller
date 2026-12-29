@@ -4,6 +4,7 @@ namespace App\Modules\Auth\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Auth\Exceptions\SessionUnavailableException;
+use App\Modules\Auth\Http\Middleware\ApplySimulatedRole;
 use App\Modules\Auth\Http\Requests\LoginRequest;
 use App\Modules\Auth\Http\Resources\UserResource;
 use App\Modules\Auth\Services\AuthService;
@@ -27,6 +28,8 @@ class AuthController extends Controller
 
         // Nuevo id de sesión al autenticarse: evita la fijación de sesión.
         $request->session()->regenerate();
+        // Cada inicio de sesión empieza con el rol propio.
+        $request->session()->forget(ApplySimulatedRole::SESSION_KEY);
 
         return UserResource::make($user);
     }

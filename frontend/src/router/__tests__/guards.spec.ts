@@ -26,9 +26,9 @@ async function setup(state: SessionState, start = '/'): Promise<Router> {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', redirect: '/clientes' },
-      { path: '/clientes', name: 'clients', component: Empty },
-      { path: '/clientes/:id', name: 'client-detail', component: Empty },
+      { path: '/', redirect: '/flota' },
+      { path: '/flota', name: 'fleet', component: Empty },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: Empty },
       { path: '/login', name: 'login', component: Empty, meta: { public: true } },
     ],
   })
@@ -40,8 +40,8 @@ async function setup(state: SessionState, start = '/'): Promise<Router> {
 
 describe('safeRedirect', () => {
   it.each([
-    ['/clientes/3?pagina=2', '/clientes/3?pagina=2'],
-    ['/vehiculos/7', '/vehiculos/7'],
+    ['/flota/3?pagina=2', '/flota/3?pagina=2'],
+    ['/ordenes/7', '/ordenes/7'],
   ])('acepta la ruta interna %s', (value, expected) => {
     expect(safeRedirect(value)).toBe(expected)
   })
@@ -51,10 +51,10 @@ describe('safeRedirect', () => {
     ['//otro-sitio.example', 'una URL sin protocolo'],
     ['/\\otro-sitio.example', 'una barra invertida'],
     ['/login', 'el propio login'],
-    ['/login?redirect=/clientes', 'el login con destino'],
-    ['clientes', 'una ruta relativa'],
+    ['/login?redirect=/flota', 'el login con destino'],
+    ['flota', 'una ruta relativa'],
     [undefined, 'un valor vacío'],
-    [['/clientes', '/x'], 'una lista'],
+    [['/flota', '/x'], 'una lista'],
   ])('descarta %s (%s) y va al inicio', (value: unknown, _description: string) => {
     expect(safeRedirect(value)).toBe('/')
   })
@@ -62,51 +62,51 @@ describe('safeRedirect', () => {
 
 describe('createAuthGuard', () => {
   it('sin sesión lleva al login y recuerda la ruta pedida', async () => {
-    const router = await setup(session(null), '/clientes/3?pagina=2')
+    const router = await setup(session(null), '/flota/3?pagina=2')
 
     expect(router.currentRoute.value.name).toBe('login')
-    expect(router.currentRoute.value.query.redirect).toBe('/clientes/3?pagina=2')
+    expect(router.currentRoute.value.query.redirect).toBe('/flota/3?pagina=2')
   })
 
-  it('sin sesión, desde la raíz, va al login y después a Clientes', async () => {
-    // La raíz redirige a /clientes antes de que actúe la guardia.
+  it('sin sesión, desde la raíz, va al login y después a Flota', async () => {
+    // La raíz redirige a /flota antes de que actúe la guardia.
     const router = await setup(session(null), '/')
 
-    expect(router.currentRoute.value.fullPath).toBe('/login?redirect=/clientes')
+    expect(router.currentRoute.value.fullPath).toBe('/login?redirect=/flota')
   })
 
   it('espera a saber si hay sesión antes de decidir', async () => {
     const state = session(ana)
-    await setup(state, '/clientes')
+    await setup(state, '/flota')
 
     expect(state.loadSession).toHaveBeenCalled()
   })
 
   it('con sesión deja pasar a las vistas del ERP', async () => {
-    const router = await setup(session(ana), '/clientes/3')
+    const router = await setup(session(ana), '/flota/3')
 
-    expect(router.currentRoute.value.name).toBe('client-detail')
+    expect(router.currentRoute.value.name).toBe('fleet-vehicle-detail')
   })
 
   it('con sesión, el login lleva a la ruta pedida', async () => {
-    const router = await setup(session(ana), '/login?redirect=/clientes/3')
+    const router = await setup(session(ana), '/login?redirect=/flota/3')
 
-    expect(router.currentRoute.value.fullPath).toBe('/clientes/3')
+    expect(router.currentRoute.value.fullPath).toBe('/flota/3')
   })
 
   it('con sesión, el login con un destino externo lleva al inicio', async () => {
     const router = await setup(session(ana), '/login?redirect=https://otro-sitio.example')
 
-    expect(router.currentRoute.value.fullPath).toBe('/clientes')
+    expect(router.currentRoute.value.fullPath).toBe('/flota')
   })
 
   it('al cerrar sesión, "atrás" no vuelve a mostrar las vistas del ERP', async () => {
     const state = session(ana)
-    const router = await setup(state, '/clientes/3')
+    const router = await setup(state, '/flota/3')
 
     state.user.value = null
     await router.replace('/login')
-    await router.push('/clientes/3')
+    await router.push('/flota/3')
 
     expect(router.currentRoute.value.name).toBe('login')
   })
@@ -115,7 +115,7 @@ describe('createAuthGuard', () => {
 describe('handleSessionExpired', () => {
   it('marca la sesión vencida y lleva al login con la vista actual', async () => {
     const state = session(ana)
-    const router = await setup(state, '/clientes/3')
+    const router = await setup(state, '/flota/3')
     const expireSession = vi.fn(() => {
       state.user.value = null
     })
@@ -124,7 +124,7 @@ describe('handleSessionExpired', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
 
     expect(expireSession).toHaveBeenCalledOnce()
-    expect(router.currentRoute.value.query.redirect).toBe('/clientes/3')
+    expect(router.currentRoute.value.query.redirect).toBe('/flota/3')
   })
 
   it('en el login solo marca la sesión vencida', async () => {

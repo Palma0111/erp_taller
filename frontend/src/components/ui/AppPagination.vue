@@ -5,7 +5,7 @@ import type { PaginationMeta } from '@/types/api'
 
 const props = defineProps<{
   meta: PaginationMeta
-  /** Nombre de lo que se lista, en plural: "clientes", "vehículos". */
+  /** Nombre de lo que se lista, en plural: "órdenes", "vehículos". */
   itemsLabel: string
   disabled?: boolean
 }>()

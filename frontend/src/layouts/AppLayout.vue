@@ -3,12 +3,17 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import PlateSearch from '@/components/layout/PlateSearch.vue'
+import RoleSimulator from '@/components/layout/RoleSimulator.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import AppToaster from '@/components/ui/AppToaster.vue'
+import { usePermissions } from '@/composables/usePermissions'
 
 const route = useRoute()
+const { can } = usePermissions()
 const sidebarOpen = ref(false)
 const menuButton = ref<HTMLButtonElement | null>(null)
+// Al simular otro rol, la vista se monta de nuevo con los datos de ese rol.
+const viewKey = ref(0)
 
 function openSidebar(): void {
   sidebarOpen.value = true
@@ -61,12 +66,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <span class="app-topbar-title">ERP Taller</span>
       </header>
 
-      <div class="app-toolbar">
+      <RoleSimulator @changed="viewKey++" />
+
+      <div v-if="can('fleet.view')" class="app-toolbar">
         <PlateSearch />
       </div>
 
       <main class="app-content">
-        <RouterView />
+        <RouterView :key="viewKey" />
       </main>
     </div>
 
@@ -98,7 +105,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   padding: $space-4;
 }
 
-// Barra fija sobre el contenido con la búsqueda rápida por placa.
+// Barra fija sobre el contenido con la búsqueda rápida de la flota.
 .app-toolbar {
   position: relative;
   z-index: 1;

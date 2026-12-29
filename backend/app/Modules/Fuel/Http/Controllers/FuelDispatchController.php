@@ -30,6 +30,7 @@ class FuelDispatchController extends Controller
             $request->driverId(),
             $request->tankId(),
             $request->voided(),
+            $request->unusualReadings(),
         ));
     }
 

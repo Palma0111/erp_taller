@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
 import { useRequest } from '@/composables/useRequest'
 import type { ApiError } from '@/services/apiError'
 import { listProducts } from '@/services/products'
 import type { Product } from '@/types/product'
-import type { WorkOrderItem, WorkOrderItemPayload, WorkOrderItemType } from '@/types/workOrder'
+import type { WorkOrderItem, WorkOrderItemPayload } from '@/types/workOrder'
 import { formatMoney, formatQuantity } from '@/utils/format'
 
 /**
- * Línea de una orden: tipo, descripción, cantidad y precio unitario.
+ * Repuesto de una orden: descripción, cantidad y precio unitario.
  * Cantidad y precio se emiten como texto, tal como se escribieron: la API
  * valida que tengan hasta 2 decimales y calcula el subtotal.
  *
  * Un repuesto nuevo puede salir del inventario: al elegir el producto se
  * llenan descripción y precio, que se pueden cambiar, y la API descuenta
- * su existencia. Una línea ya guardada no cambia de producto ni de tipo.
+ * su existencia. Una línea ya guardada conserva su producto y su tipo: las
+ * de mano de obra anteriores se pueden corregir, pero no se agregan más.
  */
 const props = withDefaults(
   defineProps<{
@@ -32,15 +33,11 @@ const emit = defineEmits<{
   submit: [payload: WorkOrderItemPayload]
 }>()
 
-const FIELDS = ['type', 'product_id', 'description', 'quantity', 'unit_price'] as const
+const FIELDS = ['product_id', 'description', 'quantity', 'unit_price'] as const
 
-const TYPES: readonly { value: WorkOrderItemType; label: string }[] = [
-  { value: 'labor', label: 'Mano de obra' },
-  { value: 'part', label: 'Repuesto' },
-]
+const type = props.item?.type ?? 'part'
 
 const values = reactive({
-  type: props.item?.type ?? 'labor',
   description: props.item?.description ?? '',
   quantity: props.item?.quantity ?? '1',
   unitPrice: props.item?.unit_price ?? '',
@@ -60,19 +57,8 @@ interface SelectedProduct {
 const lockedProduct = props.item?.product ?? null
 const selected = shallowRef<SelectedProduct | null>(lockedProduct)
 
-/** Una línea guardada no cambia de tipo si es del catálogo (la API lo rechaza). */
-const typeLocked = lockedProduct !== null
-
 /** El buscador solo aparece en un repuesto nuevo que aún no tiene producto. */
-const canSearch = computed(() => props.item === null && values.type === 'part' && !selected.value)
-
-// La mano de obra no lleva producto.
-watch(
-  () => values.type,
-  (type) => {
-    if (type === 'labor' && !typeLocked) selected.value = null
-  },
-)
+const canSearch = computed(() => props.item === null && !selected.value)
 
 // Buscador: espera a que se deje de escribir y solo lista productos activos.
 const SEARCH_DELAY_MS = 300
@@ -128,7 +114,7 @@ function clearProduct(): void {
 
 function onSubmit(): void {
   emit('submit', {
-    type: values.type,
+    type,
     ...(selected.value ? { product_id: selected.value.id } : {}),
     description: values.description.trim(),
     quantity: values.quantity.trim(),
@@ -143,29 +129,6 @@ function onSubmit(): void {
       <FormErrorAlert :error="error" :fields="FIELDS" />
     </div>
 
-    <fieldset class="col-12" :disabled="typeLocked">
-      <legend class="form-label">Tipo <span class="form-required" aria-hidden="true">*</span></legend>
-      <div class="item-types">
-        <div v-for="option in TYPES" :key="option.value" class="form-check">
-          <input
-            :id="`${formId}-type-${option.value}`"
-            v-model="values.type"
-            class="form-check-input"
-            type="radio"
-            name="type"
-            :value="option.value"
-          />
-          <label class="form-check-label" :for="`${formId}-type-${option.value}`">
-            {{ option.label }}
-          </label>
-        </div>
-      </div>
-      <p v-if="typeLocked" class="form-text mb-0">
-        Una línea del inventario no cambia de tipo ni de producto: quítala y agrega otra.
-      </p>
-      <div v-if="fieldErrors.type" class="invalid-feedback d-block">{{ fieldErrors.type }}</div>
-    </fieldset>
-
     <!-- Producto elegido, o el de una línea del inventario. -->
     <div v-if="selected" class="col-12">
       <div class="selected-product" data-testid="selected-product">
@@ -176,7 +139,7 @@ function onSubmit(): void {
           </template>
         </span>
         <button
-          v-if="!typeLocked"
+          v-if="!lockedProduct"
           type="button"
           class="btn btn-sm btn-link p-0"
           @click="clearProduct"
@@ -184,6 +147,9 @@ function onSubmit(): void {
           Quitar
         </button>
       </div>
+      <p v-if="lockedProduct" class="form-text mb-0">
+        Una línea del inventario no cambia de producto: quítala y agrega otra.
+      </p>
       <div v-if="fieldErrors.product_id" class="invalid-feedback d-block">
         {{ fieldErrors.product_id }}
       </div>
@@ -263,7 +229,7 @@ function onSubmit(): void {
       class="col-6"
       label="Cantidad"
       required
-      :hint="selected ? `En ${selected.unit}; hasta 2 decimales.` : 'Horas o unidades; hasta 2 decimales.'"
+      :hint="selected ? `En ${selected.unit}; hasta 2 decimales.` : 'Hasta 2 decimales.'"
       :error="fieldErrors.quantity"
     >
       <input
@@ -309,12 +275,6 @@ function onSubmit(): void {
 
 <style scoped lang="scss">
 @use '@/styles/tokens' as *;
-
-.item-types {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $space-2 $space-5;
-}
 
 .selected-product {
   display: flex;

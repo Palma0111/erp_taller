@@ -25,7 +25,7 @@ import type {
 
 export interface FleetVehicleFilters {
   page?: number
-  /** Busca por placa (escrita como sea), marca, modelo o identificador externo. */
+  /** Busca por placa (escrita como sea), marca, modelo, identificador externo o conductor activo. */
   search?: string
   fuelType?: FuelType | null
   /** Incluye los inactivos; por defecto la API solo lista activos. */
@@ -45,7 +45,7 @@ export async function listFleetVehicles(filters: FleetVehicleFilters = {}): Prom
   return data
 }
 
-/** Con conductor y expediente del taller. */
+/** Con su conductor actual. */
 export async function getFleetVehicle(id: number): Promise<FleetVehicle> {
   const { data } = await http.get<Resource<FleetVehicle>>(`/fleet/vehicles/${id}`)
   return data.data
@@ -147,6 +147,7 @@ export async function adjustFuelStock(id: number, payload: FuelAdjustmentPayload
 
 export interface FuelMovementFilters {
   page?: number
+  perPage?: number
   type?: FuelMovementType | null
 }
 
@@ -156,7 +157,7 @@ export async function listFuelMovements(
   filters: FuelMovementFilters = {},
 ): Promise<Paginated<FuelMovement>> {
   const { data } = await http.get<Paginated<FuelMovement>>(`/fuel/tanks/${tankId}/movements`, {
-    params: { page: filters.page ?? 1, type: filters.type || undefined },
+    params: { page: filters.page ?? 1, per_page: filters.perPage, type: filters.type || undefined },
   })
   return data
 }
@@ -172,6 +173,8 @@ export interface FuelDispatchFilters {
   tankId?: number | null
   /** true, solo anulados; false, solo vigentes; sin valor, todos. */
   voided?: boolean | null
+  /** Solo los vigentes con lecturas para revisar. */
+  unusualReadings?: boolean
 }
 
 /** Despachos, del más reciente al más antiguo. */
@@ -186,6 +189,7 @@ export async function listFuelDispatches(filters: FuelDispatchFilters = {}): Pro
       driver_id: filters.driverId ?? undefined,
       fuel_tank_id: filters.tankId ?? undefined,
       voided: filters.voided == null ? undefined : Number(filters.voided),
+      unusual_readings: filters.unusualReadings ? 1 : undefined,
     },
   })
   return data

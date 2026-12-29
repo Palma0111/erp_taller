@@ -7,7 +7,7 @@ ERP modular de código abierto para la gestión integral de talleres mecánicos.
 - los tiempos de los mecánicos;
 - la facturación.
 
-El eje de los datos es **Cliente → Vehículo → Orden de Trabajo**: cada vehículo pertenece a un cliente, y cada trabajo que se le hace queda en el expediente del vehículo.
+El taller atiende solo a la flota de la empresa: no tiene clientes externos. El eje de los datos es **Flota → Orden de Trabajo**: los vehículos y sus conductores vienen de la API de la flota, cada orden se abre desde la ficha del vehículo y guarda al conductor que lo dejó ese día.
 
 La arquitectura es web y desacoplada:
 
@@ -25,18 +25,18 @@ El sistema se construye por módulos, en sprints:
 - **Sprint 3:** inventario de repuestos, con entradas, ajustes e historial, conectado a las órdenes: el repuesto se descuenta al agregarlo y vuelve si se quita la línea o se cancela la orden.
 - **Sprint 4:** cuatro roles con sus permisos en la API y en la interfaz, Configuración (datos del taller y usuarios), «Mi cuenta» y la primera versión del Panel como página de inicio.
 - **Sprint 6:** combustible para la flota de la empresa: tanques propios, flota y conductores sincronizados desde un proveedor (simulado por ahora), despachos, reportes, un rol de despachador y sus tarjetas en el Panel. Se adelantó al Sprint 5.
+- **Flota en lugar de clientes:** el taller es solo para la flota interna, así que Clientes y Vehículos se quitaron. La flota de la API es su propio módulo, para todos los roles, y las órdenes se abren desde ella con el conductor del vehículo.
 
-Lo que sigue es el Sprint 5, Facturación: cobro; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
+Falta decidir qué queda de Facturación ahora que no hay clientes externos; el orden completo está en la [hoja de ruta](#hoja-de-ruta).
 
 | Módulo                  | Estado         | Qué cubre                                                       |
 |-------------------------|----------------|-----------------------------------------------------------------|
-| Clientes                | ✅ Disponible  | Registro, edición, baja y búsqueda de clientes por nombre o teléfono |
-| Vehículos               | ✅ Disponible  | Registro por cliente, expediente del vehículo y búsqueda por placa |
-| Órdenes de trabajo      | ✅ Disponible  | Apertura desde el expediente, listado, detalle, cambios de estado y líneas con su total |
+| Flota                   | ✅ Disponible  | Vehículos y conductores de la API (solo lectura), sincronización, ficha del vehículo con su historial de órdenes y búsqueda por placa |
+| Órdenes de trabajo      | ✅ Disponible  | Apertura desde la ficha del vehículo, con su conductor; listado, detalle, cambios de estado y líneas con su total |
 | Inventario              | ✅ Disponible  | Catálogo de repuestos, existencias y su historial; las órdenes descuentan y devuelven piezas |
 | Tiempos de mecánicos    | 🔜 Próximamente | Horas dedicadas a cada orden                                  |
-| Facturación             | 🔜 Próximamente | Cobro de las órdenes terminadas                               |
-| Combustible             | ✅ Disponible  | Despacho de combustible del tanque propio a la flota: tanques con entradas y ajustes, flota y conductores sincronizados (proveedor simulado por ahora), despachos con su anulación y reportes con su CSV |
+| Facturación             | ❔ Por decidir  | Cobro de las órdenes; sin clientes externos, quizá solo el costo interno |
+| Combustible             | ✅ Disponible  | Despacho de combustible del tanque propio a la flota: tanques con entradas y ajustes, despachos con su anulación y reportes con su CSV |
 | Configuración           | ✅ Disponible  | Datos del taller, y usuarios con su rol                          |
 | Panel                   | ✅ Disponible  | Página de inicio: órdenes por estado, atrasadas, entregadas en el mes, repuestos bajo el mínimo y combustible |
 
@@ -46,38 +46,43 @@ Lo que sigue es el Sprint 5, Facturación: cobro; el orden completo está en la 
   - sin sesión no se ve ninguna vista del ERP; al entrar se vuelve a la página pedida o, si no había ninguna, al Panel;
   - si la sesión vence a mitad del uso, se vuelve al login con un aviso;
   - el nombre, el rol, «Mi cuenta» y «Cerrar sesión» están al pie de la barra lateral.
-- **Cada rol ve solo lo que puede hacer** (ver [Roles y permisos](#roles-y-permisos)):
-  - los botones de acciones que su rol no permite no aparecen; ver los datos siempre se puede;
+- **Cada rol ve solo lo que usa** (ver [Roles y permisos](#roles-y-permisos)):
+  - el menú, el Panel y el buscador por placa muestran solo los módulos de su rol; un enlace a un módulo que no ve sale como texto;
+  - los botones de acciones que su rol no permite no aparecen;
   - el mecánico edita el diagnóstico y las notas de una orden; la falla y la fecha prometida se ven en solo lectura;
   - si la API niega una acción (por ejemplo, porque el administrador cambió el rol a mitad del uso), se muestra su mensaje y los botones se actualizan con los permisos nuevos;
-  - una página que el rol no puede abrir muestra «Sin acceso» (`/sin-acceso`) en lugar de un error.
-- **Panel** (`/`), la página de inicio, para todos los roles:
+  - una página que el rol no puede abrir muestra «Sin acceso» (`/sin-acceso`) en lugar de un error;
+  - una dirección que no existe muestra «Esta página no existe», con el enlace al inicio.
+- **Panel** (`/`), la página de inicio, para todos los roles, cada uno con las tarjetas de sus módulos, y el botón «Despachar» para quien tiene `fuel.dispatch`:
   - tarjetas con las órdenes recibidas, en proceso, terminadas por entregar y atrasadas; cada una lleva a su lista filtrada;
-  - las entregadas en el mes en curso y su total;
+  - las entregadas en el mes en curso y su total (el total, solo para quien entrega órdenes);
   - los repuestos bajo el mínimo, que llevan al inventario filtrado;
-  - el combustible: los tanques bajo el mínimo, los galones despachados en el mes y los vehículos con rendimiento fuera de rango; cada tarjeta lleva a su pantalla filtrada;
-  - las atrasadas, los repuestos y tanques bajo el mínimo y los vehículos fuera de rango se resaltan cuando hay alguno;
+  - el combustible: los galones despachados hoy (y cuántos registraste tú, si despachas) y en el mes, los despachos del mes con lecturas para revisar y los vehículos con rendimiento fuera de rango; cada tarjeta lleva a su pantalla filtrada;
+  - el nivel de cada tanque activo, con su barra y la marca del mínimo, y cuántos están bajo el mínimo;
+  - los últimos 5 despachos, con los anulados y los que hay que revisar marcados;
+  - las atrasadas, los repuestos y tanques bajo el mínimo, las lecturas para revisar y los vehículos fuera de rango se resaltan cuando hay alguno;
   - un aviso si la última sincronización de la flota falló, si tiene más de 3 horas o si nunca se ha hecho.
 - **Mi cuenta** (`/mi-cuenta`): ver tu nombre, correo y rol, y cambiar tu contraseña. Al cambiarla se cierran tus sesiones en otros equipos.
-- **Clientes** (`/clientes`):
-  - ver el listado paginado y buscar por nombre o teléfono;
-  - registrar, editar y eliminar clientes;
-  - un cliente con vehículos registrados u órdenes de trabajo no se puede eliminar.
-- **Detalle de cliente** (`/clientes/:id`): ver sus datos de contacto y sus vehículos, y registrarle un vehículo nuevo.
-- **Expediente del vehículo** (`/vehiculos/:id`):
-  - ver marca, modelo, año, color, kilometraje, VIN y propietario;
-  - editar y eliminar el vehículo, salvo que tenga órdenes de trabajo;
-  - abrir una orden de trabajo con «Nueva orden»: kilometraje de entrada (empieza con el del vehículo y no puede ser menor), falla reportada y fecha prometida opcional;
-  - ver su historial de órdenes, de la más reciente a la más antigua, con estado, kilometraje y total.
+- **Flota** (`/flota`), para todos los roles (`fleet.view`), en tres pestañas. Los vehículos y conductores no se capturan en el ERP: vienen de la API de la flota y se ven en solo lectura.
+  - la barra de sincronización dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
+  - **Vehículos** (`/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca, modelo o nombre del conductor (el asignado hoy, si sigue activo), filtrar por combustible e incluir los inactivos (todo queda en la URL: `/flota?combustible=diesel&inactivos=1`);
+  - **Conductores** (`/flota/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
+  - **Sincronizaciones** (`/flota/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
+  - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos ni órdenes hasta que el proveedor los vuelva a enviar activos.
+- **Ficha del vehículo** (`/flota/:id`):
+  - los datos del proveedor (marca, modelo, año, combustible, kilometraje, capacidad y conductor actual) son de solo lectura; el conductor cambia cuando lo cambian en la API;
+  - con `work_orders.manage`, «Abrir orden»: kilometraje de entrada (empieza con el último conocido, el del odómetro de la API o el de su última orden, y no puede ser menor), falla reportada y fecha prometida opcional. Si ya tiene una orden abierta, en su lugar enlaza a ella; si está inactivo, no se ofrece;
+  - con `work_orders.view`, su historial de órdenes, de la más reciente a la más antigua, con estado, kilometraje y total;
+  - con `fuel.view`, los datos del ERP (con `fuel.manage` se editan la capacidad propia del tanque y el rendimiento esperado; dice qué capacidad se usa en los despachos y de dónde sale) y sus últimos 5 despachos, con los anulados tachados.
 - **Órdenes de trabajo** (`/ordenes`):
-  - ver todas las órdenes con folio, placa, cliente, estado, fecha de apertura y total;
+  - ver todas las órdenes con folio, placa, conductor, estado, fecha de apertura y total;
   - filtrar por estado y ver solo las atrasadas; los filtros y la página quedan en la URL (`/ordenes?estado=en_proceso&atrasadas=1&pagina=2`);
-  - el folio lleva al detalle de la orden, la placa al expediente del vehículo y el cliente a su ficha.
+  - el folio lleva al detalle de la orden y la placa a la ficha del vehículo.
 - **Detalle de la orden** (`/ordenes/:id`):
-  - ver la falla, el diagnóstico, las notas, el vehículo, el cliente, quién la abrió y las fechas de cada paso;
+  - ver la falla, el diagnóstico, las notas, el vehículo, el conductor que lo dejó, quién la abrió y las fechas de cada paso;
   - editar falla, diagnóstico, notas y fecha prometida hasta que se entregue o se cancele;
   - cambiar el estado con «Iniciar», «Terminar» y «Entregar»; «Cancelar orden» pide confirmación;
-  - agregar, editar y quitar líneas de mano de obra o repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
+  - agregar, editar y quitar líneas de repuestos, con cantidad y precio de hasta 2 decimales; el total se actualiza solo;
   - un repuesto puede salir del inventario: se busca por código o nombre, se llenan su descripción y su precio (que se pueden cambiar) y se descuenta su existencia. Si no alcanza, el error dice cuántas hay. Quitar la línea o cancelar la orden devuelve las piezas;
   - una línea del inventario muestra el código del producto, con enlace a su detalle, y no cambia de producto ni de tipo;
   - al terminar la orden las líneas quedan en solo lectura; entregada o cancelada, ya no se cambia nada.
@@ -98,24 +103,16 @@ Lo que sigue es el Sprint 5, Facturación: cobro; el orden completo está en la 
   - crear un usuario con su rol (cada rol explica qué hace) y su contraseña inicial; editar su nombre, correo y rol;
   - asignarle una contraseña nueva, o desactivarlo (pide confirmación) y reactivarlo; las dos primeras cierran sus sesiones abiertas;
   - en tu propia fila no se puede cambiar el rol ni desactivarte, y la contraseña se cambia en «Mi cuenta». Si el cambio dejaría al taller sin administradores activos, lo dice.
-- **Combustible** (`/combustible`), para todos los roles, en seis pestañas, con el botón «Despachar» para quien tiene `fuel.dispatch`. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2:
-  - la barra de sincronización, en las pestañas de la flota, los conductores y las sincronizaciones, dice hace cuánto fue la última sincronización y cómo terminó; con `fuel.manage`, «Sincronizar ahora» la corre en el momento y muestra lo creado, actualizado, reactivado, desactivado y omitido de vehículos y conductores, y las pestañas se recargan;
-  - **Flota** (`/combustible/flota`): placa, vehículo, combustible, conductor y capacidad del tanque; buscar por placa, marca o modelo, filtrar por combustible e incluir los inactivos (todo queda en la URL: `/combustible/flota?combustible=diesel&inactivos=1`);
-  - **Conductores** (`/combustible/conductores`): nombre, licencia e identificador del proveedor; buscar por nombre o licencia e incluir los inactivos;
+- **Combustible** (`/combustible`), para quien tiene `fuel.view`, en tres pestañas, con el botón «Despachar» para quien tiene `fuel.dispatch`. Los galones se ven siempre con 3 decimales y el dinero con 4; en el resto del ERP, el dinero sigue con 2. El dinero del combustible (costo por galón, totales y valor de la existencia) solo lo ve quien tiene `fuel.costs`; el despachador no, aunque escribe el costo al registrar una entrada:
   - **Tanques** (`/combustible/tanques`): una tarjeta por tanque con existencia, barra de llenado, capacidad, mínimo y costo promedio; los que están en su mínimo o por debajo se resaltan, salvo que su mínimo sea 0. Filtrar por combustible, «Solo bajo mínimo» e incluir los desactivados (queda en la URL: `/combustible/tanques?bajo_minimo=1`). Con `fuel.manage`, «Nuevo tanque» lo registra vacío y abre su detalle;
-  - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque y anulados (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0`);
+  - **Despachos** (`/combustible/despachos`): fecha, vehículo, conductor, tanque, galones, total y rendimiento, con los anulados tachados. Filtrar por fechas, vehículo, conductor, tanque, anulados y lecturas para revisar (todo queda en la URL: `/combustible/despachos?desde=2026-12-01&vehiculo=3&anulados=0&revisar=1`). Un despacho vigente se marca «Revisar» si el medidor de la bomba no da los galones o no sigue al despacho anterior del tanque (más de 0.100 gal, `FUEL_METER_TOLERANCE`), o si el vehículo recorrió más de 1,500 km desde su carga anterior o, en la primera, desde el kilometraje que daba el proveedor (`FUEL_MAX_DISTANCE`); se corrige anulándolo;
   - **Reportes** (`/combustible/reportes`): consumo por vehículo o por conductor, rendimiento frente al esperado y conciliación de los tanques, en el período elegido (por defecto, el mes en curso). El reporte y las fechas quedan en la URL: `/combustible/reportes?reporte=rendimiento&desde=2026-12-01&hasta=2026-12-15`. En el de rendimiento, «Solo fuera de rango» deja los vehículos por revisar (`&fuera_de_rango=1`). «Exportar CSV» lo descarga para Excel, y cada vehículo o conductor del consumo lleva a sus despachos;
-  - **Sincronizaciones** (`/combustible/sincronizaciones`): la bitácora, con el origen (automática o manual y quién), el resultado, los conteos y por qué se omitió cada registro;
-  - los vehículos y conductores inactivos se ven atenuados, con la etiqueta «Inactivo» y una nota: no reciben despachos hasta que el proveedor los vuelva a enviar activos.
-- **Vehículo de la flota** (`/combustible/flota/:id`):
-  - los datos del proveedor (marca, modelo, año, combustible, kilometraje, capacidad, conductor) son de solo lectura;
-  - con `fuel.manage` se editan los datos del ERP: la capacidad propia del tanque y el rendimiento esperado; un campo vacío se guarda vacío. Dice qué capacidad se usa en los despachos y de dónde sale;
-  - enlaza al expediente del taller si hay un vehículo con la misma placa;
-  - muestra sus últimos 5 despachos; los anulados se ven tachados.
 - **Despachar** (`/combustible/despachar`), con `fuel.dispatch`, pensado para el teléfono junto a la bomba:
-  - en orden: placa, conductor, tanque, galones, kilometraje y, opcionales, las lecturas del medidor. La placa y el conductor se buscan al escribir y se eligen con el dedo o con el teclado; si hay un solo resultado, se elige al pasar al campo siguiente;
+  - en orden: placa, conductor, tanque, galones y kilometraje. La placa y el conductor se buscan al escribir y se eligen con el dedo o con el teclado; si hay un solo resultado, se elige al pasar al campo siguiente;
   - al elegir el vehículo propone su conductor asignado y un tanque activo de su combustible, y solo ofrece tanques de ese combustible;
-  - muestra el costo estimado antes de guardar; el definitivo lo calcula la API con el costo promedio del momento;
+  - con un tanque elegido muestra su último movimiento: tipo, fecha, galones, cuánto quedó y quién lo registró;
+  - muestra el costo estimado antes de guardar, solo a quien tiene `fuel.costs`; el definitivo lo calcula la API con el costo promedio del momento;
+  - si el kilometraje sube demasiado desde el último, pide revisarlo y, si es correcto, confirmarlo con una casilla;
   - cada error aparece junto a su campo. Al guardar muestra el despacho y el aviso de rendimiento, si lo hay, y queda vacío para el siguiente.
 - **Detalle del despacho** (`/combustible/despachos/:id`): todos sus datos. Con `fuel.manage`, «Anular despacho» pide confirmación y un motivo, y solo aparece el mismo día; los galones vuelven al tanque.
 - **Detalle del tanque** (`/combustible/tanques/:id`):
@@ -123,13 +120,13 @@ Lo que sigue es el Sprint 5, Facturación: cobro; el orden completo está en la 
   - con `fuel.stock`, «Registrar entrada» con galones, costo por galón, proveedor y factura, y «Ajustar por medición» con lo medido y el motivo; antes de guardar dice la diferencia que se va a registrar;
   - con `fuel.manage`, editar sus datos, desactivarlo o reactivarlo; el combustible no se cambia si ya tiene movimientos. Desactivado no recibe entradas, ajustes ni despachos, y sus botones no aparecen;
   - ver el historial paginado de movimientos y filtrarlo por tipo: entrada, ajuste, despacho o anulación.
-- **Búsqueda rápida por placa:** está siempre visible y lleva directo al expediente. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
+- **Búsqueda rápida por placa o conductor:** está siempre visible, sugiere vehículos mientras se escribe, como al despachar, y elegir uno (con clic o Enter) lleva a su ficha. Incluye los inactivos. Acepta minúsculas, espacios y guiones (`p 123-456` encuentra `P123456`).
 
 Las reglas que aplica el sistema:
-- La placa se guarda en mayúsculas, sin espacios ni guiones, y no se puede repetir.
-- El VIN es opcional; si se registra, debe ser único y tener 17 caracteres válidos.
+- La placa se guarda en mayúsculas, sin espacios ni guiones.
 - Todos los mensajes, incluidos los errores, están en español.
 - Un vehículo solo puede tener una orden abierta (recibida o en proceso). Si ya tiene una, el sistema lo dice con su folio.
+- A un vehículo inactivo no se le abren órdenes.
 
 ## Hoja de ruta
 
@@ -140,17 +137,14 @@ Orden acordado para los módulos que faltan. Cada uno se apoya en los anteriores
 | 1 · Sprint 3 ✅ | Inventario | Catálogo de repuestos, entradas, ajustes por conteo físico e historial de movimientos. La orden descuenta el repuesto al agregarlo y lo devuelve si se quita la línea o se cancela la orden | No depende de otros módulos, y cuando llegue el cobro los repuestos ya salen del catálogo |
 | 2 · Sprint 4 ✅ | Configuración y usuarios, y Panel | Datos del taller, usuarios desde la interfaz y cuatro roles (administrador, recepción, mecánico y encargado de inventario). Primera versión del panel: órdenes por estado, atrasadas, entregadas en el mes y repuestos bajo el mínimo | La factura necesita los datos del taller, y el cobro, los ajustes de inventario y los tiempos necesitan roles |
 | 3 · Sprint 6 ✅ | Combustible | Tanques propios con entradas y ajustes por medición, flota y conductores sincronizados desde una API (simulada por ahora), despachos con su costo promedio, rendimiento por vehículo, reportes y tarjetas en el Panel | Se adelantó por decisión del taller; no depende del cobro, porque el combustible es consumo interno y no se factura |
-| 4 · Sprint 5, siguiente | Facturación: cobro | IVA, datos fiscales del cliente, cobro de la orden con uno o varios pagos, saldos y comprobante numerado | Necesita los datos del taller y los precios del catálogo |
-| 5 | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Depende de un sistema externo, de certificados y de su homologación; separado, no retrasa el cobro |
+| 4 · Sprint 5, por decidir | Facturación: cobro | Se pensó con IVA, datos fiscales del cliente, pagos y comprobante numerado. Como el taller solo atiende a la flota interna, hay que decidir si queda, o si basta con el costo interno de cada orden | Necesita los datos del taller y los precios del catálogo |
+| 5, por decidir | Facturación electrónica (DTE) | Firma, envío a Hacienda y sello de recepción | Solo si queda el cobro; sin clientes externos probablemente no aplica |
 | 6 | Tiempos de mecánicos | Mecánicos asignados a la orden, inicio, pausa y fin de su trabajo, y horas por mecánico y por orden frente a la mano de obra cobrada | No impide cobrar y depende de que los mecánicos lo adopten en el taller |
 | Después | Panel completo y citas | Ingresos, repuestos más usados y productividad. Citas agendadas desde WhatsApp | El panel crece con los datos de cada módulo |
 
-Lo que todavía falta en la base y qué módulo lo resuelve:
-- **Datos fiscales del cliente** (NIT, NRC o DUI) e **IVA** → Facturación: cobro.
-
 Decisiones pendientes, a tomar antes del sprint que las necesita:
-- **Facturación electrónica:** si el taller ya emite DTE y con qué sistema. Si ya lo hace, podría bastar con exportar los datos.
-- **IVA:** si los precios de las líneas y del catálogo lo incluyen o se suma al cobrar.
+- **Facturación:** qué queda de ella ahora que no hay clientes externos (cobro, costo interno por vehículo o nada).
+- **API real de la flota:** cuando llegue, reemplaza al proveedor simulado; ver [Combustible: proveedor de la flota](#combustible-proveedor-de-la-flota).
 - **Mecánicos:** si registran sus tiempos ellos mismos o lo hace recepción.
 - **Licencia:** el repositorio todavía no tiene `LICENSE`; hay que decidirla antes de compartirlo.
 
@@ -174,16 +168,16 @@ Las pruebas usan `erp_taller_test` (definido en `backend/phpunit.xml`) y la vac�
 
 ### Órdenes de trabajo
 
-Las tablas, las reglas y la [API](#api) están completas, y la interfaz cubre todo el ciclo: se abre desde el expediente del vehículo, se trabaja en su detalle y se cierra al entregarla o cancelarla.
+Las tablas, las reglas y la [API](#api) están completas, y la interfaz cubre todo el ciclo: se abre desde la ficha del vehículo de la flota, se trabaja en su detalle y se cierra al entregarla o cancelarla.
 
 - **`work_orders`**:
-  - apunta al vehículo, al cliente que era su dueño ese día y al usuario que la creó;
+  - apunta al vehículo de la flota (`fleet_vehicle_id`), al conductor que tenía ese día (`driver_id`, que puede ser `null` si no tenía) y al usuario que la creó;
   - guarda el estado (`received`, `in_progress`, `completed`, `delivered` o `cancelled`), el kilometraje de entrada, el problema reportado, el diagnóstico, las notas y las fechas de promesa, inicio, terminación, entrega y cancelación.
-- **`work_order_items`**: las líneas de la orden, de mano de obra (`labor`) o repuestos (`part`), con cantidad y precio unitario en `DECIMAL`.
+- **`work_order_items`**: las líneas de la orden, con cantidad y precio unitario en `DECIMAL`. Son repuestos (`type`: `part`); las de mano de obra (`labor`) ya no se agregan, y las de órdenes anteriores se conservan, suman al total y se pueden editar o quitar mientras la orden esté abierta.
 - **No hay folio ni total en la base:**
   - el folio `OT-000123` sale del id;
   - el total se calcula con las líneas.
-- **Las órdenes no se borran, se cancelan.** Por eso no se puede borrar un vehículo, un cliente o un usuario con órdenes. Las líneas sí se borran junto con su orden.
+- **Las órdenes no se borran, se cancelan.** Por eso no se puede borrar un vehículo de la flota, un conductor o un usuario con órdenes; los de la flota tampoco se borran: la sincronización los desactiva. Las líneas sí se borran junto con su orden.
 
 Estados y sus cambios:
 
@@ -200,12 +194,13 @@ Reglas (`WorkOrderService`):
 | Regla | Si no se cumple |
 |-------|-----------------|
 | Solo se puede pasar a un estado permitido en el diagrama | `409 WORK_ORDER_INVALID_TRANSITION` |
+| El vehículo está activo en la flota | `409 FLEET_VEHICLE_INACTIVE` |
 | Un vehículo tiene como mucho una orden abierta (recibida o en proceso) | `409 VEHICLE_HAS_OPEN_WORK_ORDER` |
-| El kilometraje de entrada no puede ser menor que el del vehículo; al abrir la orden, pasa a ser el del vehículo | `422 MILEAGE_BELOW_VEHICLE` |
+| El kilometraje de entrada no puede ser menor que el último conocido: el odómetro de la API o el de una orden anterior no cancelada, el mayor. La orden no cambia el odómetro, que es de la API | `422 MILEAGE_BELOW_VEHICLE` |
 | Las líneas solo se agregan, editan o quitan con la orden recibida o en proceso | `409 WORK_ORDER_ITEMS_LOCKED` |
 | Una orden entregada o cancelada ya no se edita | `409 WORK_ORDER_CLOSED` |
 
-- **El cliente de la orden sale del vehículo** al abrirla, y no cambia aunque después el vehículo cambie de dueño.
+- **El conductor de la orden sale del vehículo** al abrirla y no cambia aunque después la API le asigne otro: la orden dice quién lo dejó. La ficha del vehículo muestra siempre el conductor actual.
 - **El total** es la suma de cantidad × precio de cada línea, redondeada a 2 decimales con la mitad hacia arriba. Se calcula con `bcmath`, sin flotantes.
 - **Dos peticiones simultáneas no se saltan las reglas:** cada operación bloquea la fila que protege (el vehículo al crear, la orden al cambiarla) dentro de una transacción.
 
@@ -223,7 +218,7 @@ Disponible desde el Sprint 3: [su API](#api), [sus pantallas](#qué-se-puede-hac
   - costo unitario en las entradas, motivo, usuario y fecha;
   - la orden y la línea de donde salió o a donde volvió la pieza. Si la línea se quita, el movimiento conserva la orden;
   - **no se edita ni se borra:** un error se corrige con otro movimiento. Por eso no se puede borrar un producto, un usuario ni una orden con movimientos.
-- **`work_order_items.product_id`**: el producto de una línea de repuesto. Es opcional: la mano de obra y las piezas compradas para un vehículo en particular no lo llevan. No se puede borrar un producto usado en una orden.
+- **`work_order_items.product_id`**: el producto de una línea de repuesto. Es opcional: las piezas compradas para un vehículo en particular no lo llevan. No se puede borrar un producto usado en una orden.
 - **Existencia guardada y no calculada:** se lee sin sumar todo el historial, y como cambia en la misma transacción que su movimiento, siempre coincide con la suma de los movimientos.
 
 Reglas de existencia (`StockService`):
@@ -242,7 +237,7 @@ Reglas de existencia (`StockService`):
 |-------|-----------------|
 | La existencia nunca queda en negativo; si la pieza sí está en el taller, primero se registra su entrada | `409 INSUFFICIENT_STOCK`, con la cantidad disponible |
 | Un producto desactivado no se agrega a una orden | `409 PRODUCT_INACTIVE` |
-| La mano de obra no lleva producto | `422 LABOR_ITEM_WITH_PRODUCT` |
+| Una línea nueva es siempre un repuesto; no se agrega mano de obra | `422 VALIDATION_ERROR` en `type` |
 | Una línea del catálogo no cambia de producto ni de tipo, y una línea escrita a mano no pasa a tener producto: se quita y se agrega otra | `409 ITEM_PRODUCT_LOCKED` |
 
 - **Repuestos fuera del catálogo:** una línea de repuesto sin producto (una pieza comprada para un vehículo en particular) funciona como siempre y no toca el inventario.
@@ -314,13 +309,13 @@ Un registro al que le falta un dato obligatorio, o que trae un combustible desco
 La sincronización copia la flota y los conductores del proveedor a tres tablas internas. Los despachos apuntarán a esa copia, así que se puede seguir despachando aunque la API esté caída.
 
 - **`drivers`**: el conductor del proveedor (`external_id` único, nombre y licencia).
-- **`fleet_vehicles`**: el vehículo del proveedor (`external_id` único, placa normalizada como en `vehicles`, marca, modelo, año, combustible, capacidad del tanque, odómetro y conductor), más dos datos propios del ERP:
+- **`fleet_vehicles`**: el vehículo del proveedor (`external_id` único, placa normalizada en mayúsculas sin espacios ni guiones, marca, modelo, año, combustible, capacidad del tanque, odómetro y conductor), más dos datos propios del ERP:
   - `local_tank_capacity`, que se usa cuando el proveedor no trae la capacidad;
   - `expected_km_per_gallon`, el rendimiento esperado.
 - **`fleet_sync_runs`**: la bitácora. Guarda quién la inició (tarea programada o botón), el resultado, cuántos registros se crearon, actualizaron, reactivaron, desactivaron u omitieron, los omitidos con sus problemas y el error si lo hubo.
 
 Además:
-- **Enlaces que resuelve el ERP:** `driver_id` apunta al conductor por su `external_id`, y `vehicle_id` al expediente del taller con la misma placa, si existe. Se revisan en cada sincronización, porque el conductor o el expediente pueden aparecer después que el vehículo.
+- **Enlace que resuelve el ERP:** `driver_id` apunta al conductor por su `external_id`. Se revisa en cada sincronización, porque el conductor puede aparecer después que el vehículo o cambiar en la API.
 - **Huella y fecha:** cada registro guarda su huella (`content_hash`) y `synced_at`, la última vez que se escribieron sus datos.
 
 Reglas (`FleetSyncService`):
@@ -333,6 +328,7 @@ Reglas (`FleetSyncService`):
 | Registro inactivo que vuelve activo | Lo reactiva |
 | Registro inválido: sin identificador, sin placa, con combustible desconocido, conductor sin nombre o identificador repetido | Lo omite, sin tocar su copia si ya existía, y lo anota en la bitácora |
 | El proveedor falla | No cambia nada y anota el error |
+| Llega sin ningún vehículo, o sin ningún conductor, con identificador, y hay copias activas | Lo trata como una falla: no cambia nada y anota el error, para no desactivar toda la flota |
 
 - **Los datos del proveedor son de solo lectura;** la sincronización nunca toca los datos propios del ERP.
 - **Sincronizar dos veces sin cambios no escribe nada,** ni siquiera `updated_at`.
@@ -380,7 +376,7 @@ Un despacho saca combustible de un tanque para un vehículo de la flota, con su 
 - el tanque, el vehículo y el conductor;
 - los galones (3 decimales) y el kilometraje;
 - la distancia y el rendimiento desde el despacho anterior del vehículo;
-- las lecturas del medidor (opcionales, van juntas);
+- las lecturas del medidor (opcionales, van juntas; la pantalla de despachar no las pide);
 - el costo por galón y el total (4 decimales);
 - quién despachó y cuándo;
 - `source` (`manual` ahora y `pump` cuando llegue la bomba) y `external_ref`, único, para que la bomba no registre dos veces el mismo despacho;
@@ -397,6 +393,7 @@ Reglas (`FuelDispatchService`):
 | El vehículo y el conductor están activos | `409 FLEET_VEHICLE_INACTIVE` / `409 DRIVER_INACTIVE` |
 | El tanque está activo | `409 FUEL_TANK_INACTIVE` |
 | El kilometraje no es menor que el último registrado: el del despacho vigente anterior o, en el primero, el del proveedor | `422 MILEAGE_BELOW_LAST`, con el último kilometraje |
+| El kilometraje no sube más de `FUEL_MAX_DISTANCE` km (1,500 por defecto) desde ese último, para que un número mal escrito no bloquee los despachos siguientes. Si es correcto, se reenvía con `odometer_confirmed: true` | `422 MILEAGE_JUMP`, con el último kilometraje y el límite |
 | Los galones caben en el tanque del vehículo (la capacidad del proveedor o, si no la trae, la propia; sin capacidad, no se revisa) | `422 EXCEEDS_TANK_CAPACITY` |
 
 - **Costo:** el costo promedio del tanque en ese momento; total = galones × costo, a 4 decimales. Despachar no cambia el costo promedio.
@@ -410,7 +407,7 @@ Reglas (`FuelDispatchService`):
 
 ### Combustible: reportes
 
-Los reportes (`FuelReportService`) solo leen, y los ven todos los roles. Piden un período de días del taller, `from` y `to`, incluidos, en la zona de `WORKSHOP_TIMEZONE`. Ninguno cuenta los despachos anulados.
+Los reportes (`FuelReportService`) solo leen, y piden `fuel.view`. Piden un período de días del taller, `from` y `to`, incluidos, en la zona de `WORKSHOP_TIMEZONE`. Ninguno cuenta los despachos anulados.
 
 - **Consumo:** despachos, galones y costo por vehículo o por conductor, del que más gastó al que menos. El costo suma los totales guardados de cada despacho, con sus 4 decimales, sin recalcularlos ni redondearlos otra vez.
 - **Rendimiento:** kilómetros ÷ galones de cada vehículo, frente a su rendimiento esperado y con el mismo rango que el aviso del despacho (`FUEL_EFFICIENCY_TOLERANCE`):
@@ -430,14 +427,16 @@ cp .env.example .env        # ajusta DB_USERNAME y DB_PASSWORD
 php artisan key:generate
 php artisan migrate
 php artisan users:create    # crea el primer usuario; pide la contraseña
-php artisan db:seed         # opcional: 10 clientes, sus vehículos, un catálogo de repuestos y órdenes de ejemplo a nombre del primer usuario
+php artisan db:seed         # opcional: sincroniza la flota simulada, un catálogo de repuestos y órdenes de ejemplo a nombre del primer usuario
 php artisan serve           # http://localhost:8000
 ```
+
+**Si ya tenías la base con clientes y vehículos:** la migración `work_orders_on_fleet_vehicles` quita esas tablas y pasa las órdenes a la flota. Como eran datos de prueba, se niega a correr si hay órdenes guardadas; en ese caso rehaz la base con `php artisan migrate:fresh`, vuelve a crear el usuario con `php artisan users:create` y, si quieres datos de ejemplo, `php artisan db:seed`.
 
 Comprobaciones rápidas:
 
 - `http://localhost:8000` muestra la página de bienvenida.
-- `GET http://localhost:8000/api/clients` sin sesión responde `401` en JSON.
+- `GET http://localhost:8000/api/work-orders` sin sesión responde `401` en JSON.
 - `GET http://localhost:8000/api/auth/me` sin sesión responde `401` en JSON.
 
 ### Tareas programadas
@@ -465,6 +464,8 @@ No hay usuarios de ejemplo ni contraseñas en el repositorio. El primer administ
 ```bash
 php artisan users:create                       # administrador
 php artisan users:create --role=reception      # o mechanic, inventory_manager, fuel_dispatcher
+php artisan users:create-root                  # la única cuenta root
+php artisan users:root-password                # contraseña nueva para root, si se pierde
 ```
 
 El comando pide nombre, correo y contraseña. La contraseña se escribe oculta, se pide dos veces y debe tener al menos 8 caracteres. Sin `--role` crea un administrador.
@@ -475,17 +476,22 @@ Reglas de los usuarios (`UserService`):
 - No se borran, porque las órdenes y los movimientos guardan quién los registró: se desactivan y se pueden reactivar.
 - El correo se guarda en minúsculas y no se repite. La contraseña tiene al menos 8 caracteres, la misma regla para el comando y para la API.
 - El administrador no puede desactivarse ni cambiarse el rol, y siempre queda al menos un administrador activo. Para que dos cambios simultáneos no dejen cero, la revisión bloquea las filas de los administradores activos.
+- Root es una sola cuenta (`users.is_root`, única en la base), no un rol: un administrador que además puede [simular otros roles](#simular-un-rol). Solo se crea desde la terminal. En Usuarios aparece como «Root» y nadie la edita, la desactiva ni le asigna contraseña (`ROOT_LOCKED`); la suya la cambia en «Mi cuenta».
 - Desactivar a un usuario o asignarle una contraseña nueva cierra todas sus sesiones. Cambiar la propia contraseña («Mi cuenta») cierra las demás y deja abierta la actual. Las sesiones se cierran borrando sus filas de `sessions`, porque `SESSION_DRIVER=database`.
 
 ### Roles y permisos
 
-Cada usuario tiene uno de cinco roles fijos. Ver cualquier módulo no pide permiso; lo que modifica datos sí:
+Cada usuario tiene uno de cinco roles fijos. Cada módulo pide un permiso para verlo (`.view`) y otro para cada cosa que modifica datos. Un rol con una acción necesita también el `.view` de su módulo.
 
 | Acción | Administrador | Recepción | Mecánico | Encargado de inventario | Despachador de combustible |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Ver Panel, clientes, vehículos, órdenes, inventario y combustible | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Crear, editar y dar de baja clientes y vehículos | ✅ | ✅ | — | — | — |
-| Abrir órdenes; editar la falla y la fecha prometida | ✅ | ✅ | — | — | — |
+| Ver el Panel, con las tarjetas de sus módulos | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Ver la flota y sus conductores, y buscar por placa (`fleet.view`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Ver órdenes (`work_orders.view`) | ✅ | ✅ | ✅ | — | — |
+| Ver inventario (`products.view`) | ✅ | ✅ | — | ✅ | — |
+| Ver combustible (`fuel.view`) | ✅ | — | — | ✅ | ✅ |
+| Ver en el Panel el total en dinero de lo entregado (`work_orders.close`) | ✅ | ✅ | — | — | — |
+| Abrir órdenes desde la flota; editar la falla y la fecha prometida | ✅ | ✅ | — | — | — |
 | Editar el diagnóstico y las notas | ✅ | ✅ | ✅ | — | — |
 | Iniciar y terminar órdenes | ✅ | ✅ | ✅ | — | — |
 | Entregar y cancelar órdenes | ✅ | ✅ | — | — | — |
@@ -495,11 +501,22 @@ Cada usuario tiene uno de cinco roles fijos. Ver cualquier módulo no pide permi
 | Registrar despachos de combustible (`fuel.dispatch`) | ✅ | — | — | — | ✅ |
 | Entradas y ajustes por medición de los tanques (`fuel.stock`) | ✅ | — | — | ✅ | ✅ |
 | Tanques, sincronización de la flota, datos propios de vehículos y conductores, y anular despachos (`fuel.manage`) | ✅ | — | — | — | — |
+| Ver los costos del combustible (`fuel.costs`) | ✅ | — | — | ✅ | — |
 | Datos del taller y usuarios | ✅ | — | — | — | — |
 
-La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`clients.manage`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
+La matriz vive en un solo lugar: `Role::permissions()` (`app/Modules/Auth/Enums/Role.php`). Cada permiso es un Gate con el nombre de su valor (`fleet.view`, `work_orders.progress`, `stock.manage`…), y las rutas lo piden con `->can()`. `GET /api/auth/me` devuelve el rol y la lista de permisos del usuario, para que el frontend no repita la matriz.
 
-En el frontend, `usePermissions().can('clients.manage')` consulta esa lista para mostrar u ocultar cada botón, y una ruta puede exigir un permiso con `meta.permission`. Los cambios de estado de una orden (`allowed_transitions`) ya vienen filtrados por la API según quién pregunta: el permiso que pide cada estado está en `WorkOrderStatus::permissionToMoveHere()`. Ocultar un botón no protege nada: la API vuelve a revisar cada acción.
+En el frontend, `usePermissions().can('work_orders.manage')` consulta esa lista para mostrar u ocultar cada botón, y cada ruta exige el suyo con `meta.permission`. El menú pide el mismo permiso que la ruta (`config/navigation.ts`), y `ModuleLink` muestra como texto un enlace a una ruta que el rol no puede abrir. Los cambios de estado de una orden (`allowed_transitions`) ya vienen filtrados por la API según quién pregunta: el permiso que pide cada estado está en `WorkOrderStatus::permissionToMoveHere()`. Ocultar un botón no protege nada: la API vuelve a revisar cada acción.
+
+#### Simular un rol
+
+La cuenta root tiene una barra «Simular rol» sobre el contenido, para probar los demás roles sin cambiar de usuario. Al elegir uno, la interfaz y la API se comportan como con ese rol, y la barra queda resaltada con el botón «Salir».
+
+- El rol simulado se guarda en la sesión (`ApplySimulatedRole`), no en `users.role`. Vale para todas las pestañas de esa sesión y termina al salir de la simulación o al cerrar sesión.
+- No es un modo de prueba de los datos: lo que se guarda es real y queda a nombre de root.
+- Quién puede simular lo decide `users.is_root`, no el rol simulado, así que se puede salir desde cualquier rol simulado.
+
+#### Cookie de sesión
 
 La sesión usa una cookie de Sanctum, no tokens. Para que funcione:
 - El frontend y la API deben abrirse con el mismo host: `localhost` en ambos. Si uno usa `localhost` y el otro `127.0.0.1`, la cookie no se comparte.
@@ -561,7 +578,7 @@ Las pruebas viven junto al código que prueban, en carpetas `__tests__` con arch
 
 ## API
 
-Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Ver no pide permiso; lo que modifica datos pide el del [rol](#roles-y-permisos) del usuario. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío. La única excepción es `PATCH /fleet/vehicles/{id}`, que cambia solo los datos propios del ERP que se envían, porque los demás son del proveedor.
+Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, todas exigen sesión. Cada módulo pide su permiso de ver, y lo que modifica datos pide además el suyo, según el [rol](#roles-y-permisos) del usuario. Se pagina de 15 en 15 (`?page=N&per_page=N`, máximo 100). La actualización es `PUT`: reemplaza el recurso completo, así que un campo opcional que se omite queda vacío. La única excepción es `PATCH /fleet/vehicles/{id}`, que cambia solo los datos propios del ERP que se envían, porque los demás son del proveedor.
 
 | Método   | Ruta                           | Descripción                                   |
 |----------|--------------------------------|-----------------------------------------------|
@@ -569,7 +586,9 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/auth/logout`                 | Cerrar la sesión                              |
 | `GET`    | `/auth/me`                     | Usuario de la sesión, con su rol (`role`, `role_label`) y sus permisos (`permissions`) |
 | `PUT`    | `/auth/password`               | Mi cuenta: cambiar la propia contraseña con `current_password`, `password` y `password_confirmation`; responde `204` |
-| `GET`    | `/dashboard`                   | [Panel](#panel), para todos los roles: órdenes por estado, atrasadas, entregadas en el mes con su total, productos bajo el mínimo y combustible |
+| `PUT`    | `/auth/simulated-role`         | Simular un rol en esta sesión: `role`; solo root. Devuelve el usuario con los permisos de ese rol, y `simulation` |
+| `DELETE` | `/auth/simulated-role`         | Volver al rol propio |
+| `GET`    | `/dashboard`                   | [Panel](#panel), con las secciones que el rol puede ver: órdenes por estado, atrasadas, entregadas en el mes con su total, productos bajo el mínimo y combustible |
 | `GET`    | `/users?search={texto}&include_inactive=1` | Usuarios, solo el administrador. Listado paginado por nombre; `search` busca por nombre o correo; sin `include_inactive`, solo los activos |
 | `GET`    | `/users/roles`                 | Los roles que se pueden asignar, con su nombre y qué hace cada uno (`value`, `label`, `description`) |
 | `POST`   | `/users`                       | Crear un usuario: `name`, `email`, `role`, `password` y `password_confirmation`; nace activo |
@@ -578,20 +597,9 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `PUT`    | `/users/{id}/password`         | Asignar una contraseña nueva a otro usuario y cerrar sus sesiones |
 | `GET`    | `/settings/workshop`           | [Datos del taller](#datos-del-taller), para todos; `configured` dice si ya tiene nombre comercial y `updated_by`, quién los cambió |
 | `PUT`    | `/settings/workshop`           | Reemplazar los datos del taller; solo el administrador |
-| `GET`    | `/clients?search={texto}`      | Listado paginado; `search` busca por nombre o teléfono |
-| `POST`   | `/clients`                     | Registrar un cliente                          |
-| `GET`    | `/clients/{id}`                | Detalle de un cliente                         |
-| `PUT`    | `/clients/{id}`                | Reemplazar los datos de un cliente            |
-| `DELETE` | `/clients/{id}`                | Eliminar un cliente sin vehículos ni órdenes de trabajo |
-| `GET`    | `/vehicles?client_id={id}`     | Listado paginado, con filtro opcional por cliente |
-| `GET`    | `/vehicles/search?plate={placa}` | Buscar un vehículo por placa                |
-| `POST`   | `/vehicles`                    | Registrar un vehículo                         |
-| `GET`    | `/vehicles/{id}`               | Detalle de un vehículo con su propietario     |
-| `PUT`    | `/vehicles/{id}`               | Reemplazar los datos de un vehículo           |
-| `DELETE` | `/vehicles/{id}`               | Eliminar un vehículo sin órdenes de trabajo   |
-| `GET`    | `/work-orders?status={estado}&vehicle_id={id}&overdue=1` | Órdenes, de la más reciente a la más antigua, con su total y sin sus líneas; `overdue=1` deja solo las [atrasadas](#panel) |
-| `POST`   | `/work-orders`                 | Abrir una orden con `vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
-| `GET`    | `/work-orders/{id}`            | Detalle con vehículo, cliente, creador, líneas, total y lo que se puede hacer |
+| `GET`    | `/work-orders?status={estado}&fleet_vehicle_id={id}&overdue=1` | Órdenes, de la más reciente a la más antigua, con su vehículo, su conductor y su total, sin sus líneas; `overdue=1` deja solo las [atrasadas](#panel) |
+| `POST`   | `/work-orders`                 | Abrir una orden con `fleet_vehicle_id`, `mileage_in`, `reported_issue` y `promised_at` opcional |
+| `GET`    | `/work-orders/{id}`            | Detalle con vehículo, conductor de ese día, creador, líneas, total y lo que se puede hacer |
 | `PUT`    | `/work-orders/{id}`            | Reemplazar falla, diagnóstico, notas y fecha prometida |
 | `POST`   | `/work-orders/{id}/status`     | Cambiar el estado con `status`                |
 | `POST`   | `/work-orders/{id}/items`      | Agregar una línea; responde con la orden completa |
@@ -604,8 +612,10 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/products/{id}/entries`       | Registrar una entrada con `quantity`, `unit_cost` y `note` opcional |
 | `POST`   | `/products/{id}/adjustments`   | Ajustar con un conteo físico: `counted_stock` y `reason` |
 | `GET`    | `/products/{id}/movements`     | Historial de existencias, del más reciente al más antiguo |
-| `GET`    | `/fleet/vehicles?search={texto}&fuel_type={combustible}&include_inactive=1` | Flota por placa, con su conductor; `search` busca por placa (escrita como sea), marca, modelo o identificador externo; sin `include_inactive`, solo los activos |
-| `GET`    | `/fleet/vehicles/{id}`         | Detalle con conductor, expediente del taller (`workshop_vehicle`) y la capacidad del tanque que vale (`tank_capacity` y `tank_capacity_source`) |
+| `GET`    | `/fleet/vehicles?search={texto}&fuel_type={combustible}&include_inactive=1` | Flota por placa, con su conductor; `search` busca por placa (escrita como sea), marca, modelo, identificador externo o nombre del conductor asignado, si está activo; sin `include_inactive`, solo los activos |
+| `GET`    | `/fleet/vehicles/search?plate={placa}` | Buscar un vehículo de la flota por placa, escrita como sea; si hay dos con la misma placa, el activo |
+| `GET`    | `/fleet/vehicles/{id}`         | Detalle con su conductor actual y la capacidad del tanque que vale (`tank_capacity` y `tank_capacity_source`) |
+| `GET`    | `/fleet/vehicles/{id}/workshop` | Lo que el taller sabe del vehículo: `is_active`, `last_mileage` (el último kilometraje conocido, o `null`) y `open_work_order` (`id`, `folio`, `status`, o `null`). Pide `work_orders.view` |
 | `PATCH`  | `/fleet/vehicles/{id}`         | Cambiar los datos propios del ERP que se envían: `local_tank_capacity` (galones, hasta 3 decimales) y `expected_km_per_gallon` (hasta 2); `null` los vacía. Pide `fuel.manage` |
 | `GET`    | `/fleet/drivers?search={texto}&include_inactive=1` | Conductores por nombre; `search` busca por nombre, licencia o identificador externo |
 | `POST`   | `/fleet/sync`                  | Sincronizar en el momento; responde `200` con el resultado, también si el proveedor falló (`status: failed` y su `error`). Pide `fuel.manage` |
@@ -618,7 +628,7 @@ Todas las rutas cuelgan de `/api` y reciben y responden JSON. Salvo el login, to
 | `POST`   | `/fuel/tanks/{id}/adjustments` | Ajustar con una medición: `measured_stock` y `reason`. Responde `201`, o `200` si la medición coincidía. Pide `fuel.stock` |
 | `GET`    | `/fuel/tanks/{id}/movements?type={tipo}` | Historial del tanque, del más reciente al más antiguo. `type` opcional: `entry`, `adjustment`, `dispatch` o `void` |
 | `GET`    | `/fuel/dispatches?from={AAAA-MM-DD}&to={AAAA-MM-DD}&fleet_vehicle_id={id}&driver_id={id}&fuel_tank_id={id}&voided={0\|1}` | Despachos, del más reciente al más antiguo; las fechas son días del taller, incluidos; `voided=1` solo anulados y `voided=0` solo vigentes |
-| `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
+| `POST`   | `/fuel/dispatches`             | Despachar: `fuel_tank_id`, `fleet_vehicle_id`, `driver_id`, `gallons` (hasta 3 decimales), `odometer`, y `odometer_confirmed`, `meter_start` y `meter_end` opcionales. Responde `201` con el despacho y sus avisos (`warnings`). Pide `fuel.dispatch` |
 | `GET`    | `/fuel/dispatches/{id}`        | Detalle de un despacho, con `voidable` si todavía se puede anular |
 | `POST`   | `/fuel/dispatches/{id}/void`   | Anular con `reason`, el mismo día; devuelve los galones al tanque. Pide `fuel.manage` |
 | `GET`    | `/fuel/reports/consumption?from={AAAA-MM-DD}&to={AAAA-MM-DD}&group_by={vehicle\|driver}` | Galones y costo del período por vehículo (por defecto) o conductor, con los totales. Con `format=csv`, para Excel |
@@ -633,7 +643,7 @@ Sobre las órdenes de trabajo:
   - `allowed_transitions`: los estados a los que puede pasar (vacío si está entregada o cancelada);
   - `editable`: si se pueden cambiar falla, diagnóstico, notas y fecha prometida;
   - `items_editable`: si se pueden agregar, editar o quitar líneas.
-- **El cliente sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
+- **El conductor sale del vehículo y el creador de la sesión;** si se envían, se ignoran.
 - **Una línea de repuesto puede venir del catálogo** con `product_id` (ver [reglas de existencia](#inventario)):
   - si no se envían `description` o `unit_price`, salen del producto; si se envían, se respetan (un descuento, por ejemplo);
   - en el `PUT`, omitir `product_id` conserva el producto de la línea, y entonces van descripción y precio;
@@ -646,6 +656,9 @@ Sobre el inventario:
 - **Entradas y ajustes responden con el producto,** con su existencia nueva: `201`, o `200` si el conteo coincidía con la existencia y no se registró nada.
 - **Cada producto trae `low_stock`,** que dice si la existencia está en su mínimo o por debajo, para que el frontend no repita la regla.
 - **Cada movimiento del historial** trae su tipo, la cantidad con signo, la existencia que quedó, el usuario y, si salió o volvió de una orden, su `id` y su folio.
+
+Sobre el combustible:
+- **Sin `fuel.costs`, el dinero viaja en `null`:** `unit_cost`, `total`, `average_cost`, `average_cost_after` y `stock_value`. El CSV de consumo sale sin la columna «Costo».
 
 ### Panel
 
@@ -667,6 +680,7 @@ Sobre el inventario:
 }
 ```
 
+- **Cada sección** (`work_orders`, `delivered_this_month`, `low_stock_products` y `fuel`) es `null` si el rol no puede ver su módulo. `delivered_this_month.total` es `null` sin `work_orders.close`.
 - **Por estado** cuenta las recibidas, en proceso y terminadas (por entregar). Un estado sin órdenes sale en 0.
 - **Atrasada** es una orden con fecha prometida anterior a este momento que todavía no se entrega ni se cancela. Una orden sin fecha prometida nunca está atrasada. `GET /work-orders?overdue=1` usa la misma regla.
 - **Entregadas en el mes** va del día 1 a las 00:00 al día 1 del mes siguiente, en la [zona horaria del taller](#backend). El total suma el de cada orden con la misma regla que su detalle: cada línea se redondea a 2 decimales y luego se suman.
@@ -674,7 +688,7 @@ Sobre el inventario:
 - **Tanques bajo el mínimo** cuenta los activos en su mínimo o por debajo: los mismos que lista `GET /fuel/tanks?low_stock=1`. Un tanque con mínimo 0 no avisa, aunque esté vacío.
 - **Combustible del mes** va del día 1 a hoy, en la zona horaria del taller y sin los despachos anulados. `out_of_range_vehicles` cuenta los mismos vehículos que `GET /fuel/reports/efficiency?out_of_range=1` con esas fechas.
 - **Sincronización de la flota:** `status` sale de la última sincronización que ya terminó: `failed` si falló, `stale` si empezó hace más de 3 horas, `never` si no hay ninguna, y `ok` en los demás casos.
-- **Son ocho consultas fijas,** sin importar cuántas órdenes, productos o despachos haya.
+- **Son ocho consultas fijas como máximo,** sin importar cuántas órdenes, productos o despachos haya.
 
 Los errores siempre tienen la misma forma:
 
@@ -701,8 +715,8 @@ Códigos HTTP que usa la API:
 | `419`  | Falta o venció el token CSRF (`CSRF_TOKEN_MISMATCH`); se pide de nuevo `/sanctum/csrf-cookie` |
 | `404`  | Recurso no encontrado, como un producto (`PRODUCT_NOT_FOUND`), un usuario (`USER_NOT_FOUND`), un vehículo de la flota (`FLEET_VEHICLE_NOT_FOUND`), un tanque (`FUEL_TANK_NOT_FOUND`) o un despacho (`FUEL_DISPATCH_NOT_FOUND`) |
 | `405`  | Método no permitido, como borrar una orden de trabajo o un producto |
-| `409`  | Conflicto con una regla: una placa repetida, borrar un cliente con vehículos, o en órdenes de trabajo un salto de estado inválido, una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`); en los tanques, un nombre repetido (`FUEL_TANK_NAME_TAKEN`), un tanque desactivado (`FUEL_TANK_INACTIVE`) o cambiar el combustible de un tanque con movimientos (`TANK_FUEL_TYPE_LOCKED`) ([ver reglas](#combustible-tanques)); en los despachos, combustible insuficiente (`INSUFFICIENT_FUEL`), otro combustible (`FUEL_TYPE_MISMATCH`), un vehículo o conductor inactivo (`FLEET_VEHICLE_INACTIVE`, `DRIVER_INACTIVE`), un despacho ya anulado (`DISPATCH_VOIDED`) o anularlo otro día (`VOID_WINDOW_CLOSED`) ([ver reglas](#combustible-despachos)) |
-| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el del vehículo (`MILEAGE_BELOW_VEHICLE`) mano de obra con producto (`LABOR_ITEM_WITH_PRODUCT`) combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) o en el del vehículo (`EXCEEDS_TANK_CAPACITY`), o un kilometraje menor que el último del vehículo (`MILEAGE_BELOW_LAST`) |
+| `409`  | Conflicto con una regla: en órdenes de trabajo un salto de estado inválido, un vehículo inactivo (`FLEET_VEHICLE_INACTIVE`), una segunda orden abierta, líneas de una orden terminada o editar una orden cerrada ([ver reglas](#órdenes-de-trabajo)); en el inventario, un código repetido (`PRODUCT_CODE_TAKEN`), existencia insuficiente (`INSUFFICIENT_STOCK`), un producto desactivado (`PRODUCT_INACTIVE`) o cambiar el producto de una línea (`ITEM_PRODUCT_LOCKED`) ([ver reglas](#inventario)); en usuarios, un correo repetido (`USER_EMAIL_TAKEN`), quitarse el propio rol o desactivarse (`OWN_ACCESS_LOCKED`), quedarse sin administradores (`LAST_ADMIN`) o asignarse la propia contraseña sin pasar por Mi cuenta (`USE_ACCOUNT_PASSWORD`) o modificar la cuenta root (`ROOT_LOCKED`) ([ver reglas](#usuarios-y-sesión)); en la flota, una sincronización que ya está en curso (`FLEET_SYNC_IN_PROGRESS`); en los tanques, un nombre repetido (`FUEL_TANK_NAME_TAKEN`), un tanque desactivado (`FUEL_TANK_INACTIVE`) o cambiar el combustible de un tanque con movimientos (`TANK_FUEL_TYPE_LOCKED`) ([ver reglas](#combustible-tanques)); en los despachos, combustible insuficiente (`INSUFFICIENT_FUEL`), otro combustible (`FUEL_TYPE_MISMATCH`), un vehículo o conductor inactivo (`FLEET_VEHICLE_INACTIVE`, `DRIVER_INACTIVE`), un despacho ya anulado (`DISPATCH_VOIDED`) o anularlo otro día (`VOID_WINDOW_CLOSED`) ([ver reglas](#combustible-despachos)) |
+| `422`  | Datos inválidos, correo o contraseña incorrectos (`INVALID_CREDENTIALS`), un kilometraje de entrada menor que el último conocido del vehículo (`MILEAGE_BELOW_VEHICLE`), combustible que no cabe en el tanque (`TANK_OVER_CAPACITY`) o en el del vehículo (`EXCEEDS_TANK_CAPACITY`), un kilometraje menor que el último del vehículo (`MILEAGE_BELOW_LAST`), o uno que sube demasiado y hay que confirmar (`MILEAGE_JUMP`) |
 | `429`  | Demasiados intentos, por ejemplo más de 5 logins por minuto |
 
 ## Arquitectura
@@ -724,7 +738,7 @@ Cada entidad es un módulo en `backend/app/Modules/<Entidad>/` con capas de resp
 | `Console`         | Comandos de Artisan del módulo, registrados en `bootstrap/app.php` |
 | `Integrations`    | Fuentes de datos externas detrás de una interfaz, como el proveedor de la flota |
 
-Los módulos son `Auth` (sesión, roles y usuarios), `Clients`, `Vehicles`, `WorkOrders`, `Inventory`, `Settings` (datos del taller), `Fuel` (combustible) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
+Los módulos son `Auth` (sesión, roles y usuarios), `WorkOrders`, `Inventory`, `Settings` (datos del taller), `Fuel` (combustible y la flota de la API) y `Dashboard` (el Panel, que solo lee de los demás). Lo compartido entre módulos vive en `backend/app/Shared/`. El modelo `User` se queda en `backend/app/Models/`, donde lo espera la configuración de autenticación de Laravel; el módulo `Auth` lo usa desde ahí.
 
 Los servicios lanzan excepciones de dominio, y solo `bootstrap/app.php` las convierte en respuestas HTTP con el formato de error común.
 

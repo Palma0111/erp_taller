@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 class WorkOrderRepository
 {
     /** Relaciones que acompañan al detalle de una orden. */
-    private const DETAIL_RELATIONS = ['vehicle', 'client', 'creator', 'items.product'];
+    private const DETAIL_RELATIONS = ['vehicle', 'driver', 'creator', 'items.product'];
 
     /**
      * De la más reciente a la más antigua. Las líneas se cargan (una consulta
@@ -34,9 +34,9 @@ class WorkOrderRepository
         ?CarbonInterface $overdueAt = null,
     ): LengthAwarePaginator {
         return WorkOrder::query()
-            ->with(['vehicle', 'client', 'items'])
+            ->with(['vehicle', 'driver', 'items'])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
-            ->when($vehicleId !== null, fn ($query) => $query->where('vehicle_id', $vehicleId))
+            ->when($vehicleId !== null, fn ($query) => $query->where('fleet_vehicle_id', $vehicleId))
             ->when($overdueAt !== null, fn (Builder $query) => $this->whereOverdue($query, $overdueAt))
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -108,9 +108,23 @@ class WorkOrderRepository
     public function findOpenForVehicle(int $vehicleId): ?WorkOrder
     {
         return WorkOrder::query()
-            ->where('vehicle_id', $vehicleId)
+            ->where('fleet_vehicle_id', $vehicleId)
             ->whereIn('status', WorkOrderStatus::openValues())
             ->first();
+    }
+
+    /**
+     * El kilometraje de entrada más alto entre las órdenes del vehículo, sin
+     * contar las canceladas; null si no tiene.
+     */
+    public function highestMileageForVehicle(int $vehicleId): ?int
+    {
+        $mileage = WorkOrder::query()
+            ->where('fleet_vehicle_id', $vehicleId)
+            ->where('status', '!=', WorkOrderStatus::Cancelled)
+            ->max('mileage_in');
+
+        return $mileage === null ? null : (int) $mileage;
     }
 
     /**

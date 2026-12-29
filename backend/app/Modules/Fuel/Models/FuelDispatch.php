@@ -4,6 +4,7 @@ namespace App\Modules\Fuel\Models;
 
 use App\Models\User;
 use App\Modules\Fuel\Enums\FuelDispatchSource;
+use App\Modules\Fuel\Support\FuelDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -20,8 +21,8 @@ use LogicException;
  * por aquí.
  */
 #[Fillable([
-    'fuel_tank_id', 'fleet_vehicle_id', 'driver_id', 'gallons', 'odometer', 'distance', 'km_per_gallon',
-    'meter_start', 'meter_end', 'unit_cost', 'total', 'source', 'external_ref', 'dispatched_by', 'dispatched_at',
+    'fuel_tank_id', 'fleet_vehicle_id', 'driver_id', 'gallons', 'odometer', 'provider_odometer', 'distance',
+    'km_per_gallon', 'meter_start', 'meter_end', 'unit_cost', 'total', 'source', 'external_ref', 'dispatched_by', 'dispatched_at',
 ])]
 class FuelDispatch extends Model
 {
@@ -54,6 +55,7 @@ class FuelDispatch extends Model
             'driver_id' => 'integer',
             'gallons' => 'decimal:3',
             'odometer' => 'integer',
+            'provider_odometer' => 'integer',
             'distance' => 'integer',
             'km_per_gallon' => 'decimal:2',
             'meter_start' => 'decimal:3',
@@ -83,6 +85,57 @@ class FuelDispatch extends Model
     public function isWithinVoidWindow(): bool
     {
         return $this->workshopDate()->equalTo(CarbonImmutable::now((string) config('workshop.timezone'))->startOfDay());
+    }
+
+    /**
+     * Lecturas que conviene revisar (config fuel.php): meter_mismatch, el
+     * medidor no da los galones; meter_gap, el medidor no sigue al despacho
+     * anterior del tanque; long_distance, demasiados km desde el despacho
+     * anterior del vehículo o, en el primero, desde el kilometraje que daba el
+     * proveedor. Un anulado no tiene: ya se corrigió.
+     *
+     * Las lecturas anteriores las trae FuelDispatchRepository
+     * (previous_odometer y previous_meter_end); sin ellas, solo se revisan
+     * el medidor del propio despacho y el kilometraje del proveedor.
+     * FuelDispatchRepository::whereUnusualReadings() aplica la misma regla.
+     *
+     * @return list<string>
+     */
+    public function readingIssues(): array
+    {
+        if ($this->isVoided()) {
+            return [];
+        }
+
+        $tolerance = FuelDecimal::gallons((string) config('fuel.meter_tolerance'));
+        $issues = [];
+
+        if ($this->meter_start !== null && $this->meter_end !== null) {
+            $measured = FuelDecimal::subtractGallons($this->meter_end, $this->meter_start);
+            if ($this->gallonsApart($measured, $this->gallons, $tolerance)) {
+                $issues[] = 'meter_mismatch';
+            }
+
+            $previousEnd = $this->getAttribute('previous_meter_end');
+            if ($previousEnd !== null && $this->gallonsApart($this->meter_start, FuelDecimal::gallons((string) $previousEnd), $tolerance)) {
+                $issues[] = 'meter_gap';
+            }
+        }
+
+        $previousOdometer = $this->getAttribute('previous_odometer') ?? $this->provider_odometer;
+        if ($previousOdometer !== null && $this->odometer - (int) $previousOdometer > (int) config('fuel.max_distance')) {
+            $issues[] = 'long_distance';
+        }
+
+        return $issues;
+    }
+
+    private function gallonsApart(string $a, string $b, string $tolerance): bool
+    {
+        $difference = FuelDecimal::subtractGallons($a, $b);
+        $absolute = str_starts_with($difference, '-') ? substr($difference, 1) : $difference;
+
+        return FuelDecimal::compareGallons($absolute, $tolerance) > 0;
     }
 
     /**

@@ -41,6 +41,14 @@ class FleetService
     }
 
     /**
+     * @throws FleetVehicleNotFoundException
+     */
+    public function findVehicleByPlate(string $plate): FleetVehicle
+    {
+        return $this->fleet->findVehicleByPlate($plate) ?? throw new FleetVehicleNotFoundException;
+    }
+
+    /**
      * Cambia solo los datos propios que vienen en $data.
      *
      * @param  array<string, mixed>  $data
@@ -53,7 +61,7 @@ class FleetService
 
         $this->fleet->updateVehicle($vehicle, array_intersect_key($data, array_flip(self::EDITABLE_FIELDS)));
 
-        return $vehicle->refresh()->load(['driver', 'workshopVehicle']);
+        return $vehicle->refresh()->load('driver');
     }
 
     /**

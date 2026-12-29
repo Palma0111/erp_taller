@@ -34,6 +34,27 @@ class CreateUserCommand extends Command
             return self::FAILURE;
         }
 
+        $data = $this->askUserData();
+        if ($data === null) {
+            return self::FAILURE;
+        }
+
+        $user = $users->create($data['name'], $data['email'], $data['password'], Role::from($role));
+
+        $this->info("Usuario creado: {$user->name} <{$user->email}>.");
+        $this->line("Rol: {$user->role->label()}.");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Pide y valida los datos del usuario; null si no son válidos (ya se
+     * mostraron los errores).
+     *
+     * @return array{name: string, email: string, password: string, password_confirmation: string}|null
+     */
+    protected function askUserData(): ?array
+    {
         $data = [
             'name' => (string) $this->ask('Nombre'),
             'email' => Str::lower(trim((string) $this->ask('Correo electrónico'))),
@@ -63,14 +84,9 @@ class CreateUserCommand extends Command
                 $this->error($message);
             }
 
-            return self::FAILURE;
+            return null;
         }
 
-        $user = $users->create($data['name'], $data['email'], $data['password'], Role::from($role));
-
-        $this->info("Usuario creado: {$user->name} <{$user->email}>.");
-        $this->line("Rol: {$user->role->label()}.");
-
-        return self::SUCCESS;
+        return $data;
     }
 }

@@ -54,14 +54,14 @@ class AccountDisabledTest extends TestCase
         $this->withHeader('Origin', self::FRONTEND_ORIGIN);
 
         $this->postJson('/api/auth/login', ['email' => 'ana@taller.test', 'password' => self::PASSWORD])->assertOk();
-        $this->getJson('/api/clients')->assertOk();
+        $this->getJson('/api/work-orders')->assertOk();
 
         $user->update(['is_active' => false]);
         // Cada petición real vuelve a cargar al usuario de la sesión; en la
         // prueba, el guard lo conserva en memoria entre peticiones.
         $this->app['auth']->forgetGuards();
 
-        $this->getJson('/api/clients')->assertUnauthorized()->assertExactJson(self::DISABLED);
+        $this->getJson('/api/work-orders')->assertUnauthorized()->assertExactJson(self::DISABLED);
         $this->assertGuest('web');
     }
 
@@ -71,6 +71,6 @@ class AccountDisabledTest extends TestCase
 
         $this->getJson('/api/auth/me')->assertUnauthorized()->assertJsonPath('error.code', 'ACCOUNT_DISABLED');
         $this->getJson('/api/work-orders')->assertUnauthorized()->assertJsonPath('error.code', 'ACCOUNT_DISABLED');
-        $this->postJson('/api/clients', [])->assertUnauthorized()->assertJsonPath('error.code', 'ACCOUNT_DISABLED');
+        $this->postJson('/api/work-orders', [])->assertUnauthorized()->assertJsonPath('error.code', 'ACCOUNT_DISABLED');
     }
 }

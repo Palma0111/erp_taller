@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\Http\Middleware\ApplySimulatedRole;
 use App\Modules\Auth\Http\Middleware\EnsureUserIsActive;
 use App\Shared\Exceptions\DomainException;
 use App\Shared\Http\ApiError;
@@ -34,7 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => null);
 
         // Un usuario desactivado pierde su sesión en la siguiente petición.
-        $middleware->alias(['active' => EnsureUserIsActive::class]);
+        // Con un rol simulado (solo root), los permisos que se revisan son los suyos.
+        $middleware->alias([
+            'active' => EnsureUserIsActive::class,
+            'simulated-role' => ApplySimulatedRole::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -81,6 +81,7 @@ class FuelReportApiTest extends TestCase
             'driver_id' => ($driver ?? $this->driver)->id,
             'gallons' => $gallons,
             'odometer' => $odometer,
+            'odometer_confirmed' => true,
         ], $this->admin->id)->dispatch->id;
     }
 
@@ -366,6 +367,23 @@ class FuelReportApiTest extends TestCase
         $this->assertStringContainsString("Conductor;Licencia;Despachos;Galones;Costo\r\n\"'=1+1;\"\"x\"\"\";;1;1.000;3.8000\r\n", $content);
     }
 
+    public function test_the_consumption_has_no_cost_without_fuel_costs(): void
+    {
+        $this->at('2026-12-10 09:00');
+        $this->dispatchFuel('15.5', 1000);
+        Sanctum::actingAs(User::factory()->role(Role::FuelDispatcher)->create());
+
+        $this->getJson('/api/fuel/reports/consumption'.self::DECEMBER_10)
+            ->assertOk()
+            ->assertJsonPath('data.rows.0.gallons', '15.500')
+            ->assertJsonPath('data.rows.0.total', null)
+            ->assertJsonPath('data.totals.total', null);
+        $this->assertSame(
+            "\xEF\xBB\xBFPlaca;Marca;Modelo;Despachos;Galones\r\nP100001;Toyota;Hilux;1;15.500\r\n",
+            $this->get('/api/fuel/reports/consumption'.self::DECEMBER_10.'&format=csv')->getContent(),
+        );
+    }
+
     public function test_csv_of_efficiency_and_reconciliation(): void
     {
         $this->at('2026-12-10 09:00');
@@ -410,11 +428,12 @@ class FuelReportApiTest extends TestCase
             ->assertJsonFragment(['field' => $field, 'message' => $message]);
     }
 
-    public function test_every_role_can_see_the_reports_but_a_guest_cannot(): void
+    public function test_only_fuel_view_sees_the_reports(): void
     {
         foreach (Role::cases() as $role) {
             Sanctum::actingAs(User::factory()->role($role)->create());
-            $this->getJson('/api/fuel/reports/efficiency'.self::DECEMBER_10)->assertOk();
+            $this->getJson('/api/fuel/reports/efficiency'.self::DECEMBER_10)
+                ->assertStatus(in_array($role, [Role::Reception, Role::Mechanic], true) ? 403 : 200);
         }
 
         $this->app['auth']->forgetGuards();

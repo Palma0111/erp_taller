@@ -18,8 +18,7 @@ async function setup(url = '/ordenes') {
     history: createMemoryHistory(),
     routes: [
       { path: '/ordenes', name: 'work-orders', component: WorkOrdersView },
-      { path: '/vehiculos/:id', name: 'vehicle-record', component: stub },
-      { path: '/clientes/:id', name: 'client-detail', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
       { path: '/ordenes/:id', name: 'work-order-detail', component: stub },
     ],
   })
@@ -37,7 +36,7 @@ describe('WorkOrdersView', () => {
     listWorkOrdersMock.mockResolvedValue(paginated([workOrderSummary(1)]))
   })
 
-  it('muestra folio, placa, cliente, estado, fecha local y total', async () => {
+  it('muestra folio, placa, conductor, estado, fecha local y total', async () => {
     listWorkOrdersMock.mockResolvedValue(
       paginated([
         workOrderSummary(123, {
@@ -64,7 +63,7 @@ describe('WorkOrdersView', () => {
       '$1,234.50',
     ])
     const plateLinks = wrapper.findAll('tbody a.plate').map((link) => link.attributes('href'))
-    expect(plateLinks).toEqual(['/vehiculos/7', '/vehiculos/7'])
+    expect(plateLinks).toEqual(['/flota/7', '/flota/7'])
   })
 
   it('carga el estado y la página que vienen en la URL', async () => {
@@ -108,7 +107,7 @@ describe('WorkOrdersView', () => {
     expect(filtered.wrapper.text()).toContain('No hay órdenes en estado «Entregada».')
 
     const empty = await setup('/ordenes')
-    expect(empty.wrapper.text()).toContain('Se abren desde el expediente del vehículo')
+    expect(empty.wrapper.text()).toContain('Se abren desde la ficha del vehículo')
   })
 
   it('muestra el error y permite reintentar', async () => {

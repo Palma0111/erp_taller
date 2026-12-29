@@ -41,7 +41,7 @@ class FuelDispatchApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['workshop.timezone' => 'America/El_Salvador', 'fuel.efficiency_tolerance' => 20]);
+        config(['workshop.timezone' => 'America/El_Salvador', 'fuel.efficiency_tolerance' => 20, 'fuel.max_distance' => 1500]);
         $this->admin = $this->actingAsRole(Role::Admin);
         $this->tank = FuelTank::factory()->create(['name' => 'Tanque diésel', 'capacity' => '2000']);
         $this->app->make(FuelStockService::class)->registerEntry($this->tank->id, '1000', '3.8', null, null, $this->admin->id);
@@ -206,6 +206,21 @@ class FuelDispatchApiTest extends TestCase
             ->assertJsonPath('error.code', 'MILEAGE_BELOW_LAST')
             ->assertJsonPath('error.details.0.field', 'odometer')
             ->assertJsonPath('error.details.0.last_odometer', 50000);
+    }
+
+    public function test_store_asks_to_confirm_a_mileage_jump(): void
+    {
+        $this->postJson('/api/fuel/dispatches', $this->body(['odometer' => 505000]))
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'MILEAGE_JUMP')
+            ->assertJsonPath('error.details.0.field', 'odometer')
+            ->assertJsonPath('error.details.0.last_odometer', 50000)
+            ->assertJsonPath('error.details.0.max_distance', 1500);
+        $this->assertSame(0, FuelDispatch::query()->count());
+
+        $this->postJson('/api/fuel/dispatches', $this->body(['odometer' => 505000, 'odometer_confirmed' => true]))
+            ->assertCreated()
+            ->assertJsonPath('data.odometer', 505000);
     }
 
     public function test_store_rejects_more_than_the_vehicles_tank(): void
@@ -374,13 +389,46 @@ class FuelDispatchApiTest extends TestCase
     }
 
     #[DataProvider('roles')]
-    public function test_every_role_can_read_the_dispatches(Role $role, bool $dispatches, bool $voids): void
+    public function test_only_fuel_view_reads_the_dispatches(Role $role, bool $dispatches, bool $voids): void
     {
         $id = $this->createDispatch();
         $this->actingAsRole($role);
 
-        $this->getJson('/api/fuel/dispatches')->assertOk();
-        $this->getJson("/api/fuel/dispatches/{$id}")->assertOk();
+        $status = in_array($role, [Role::Admin, Role::InventoryManager, Role::FuelDispatcher], true) ? 200 : 403;
+
+        $this->getJson('/api/fuel/dispatches')->assertStatus($status);
+        $this->getJson("/api/fuel/dispatches/{$id}")->assertStatus($status);
+    }
+
+    #[DataProvider('roles')]
+    public function test_only_fuel_costs_sees_the_money_of_a_dispatch(Role $role, bool $dispatches, bool $voids): void
+    {
+        $id = $this->createDispatch();
+        $this->actingAsRole($role);
+        if (in_array($role, [Role::Reception, Role::Mechanic], true)) {
+            $this->getJson("/api/fuel/dispatches/{$id}")->assertForbidden();
+
+            return;
+        }
+
+        $sees = in_array($role, [Role::Admin, Role::InventoryManager], true);
+        $detail = $this->getJson("/api/fuel/dispatches/{$id}")->assertOk()->json('data');
+        $listed = $this->getJson('/api/fuel/dispatches')->assertOk()->json('data.0');
+
+        foreach ([$detail, $listed] as $dispatch) {
+            $this->assertSame($sees, $dispatch['unit_cost'] !== null);
+            $this->assertSame($sees, $dispatch['total'] !== null);
+        }
+    }
+
+    public function test_the_dispatcher_does_not_get_the_cost_of_a_new_dispatch(): void
+    {
+        $this->actingAsRole(Role::FuelDispatcher);
+
+        $this->postJson('/api/fuel/dispatches', $this->body())
+            ->assertCreated()
+            ->assertJsonPath('data.unit_cost', null)
+            ->assertJsonPath('data.total', null);
     }
 
     public function test_the_dispatches_require_a_session(): void

@@ -114,8 +114,8 @@ const selectedSlug = computed(() =>
       </p>
 
       <p v-else-if="orders.data.length === 0" class="empty-state mb-0">
-        Aún no hay órdenes de trabajo. Se abren desde el expediente del vehículo: búscalo por placa
-        o entra desde la ficha de su cliente.
+        Aún no hay órdenes de trabajo. Se abren desde la ficha del vehículo: búscalo por placa o
+        entra desde Flota.
       </p>
 
       <div v-else class="table-responsive" :class="{ 'is-loading': loading }">
@@ -124,7 +124,7 @@ const selectedSlug = computed(() =>
             <tr>
               <th scope="col">Folio</th>
               <th scope="col" class="d-none d-sm-table-cell">Placa</th>
-              <th scope="col" class="d-none d-md-table-cell">Cliente</th>
+              <th scope="col" class="d-none d-md-table-cell">Conductor</th>
               <th scope="col">Estado</th>
               <th scope="col" class="d-none d-lg-table-cell">Abierta</th>
               <th scope="col" class="text-end">Total</th>
@@ -142,9 +142,9 @@ const selectedSlug = computed(() =>
                 <!-- En móvil la placa va bajo el folio para que quepan estado y total. -->
                 <div class="d-sm-none mt-1">
                   <RouterLink
-                    :to="{ name: 'vehicle-record', params: { id: order.vehicle.id } }"
+                    :to="{ name: 'fleet-vehicle-detail', params: { id: order.vehicle.id } }"
                     class="plate"
-                    :aria-label="`Expediente del vehículo ${order.vehicle.plate}`"
+                    :aria-label="`Ficha del vehículo ${order.vehicle.plate}`"
                   >
                     {{ order.vehicle.plate }}
                   </RouterLink>
@@ -152,17 +152,15 @@ const selectedSlug = computed(() =>
               </td>
               <td class="d-none d-sm-table-cell">
                 <RouterLink
-                  :to="{ name: 'vehicle-record', params: { id: order.vehicle.id } }"
+                  :to="{ name: 'fleet-vehicle-detail', params: { id: order.vehicle.id } }"
                   class="plate"
-                  :aria-label="`Expediente del vehículo ${order.vehicle.plate}`"
+                  :aria-label="`Ficha del vehículo ${order.vehicle.plate}`"
                 >
                   {{ order.vehicle.plate }}
                 </RouterLink>
               </td>
               <td class="d-none d-md-table-cell">
-                <RouterLink :to="{ name: 'client-detail', params: { id: order.client.id } }">
-                  {{ order.client.name }}
-                </RouterLink>
+                {{ order.driver?.name ?? '—' }}
               </td>
               <td><WorkOrderStatusBadge :status="order.status" /></td>
               <td class="d-none d-lg-table-cell text-data text-nowrap">

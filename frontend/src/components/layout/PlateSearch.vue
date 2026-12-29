@@ -1,70 +1,58 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { toApiError } from '@/services/apiError'
-import { findVehicleByPlate } from '@/services/vehicles'
+import SearchPicker from '@/components/ui/SearchPicker.vue'
+import { listFleetVehicles } from '@/services/fuel'
+import type { FleetVehicle } from '@/types/fuel'
 
 /**
- * Búsqueda rápida por placa: lleva directo al expediente del vehículo.
- * La API normaliza la placa, así que acepta minúsculas, espacios y guiones.
+ * Búsqueda rápida de la flota: sugiere mientras se escribe, como al despachar,
+ * y elegir un vehículo lleva a su ficha. Acepta la placa escrita como sea y el
+ * nombre del conductor. Incluye los inactivos, que también tienen ficha.
  */
 const router = useRouter()
-const plate = ref('')
-const busy = ref(false)
-const message = ref<string | null>(null)
+const chosen = shallowRef<FleetVehicle | null>(null)
 
-async function search(): Promise<void> {
-  const query = plate.value.trim()
-  if (query === '') {
-    message.value = 'Escribe una placa para buscar.'
-    return
-  }
-  if (busy.value) return
+async function searchVehicles(search: string): Promise<FleetVehicle[]> {
+  return (await listFleetVehicles({ search, includeInactive: true })).data
+}
 
-  busy.value = true
-  message.value = null
+function vehicleDetail(vehicle: FleetVehicle): string {
+  return [
+    vehicle.is_active ? null : 'Inactivo',
+    [vehicle.brand, vehicle.model].filter(Boolean).join(' '),
+    vehicle.driver?.is_active ? vehicle.driver.name : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
-  try {
-    const vehicle = await findVehicleByPlate(query)
-    plate.value = ''
-    await router.push({ name: 'vehicle-record', params: { id: vehicle.id } })
-  } catch (caught) {
-    const error = toApiError(caught)
-    message.value = error.isNotFound
-      ? `No hay ningún vehículo con la placa "${query}".`
-      : (error.fieldErrors().plate ?? error.message)
-  } finally {
-    busy.value = false
-  }
+async function open(vehicle: FleetVehicle | null): Promise<void> {
+  chosen.value = vehicle
+  if (!vehicle) return
+  await router.push({ name: 'fleet-vehicle-detail', params: { id: vehicle.id } })
+  // El campo queda vacío para la siguiente búsqueda.
+  await nextTick()
+  chosen.value = null
 }
 </script>
 
 <template>
-  <form class="plate-search" role="search" novalidate @submit.prevent="search">
-    <label for="plate-search-input" class="visually-hidden">Buscar vehículo por placa</label>
-    <div class="plate-search-field">
-      <AppIcon name="search" :size="18" class="plate-search-icon" />
-      <input
-        id="plate-search-input"
-        v-model="plate"
-        type="search"
-        class="form-control text-data text-uppercase"
-        placeholder="Buscar por placa"
-        maxlength="20"
-        autocomplete="off"
-        spellcheck="false"
-        aria-describedby="plate-search-message"
-        @input="message = null"
-      />
-    </div>
-    <button type="submit" class="btn btn-primary" :disabled="busy">
-      {{ busy ? 'Buscando…' : 'Buscar' }}
-    </button>
-    <p id="plate-search-message" class="plate-search-message" role="status">
-      <template v-if="message">{{ message }}</template>
-    </p>
-  </form>
+  <div class="plate-search" role="search">
+    <label for="plate-search-input" class="visually-hidden">Buscar vehículo por placa o conductor</label>
+    <AppIcon name="search" :size="18" class="plate-search-icon" />
+    <SearchPicker
+      input-id="plate-search-input"
+      :model-value="chosen"
+      :search="searchVehicles"
+      :label="(vehicle: FleetVehicle) => vehicle.plate"
+      :detail="vehicleDetail"
+      placeholder="Buscar por placa o conductor"
+      :choose-on-blur="false"
+      @update:model-value="open"
+    />
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -72,26 +60,11 @@ async function search(): Promise<void> {
 
 .plate-search {
   position: relative;
-  display: flex;
-  gap: $space-2;
   width: 100%;
   max-width: 420px;
-}
 
-.plate-search-field {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-
-  .form-control {
+  :deep(.form-control) {
     padding-left: 2.25rem;
-    letter-spacing: 0.04em;
-
-    &::placeholder {
-      font-family: $font-body;
-      letter-spacing: normal;
-      text-transform: none;
-    }
   }
 }
 
@@ -99,27 +72,9 @@ async function search(): Promise<void> {
   position: absolute;
   top: 50%;
   left: $space-3;
+  z-index: 1;
   color: $color-steel;
   pointer-events: none;
   transform: translateY(-50%);
-}
-
-// Mensaje flotante bajo el campo, para no mover el contenido.
-.plate-search-message {
-  position: absolute;
-  top: calc(100% + #{$space-1});
-  left: 0;
-  z-index: 1;
-  margin: 0;
-
-  &:not(:empty) {
-    padding: $space-2 $space-3;
-    border: 1px solid $color-line;
-    border-left: 3px solid $color-warning;
-    border-radius: $radius-control;
-    background: $color-surface;
-    color: $color-asphalt;
-    font-size: 0.875rem;
-  }
 }
 </style>

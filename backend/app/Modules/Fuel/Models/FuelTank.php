@@ -43,7 +43,7 @@ class FuelTank extends Model
 
     /**
      * En su mínimo o por debajo. Un mínimo de 0 no avisa: el tanque no tiene
-     * mínimo. FuelTankRepository aplica la misma regla al filtrar y contar.
+     * mínimo. FuelTankRepository aplica la misma regla al filtrar.
      */
     public function isLowStock(): bool
     {

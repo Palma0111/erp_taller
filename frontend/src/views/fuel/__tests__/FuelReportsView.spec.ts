@@ -77,7 +77,7 @@ async function setup(query = '') {
     routes: [
       { path: '/combustible/reportes', name: 'fuel-reports', component: stub },
       { path: '/combustible/despachos', name: 'fuel-dispatches', component: stub },
-      { path: '/combustible/flota/:id', name: 'fuel-fleet-detail', component: stub },
+      { path: '/flota/:id', name: 'fleet-vehicle-detail', component: stub },
       { path: '/combustible/tanques/:id', name: 'fuel-tank-detail', component: stub },
     ],
   })

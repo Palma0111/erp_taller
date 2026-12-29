@@ -12,8 +12,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            ClientSeeder::class,
-            VehicleSeeder::class,
+            // La flota y los conductores llegan por la sincronización, como siempre.
+            FleetSeeder::class,
             // Estos dos necesitan un usuario (php artisan users:create); sin él, avisan y no hacen nada.
             ProductSeeder::class,
             WorkOrderSeeder::class,

@@ -2,8 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
-use App\Modules\Clients\Models\Client;
-use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\WorkOrders\Models\WorkOrder;
 use App\Modules\WorkOrders\Models\WorkOrderItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,17 +23,11 @@ class ProtectedRoutesTest extends TestCase
     public static function businessRoutes(): array
     {
         return [
-            'listar clientes' => ['GET', '/api/clients'],
-            'crear cliente' => ['POST', '/api/clients'],
-            'ver cliente' => ['GET', '/api/clients/{client}'],
-            'actualizar cliente' => ['PUT', '/api/clients/{client}'],
-            'borrar cliente' => ['DELETE', '/api/clients/{client}'],
-            'listar vehículos' => ['GET', '/api/vehicles'],
-            'buscar vehículo por placa' => ['GET', '/api/vehicles/search?plate=P123456'],
-            'crear vehículo' => ['POST', '/api/vehicles'],
-            'ver vehículo' => ['GET', '/api/vehicles/{vehicle}'],
-            'actualizar vehículo' => ['PUT', '/api/vehicles/{vehicle}'],
-            'borrar vehículo' => ['DELETE', '/api/vehicles/{vehicle}'],
+            'listar la flota' => ['GET', '/api/fleet/vehicles'],
+            'buscar vehículo por placa' => ['GET', '/api/fleet/vehicles/search?plate=P123456'],
+            'ver vehículo' => ['GET', '/api/fleet/vehicles/{vehicle}'],
+            'editar datos propios del vehículo' => ['PATCH', '/api/fleet/vehicles/{vehicle}'],
+            'taller del vehículo' => ['GET', '/api/fleet/vehicles/{vehicle}/workshop'],
             'listar órdenes' => ['GET', '/api/work-orders'],
             'abrir orden' => ['POST', '/api/work-orders'],
             'ver orden' => ['GET', '/api/work-orders/{workOrder}'],
@@ -49,29 +42,28 @@ class ProtectedRoutesTest extends TestCase
     #[DataProvider('businessRoutes')]
     public function test_guest_receives_unauthenticated_error(string $method, string $uri): void
     {
-        $vehicle = Vehicle::factory()->create();
-        $order = WorkOrder::factory()->for($vehicle)->create();
+        $vehicle = FleetVehicle::factory()->create();
+        $order = WorkOrder::factory()->for($vehicle, 'vehicle')->create();
         $item = WorkOrderItem::factory()->for($order)->create();
+        $vehicleBefore = $vehicle->fresh()->getAttributes();
         $orderBefore = $order->fresh()->getAttributes();
         $itemBefore = $item->fresh()->getAttributes();
         $uri = str_replace(
-            ['{client}', '{vehicle}', '{workOrder}', '{item}'],
-            [(string) $vehicle->client_id, (string) $vehicle->id, (string) $order->id, (string) $item->id],
+            ['{vehicle}', '{workOrder}', '{item}'],
+            [(string) $vehicle->id, (string) $order->id, (string) $item->id],
             $uri,
         );
 
-        $this->json($method, $uri, ['name' => 'Cambio sin sesión'])
+        $this->json($method, $uri, ['notes' => 'Cambio sin sesión', 'expected_km_per_gallon' => '1.00'])
             ->assertUnauthorized()
             ->assertExactJson([
                 'error' => ['code' => 'UNAUTHENTICATED', 'message' => 'No autenticado.', 'details' => []],
             ]);
 
-        $this->assertDatabaseCount(Client::class, 1);
-        $this->assertDatabaseCount(Vehicle::class, 1);
+        $this->assertSame($vehicleBefore, $vehicle->fresh()->getAttributes());
         $this->assertDatabaseCount(WorkOrder::class, 1);
         $this->assertSame($orderBefore, $order->fresh()->getAttributes());
         $this->assertDatabaseCount(WorkOrderItem::class, 1);
         $this->assertSame($itemBefore, $item->fresh()->getAttributes());
-        $this->assertDatabaseMissing(Client::class, ['name' => 'Cambio sin sesión']);
     }
 }

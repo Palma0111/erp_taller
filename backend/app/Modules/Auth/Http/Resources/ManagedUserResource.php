@@ -24,8 +24,9 @@ class ManagedUserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role->value,
-            'role_label' => $this->role->label(),
+            'role_label' => $this->roleLabel(),
             'is_active' => $this->is_active,
+            'is_root' => (bool) $this->is_root,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

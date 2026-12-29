@@ -2,13 +2,14 @@
 
 namespace App\Modules\WorkOrders\Services;
 
+use App\Modules\Fuel\Exceptions\FleetVehicleInactiveException;
+use App\Modules\Fuel\Exceptions\FleetVehicleNotFoundException;
+use App\Modules\Fuel\Repositories\FleetRepository;
 use App\Modules\Inventory\Exceptions\InsufficientStockException;
 use App\Modules\Inventory\Exceptions\ProductInactiveException;
 use App\Modules\Inventory\Exceptions\ProductNotFoundException;
 use App\Modules\Inventory\Models\Product;
 use App\Modules\Inventory\Services\StockService;
-use App\Modules\Vehicles\Exceptions\VehicleNotFoundException;
-use App\Modules\Vehicles\Repositories\VehicleRepository;
 use App\Modules\WorkOrders\Enums\WorkOrderItemType;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Exceptions\InvalidWorkOrderTransitionException;
@@ -33,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  * Reglas de negocio de las órdenes de trabajo. Las OT no se borran: se cancelan.
  *
  * Las operaciones que leen y luego escriben bloquean la fila que protegen
- * (el vehículo al crear, la orden al cambiarla) para que dos peticiones
+ * (el vehículo de la flota al crear, la orden al cambiarla) para que dos peticiones
  * simultáneas no se salten una regla.
  *
  * Los repuestos del catálogo mueven el inventario: salen al agregar la línea
@@ -53,7 +54,7 @@ class WorkOrderService
 
     public function __construct(
         private readonly WorkOrderRepository $orders,
-        private readonly VehicleRepository $vehicles,
+        private readonly FleetRepository $fleet,
         private readonly StockService $stock,
     ) {}
 
@@ -77,21 +78,28 @@ class WorkOrderService
     }
 
     /**
-     * Abre una orden recibida. El cliente sale del vehículo y el kilometraje
-     * de entrada pasa a ser el del vehículo.
+     * Abre una orden recibida sobre un vehículo activo de la flota. Guarda al
+     * conductor que tiene asignado en ese momento. El kilometraje de entrada
+     * no baja del último conocido: el de la API o el de una orden anterior.
+     * La orden no cambia el odómetro, que es dato de la API.
      *
-     * @param  array{vehicle_id: int, mileage_in: int, reported_issue: string, promised_at?: mixed}  $data
+     * @param  array{fleet_vehicle_id: int, mileage_in: int, reported_issue: string, promised_at?: mixed}  $data
      *
-     * @throws VehicleNotFoundException
+     * @throws FleetVehicleNotFoundException
+     * @throws FleetVehicleInactiveException
      * @throws VehicleHasOpenWorkOrderException
      * @throws MileageBelowVehicleException
      */
     public function create(array $data, int $creatorId): WorkOrder
     {
         $order = DB::transaction(function () use ($data, $creatorId): WorkOrder {
-            $vehicleId = (int) $data['vehicle_id'];
-            $vehicle = $this->vehicles->findForUpdate($vehicleId)
-                ?? throw new VehicleNotFoundException($vehicleId);
+            $vehicleId = (int) $data['fleet_vehicle_id'];
+            $vehicle = $this->fleet->findVehicleForUpdate($vehicleId)
+                ?? throw new FleetVehicleNotFoundException($vehicleId);
+
+            if (! $vehicle->is_active) {
+                throw new FleetVehicleInactiveException($vehicle->plate);
+            }
 
             $open = $this->orders->findOpenForVehicle($vehicle->id);
             if ($open !== null) {
@@ -99,15 +107,14 @@ class WorkOrderService
             }
 
             $mileage = (int) $data['mileage_in'];
-            if ($mileage < $vehicle->mileage) {
-                throw new MileageBelowVehicleException($vehicle->mileage);
+            $lastMileage = $this->lastKnownMileage($vehicle->id, $vehicle->odometer);
+            if ($lastMileage !== null && $mileage < $lastMileage) {
+                throw new MileageBelowVehicleException($lastMileage);
             }
 
-            $this->vehicles->updateMileage($vehicle, $mileage);
-
             return $this->orders->create([
-                'vehicle_id' => $vehicle->id,
-                'client_id' => $vehicle->client_id,
+                'fleet_vehicle_id' => $vehicle->id,
+                'driver_id' => $vehicle->driver_id,
                 'created_by' => $creatorId,
                 'status' => WorkOrderStatus::Received,
                 'mileage_in' => $mileage,
@@ -426,5 +433,44 @@ class WorkOrderService
 
         return $current !== null
             && $current->copy()->startOfMinute()->equalTo(Carbon::parse((string) $value)->startOfMinute());
+    }
+
+    /**
+     * Lo que necesita la ficha del vehículo para abrirle una orden: si está
+     * activo, el último kilometraje conocido y la orden abierta, si tiene.
+     *
+     * @return array{is_active: bool, last_mileage: ?int, open_work_order: ?array{id: int, folio: string, status: string}}
+     *
+     * @throws FleetVehicleNotFoundException
+     */
+    public function workshopStatus(int $vehicleId): array
+    {
+        $vehicle = $this->fleet->findVehicle($vehicleId) ?? throw new FleetVehicleNotFoundException($vehicleId);
+        $open = $this->orders->findOpenForVehicle($vehicle->id);
+
+        return [
+            'is_active' => $vehicle->is_active,
+            'last_mileage' => $this->lastKnownMileage($vehicle->id, $vehicle->odometer),
+            'open_work_order' => $open === null ? null : [
+                'id' => $open->id,
+                'folio' => $open->folio(),
+                'status' => $open->status->value,
+            ],
+        ];
+    }
+
+    /**
+     * El kilometraje más alto que se conoce del vehículo: el odómetro de la
+     * API o el de sus órdenes no canceladas. null si no hay ninguno.
+     */
+    public function lastKnownMileage(int $vehicleId, ?int $odometer): ?int
+    {
+        $fromOrders = $this->orders->highestMileageForVehicle($vehicleId);
+
+        return match (true) {
+            $fromOrders === null => $odometer,
+            $odometer === null => $fromOrders,
+            default => max($fromOrders, $odometer),
+        };
     }
 }

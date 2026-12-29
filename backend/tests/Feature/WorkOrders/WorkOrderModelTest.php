@@ -3,8 +3,8 @@
 namespace Tests\Feature\WorkOrders;
 
 use App\Models\User;
-use App\Modules\Clients\Models\Client;
-use App\Modules\Vehicles\Models\Vehicle;
+use App\Modules\Fuel\Models\Driver;
+use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\WorkOrders\Enums\WorkOrderItemType;
 use App\Modules\WorkOrders\Enums\WorkOrderStatus;
 use App\Modules\WorkOrders\Models\WorkOrder;
@@ -20,13 +20,13 @@ class WorkOrderModelTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_factory_uses_the_vehicle_owner_and_a_mileage_not_below_the_vehicle(): void
+    public function test_factory_uses_the_vehicle_driver_and_a_mileage_not_below_its_odometer(): void
     {
-        $vehicle = Vehicle::factory()->create(['mileage' => 80_000]);
+        $vehicle = FleetVehicle::factory()->create(['odometer' => 80_000, 'driver_id' => Driver::factory()->create()->id]);
 
-        $order = WorkOrder::factory()->for($vehicle)->create();
+        $order = WorkOrder::factory()->for($vehicle, 'vehicle')->create();
 
-        $this->assertSame($vehicle->client_id, $order->client_id);
+        $this->assertSame($vehicle->driver_id, $order->driver_id);
         $this->assertGreaterThanOrEqual(80_000, $order->mileage_in);
         $this->assertSame(WorkOrderStatus::Received, $order->status);
     }
@@ -51,15 +51,17 @@ class WorkOrderModelTest extends TestCase
         $this->assertSame('OT-000123', $order->folio());
     }
 
-    public function test_relations_point_to_vehicle_client_creator_and_items(): void
+    public function test_relations_point_to_vehicle_driver_creator_and_items(): void
     {
         $user = User::factory()->create();
-        $order = WorkOrder::factory()->for($user, 'creator')->create();
+        $vehicle = FleetVehicle::factory()->create(['driver_id' => Driver::factory()->create()->id]);
+        $order = WorkOrder::factory()->for($vehicle, 'vehicle')->for($user, 'creator')->create();
         $first = WorkOrderItem::factory()->labor()->for($order)->create();
         $second = WorkOrderItem::factory()->part()->for($order)->create();
 
-        $this->assertInstanceOf(Vehicle::class, $order->vehicle);
-        $this->assertInstanceOf(Client::class, $order->client);
+        $this->assertTrue($order->vehicle->is($vehicle));
+        $this->assertInstanceOf(Driver::class, $order->driver);
+        $this->assertTrue($vehicle->workOrders->first()->is($order));
         $this->assertTrue($order->creator->is($user));
         $this->assertSame([$first->id, $second->id], $order->items->pluck('id')->all());
         $this->assertTrue($first->workOrder->is($order));

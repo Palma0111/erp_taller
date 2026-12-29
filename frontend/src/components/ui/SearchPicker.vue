@@ -6,7 +6,8 @@ import { useRequest } from '@/composables/useRequest'
  * Campo que busca en la API mientras se escribe y deja elegir un resultado.
  * Con teclado: flechas para moverse, Enter para elegir y Escape para cerrar.
  * Al salir del campo, si lo escrito tiene un solo resultado, se elige solo:
- * así basta con escribir la placa y pasar al campo siguiente.
+ * así basta con escribir la placa y pasar al campo siguiente. Donde elegir hace
+ * algo más que llenar el campo, chooseOnBlur en false lo evita.
  */
 const props = withDefaults(
   defineProps<{
@@ -20,8 +21,9 @@ const props = withDefaults(
     placeholder?: string
     invalid?: boolean
     describedBy?: string
+    chooseOnBlur?: boolean
   }>(),
-  { detail: undefined, placeholder: undefined, invalid: false, describedBy: undefined },
+  { detail: undefined, placeholder: undefined, invalid: false, describedBy: undefined, chooseOnBlur: true },
 )
 
 const emit = defineEmits<{
@@ -127,7 +129,7 @@ function onEnter(): void {
 }
 
 async function onBlur(): Promise<void> {
-  await chooseOnlyResult()
+  if (props.chooseOnBlur) await chooseOnlyResult()
   if (document.activeElement !== input.value) close()
 }
 

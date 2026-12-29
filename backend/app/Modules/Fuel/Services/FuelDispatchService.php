@@ -14,6 +14,7 @@ use App\Modules\Fuel\Exceptions\FuelTankNotFoundException;
 use App\Modules\Fuel\Exceptions\FuelTypeMismatchException;
 use App\Modules\Fuel\Exceptions\InsufficientFuelException;
 use App\Modules\Fuel\Exceptions\MileageBelowLastException;
+use App\Modules\Fuel\Exceptions\MileageJumpException;
 use App\Modules\Fuel\Exceptions\TankOverCapacityException;
 use App\Modules\Fuel\Exceptions\VoidWindowClosedException;
 use App\Modules\Fuel\Models\FleetVehicle;
@@ -40,7 +41,10 @@ class FuelDispatchService
     ) {}
 
     /**
-     * @param  array{fuel_tank_id: int, fleet_vehicle_id: int, driver_id: int, gallons: string, odometer: int, meter_start?: ?string, meter_end?: ?string}  $data
+     * Un kilometraje que sube más de fuel.max_distance km desde el último
+     * registrado solo se guarda con odometer_confirmed.
+     *
+     * @param  array{fuel_tank_id: int, fleet_vehicle_id: int, driver_id: int, gallons: string, odometer: int, odometer_confirmed?: bool, meter_start?: ?string, meter_end?: ?string}  $data
      *
      * @throws FuelTankNotFoundException
      * @throws FuelTankInactiveException
@@ -50,6 +54,7 @@ class FuelDispatchService
      * @throws FuelTypeMismatchException
      * @throws ExceedsTankCapacityException
      * @throws MileageBelowLastException
+     * @throws MileageJumpException
      * @throws InsufficientFuelException
      */
     public function dispatch(array $data, int $userId): DispatchResult
@@ -92,6 +97,11 @@ class FuelDispatchService
                 throw new MileageBelowLastException($vehicle->plate, $lastOdometer);
             }
 
+            $maxDistance = (int) config('fuel.max_distance');
+            if ($lastOdometer !== null && $odometer - $lastOdometer > $maxDistance && ! ($data['odometer_confirmed'] ?? false)) {
+                throw new MileageJumpException($vehicle->plate, $lastOdometer, $odometer, $maxDistance);
+            }
+
             $distance = $previous === null ? null : $odometer - $previous->odometer;
             $kmPerGallon = $distance === null ? null : FuelDecimal::kmPerGallon($distance, $gallons);
 
@@ -101,6 +111,7 @@ class FuelDispatchService
                 'driver_id' => $driver->id,
                 'gallons' => $gallons,
                 'odometer' => $odometer,
+                'provider_odometer' => $vehicle->odometer,
                 'distance' => $distance,
                 'km_per_gallon' => $kmPerGallon,
                 'meter_start' => isset($data['meter_start']) ? FuelDecimal::gallons($data['meter_start']) : null,
@@ -171,6 +182,7 @@ class FuelDispatchService
         ?int $driverId = null,
         ?int $tankId = null,
         ?bool $voided = null,
+        bool $unusualReadings = false,
     ): LengthAwarePaginator {
         $timezone = (string) config('workshop.timezone');
 
@@ -182,6 +194,7 @@ class FuelDispatchService
             $driverId,
             $tankId,
             $voided,
+            $unusualReadings,
         );
     }
 

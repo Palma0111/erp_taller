@@ -14,7 +14,7 @@ use App\Modules\Fuel\Models\Driver;
 use App\Modules\Fuel\Models\FleetSyncRun;
 use App\Modules\Fuel\Models\FleetVehicle;
 use App\Modules\Fuel\Repositories\FleetRepository;
-use App\Modules\Vehicles\Support\PlateNormalizer;
+use App\Shared\Support\PlateNormalizer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +31,7 @@ use Throwable;
  * | Registro inactivo que vuelve activo    | Lo reactiva                      |
  * | Registro inválido                      | Lo omite, sin tocar su copia, y lo anota |
  * | El proveedor falla                     | No cambia nada y anota el error  |
+ * | No viene ningún vehículo (o conductor) | Igual, si hay copias activas     |
  *
  * Los datos propios del ERP (capacidad local del tanque y rendimiento
  * esperado) nunca se tocan. Todo se guarda en una transacción, y un candado
@@ -87,6 +88,15 @@ class FleetSyncService
                 return $this->finish($run, FleetSyncStatus::Failed, error: $e->getMessage());
             }
 
+            $missing = $this->missingList($drivers, $vehicles);
+            if ($missing !== null) {
+                return $this->finish(
+                    $run,
+                    FleetSyncStatus::Failed,
+                    error: "El proveedor de la flota respondió sin {$missing}; no se cambió nada, para no desactivarlos a todos.",
+                );
+            }
+
             try {
                 $this->skipped = [];
                 $summary = DB::transaction(fn (): array => [
@@ -107,6 +117,28 @@ class FleetSyncService
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Qué lista llegó sin ningún registro identificable habiendo copias
+     * activas: es una falla del proveedor, no una flota que desapareció.
+     * null si no falta ninguna.
+     *
+     * @param  list<FleetDriverData>  $drivers
+     * @param  list<FleetVehicleData>  $vehicles
+     */
+    private function missingList(array $drivers, array $vehicles): ?string
+    {
+        $isEmpty = fn (array $records): bool => ! array_any(
+            $records,
+            fn (FleetDriverData|FleetVehicleData $record): bool => $record->externalId !== null,
+        );
+
+        return match (true) {
+            $isEmpty($vehicles) && $this->fleet->vehiclesByExternalId()->contains('is_active', true) => 'vehículos',
+            $isEmpty($drivers) && $this->fleet->driversByExternalId()->contains('is_active', true) => 'conductores',
+            default => null,
+        };
     }
 
     /**
@@ -153,10 +185,6 @@ class FleetSyncService
         $counts = self::EMPTY_COUNTS;
         $existing = $this->fleet->vehiclesByExternalId();
         $driverIds = $this->fleet->driverIdsByExternalId();
-        $workshopIds = $this->fleet->workshopVehicleIdsByPlate(array_values(array_filter(array_map(
-            fn (FleetVehicleData $record): string => PlateNormalizer::normalize((string) $record->plate),
-            $records,
-        ))));
         $seen = [];
         $now = now();
 
@@ -185,11 +213,10 @@ class FleetSyncService
                 'odometer' => $record->odometer !== null && $record->odometer <= 4_294_967_295 ? $record->odometer : null,
                 'driver_external_id' => $record->driverExternalId === null ? null : mb_substr($record->driverExternalId, 0, self::EXTERNAL_ID_MAX),
             ];
-            // Enlaces que resuelve el ERP: se revisan siempre, porque el conductor
-            // o el expediente del taller pueden aparecer después que el vehículo.
+            // Enlace que resuelve el ERP: se revisa siempre, porque el conductor
+            // puede llegar después que el vehículo, o cambiar en la API.
             $links = [
                 'driver_id' => $record->driverExternalId === null ? null : ($driverIds[$record->driverExternalId] ?? null),
-                'vehicle_id' => $workshopIds[$plate] ?? null,
             ];
 
             $this->upsert($existing->get($externalId), new FleetVehicle, $externalId, $data, $record->contentHash(), $record->active, $now, $counts, $links);

@@ -63,7 +63,7 @@ class DashboardFuelTest extends TestCase
         return FleetVehicle::factory()->create(['odometer' => 1000, 'provider_tank_capacity' => '100', 'expected_km_per_gallon' => $expected]);
     }
 
-    private function dispatchFuel(FleetVehicle $vehicle, string $gallons, int $odometer): int
+    private function dispatchFuel(FleetVehicle $vehicle, string $gallons, int $odometer, ?string $meterStart = null, ?string $meterEnd = null, ?User $by = null): int
     {
         return $this->app->make(FuelDispatchService::class)->dispatch([
             'fuel_tank_id' => $this->tank->id,
@@ -71,7 +71,15 @@ class DashboardFuelTest extends TestCase
             'driver_id' => $this->driver->id,
             'gallons' => $gallons,
             'odometer' => $odometer,
-        ], $this->admin->id)->dispatch->id;
+            'odometer_confirmed' => true,
+            'meter_start' => $meterStart,
+            'meter_end' => $meterEnd,
+        ], ($by ?? $this->admin)->id)->dispatch->id;
+    }
+
+    private function void(int $dispatchId): void
+    {
+        $this->app->make(FuelDispatchService::class)->void($dispatchId, 'Error', $this->admin->id);
     }
 
     private function syncRun(string $workshopTime, FleetSyncStatus $status = FleetSyncStatus::Succeeded): void
@@ -93,11 +101,14 @@ class DashboardFuelTest extends TestCase
     {
         $this->at('2026-12-15 10:00');
 
-        $this->assertSame([
-            'low_stock_tanks' => 0,
-            'this_month' => ['from' => '2026-12-01', 'to' => '2026-12-15', 'dispatches' => 0, 'gallons' => '0.000', 'out_of_range_vehicles' => 0],
-            'fleet_sync' => ['status' => 'never', 'last_run_at' => null],
-        ], $this->fuel());
+        $fuel = $this->fuel();
+
+        $this->assertSame(
+            ['from' => '2026-12-01', 'to' => '2026-12-15', 'dispatches' => 0, 'gallons' => '0.000', 'out_of_range_vehicles' => 0, 'unusual_readings' => 0],
+            $fuel['this_month'],
+        );
+        $this->assertSame(['date' => '2026-12-15', 'dispatches' => 0, 'gallons' => '0.000', 'mine' => ['dispatches' => 0, 'gallons' => '0.000']], $fuel['today']);
+        $this->assertSame([], $fuel['recent_dispatches']);
     }
 
     public function test_low_stock_tanks_match_the_filtered_list(): void
@@ -123,10 +134,140 @@ class DashboardFuelTest extends TestCase
         $this->app->make(FuelDispatchService::class)->void($this->dispatchFuel($vehicle, '30', 1500), 'Error', $this->admin->id);
 
         $this->assertSame(
-            ['from' => '2026-12-01', 'to' => '2026-12-31', 'dispatches' => 2, 'gallons' => '15.375', 'out_of_range_vehicles' => 0],
+            ['from' => '2026-12-01', 'to' => '2026-12-31', 'dispatches' => 2, 'gallons' => '15.375', 'out_of_range_vehicles' => 0, 'unusual_readings' => 0],
             $this->fuel()['this_month'],
         );
         $this->getJson('/api/fuel/dispatches?from=2026-12-01&to=2026-12-31&voided=0')->assertJsonPath('meta.total', 2);
+    }
+
+    public function test_tanks_show_their_level_by_name_without_the_inactive(): void
+    {
+        FuelTank::factory()->create(['name' => 'A bajo', 'capacity' => '1000', 'min_stock' => '200']);
+        FuelTank::factory()->inactive()->create(['name' => 'B desactivado']);
+        $this->tank->update(['name' => 'C principal']);
+
+        $tanks = $this->fuel()['tanks'];
+
+        $this->assertSame(['A bajo', 'C principal'], array_column($tanks, 'name'));
+        $this->assertSame(
+            ['capacity' => '1000.000', 'stock' => '0.000', 'min_stock' => '200.000', 'low_stock' => true],
+            array_intersect_key($tanks[0], array_flip(['capacity', 'stock', 'min_stock', 'low_stock'])),
+        );
+        $this->assertSame(['4000.000', false], [$tanks[1]['stock'], $tanks[1]['low_stock']]);
+        $this->assertSame(1, $this->fuel()['low_stock_tanks']);
+    }
+
+    public function test_today_is_cut_in_the_workshop_timezone_and_tells_mine(): void
+    {
+        $dispatcher = User::factory()->role(Role::FuelDispatcher)->create();
+        $vehicle = $this->vehicle();
+        $this->at('2026-12-14 23:59');
+        $this->dispatchFuel($vehicle, '40', 1000);
+        $this->at('2026-12-15 00:00');
+        $this->dispatchFuel($vehicle, '10', 1100, by: $dispatcher);
+        $this->dispatchFuel($vehicle, '2.5', 1150);
+        $this->void($this->dispatchFuel($vehicle, '7', 1200, by: $dispatcher));
+        $this->at('2026-12-15 23:59');
+
+        Sanctum::actingAs($dispatcher);
+        $this->assertSame(
+            ['date' => '2026-12-15', 'dispatches' => 2, 'gallons' => '12.500', 'mine' => ['dispatches' => 1, 'gallons' => '10.000']],
+            $this->fuel()['today'],
+        );
+        $this->getJson('/api/fuel/dispatches?from=2026-12-15&to=2026-12-15&voided=0')->assertJsonPath('meta.total', 2);
+
+        // Sin permiso para despachar, no hay «mis despachos».
+        Sanctum::actingAs(User::factory()->role(Role::InventoryManager)->create());
+        $this->assertNull($this->fuel()['today']['mine']);
+    }
+
+    public function test_recent_dispatches_are_the_last_five_voided_included(): void
+    {
+        $vehicle = $this->vehicle();
+        $ids = [];
+        foreach (range(1, 6) as $i) {
+            $this->at("2026-12-15 0{$i}:00");
+            $ids[] = $this->dispatchFuel($vehicle, '1', 1000 + $i * 100);
+        }
+        $this->void($ids[5]);
+
+        $recent = $this->fuel()['recent_dispatches'];
+
+        $this->assertSame(array_reverse(array_slice($ids, 1)), array_column($recent, 'id'));
+        $this->assertSame(
+            [
+                'id' => $ids[5],
+                'dispatched_at' => '2026-12-15T12:00:00+00:00',
+                'tank' => ['id' => $this->tank->id, 'name' => $this->tank->name],
+                'fleet_vehicle' => ['id' => $vehicle->id, 'plate' => $vehicle->plate],
+                'driver' => ['id' => $this->driver->id, 'name' => $this->driver->name],
+                'gallons' => '1.000',
+                'is_voided' => true,
+                'reading_issues' => [],
+            ],
+            $recent[0],
+        );
+    }
+
+    public function test_unusual_readings_match_the_filtered_list(): void
+    {
+        config(['fuel.meter_tolerance' => '0.1', 'fuel.max_distance' => 1000]);
+        $this->at('2026-11-30 10:00');
+        $car = $this->vehicle(null);
+        $truck = $this->vehicle(null);
+        // Antes del mes: no cuenta, pero sí sirve de lectura anterior.
+        $this->dispatchFuel($car, '10', 1000, '100', '110');
+
+        $this->at('2026-12-10 09:00');
+        $fine = $this->dispatchFuel($car, '10.05', 1200, '110', '120.050');   // Dentro de la tolerancia.
+        $mismatch = $this->dispatchFuel($car, '10', 1400, '120.050', '135');  // El medidor marca 14.95.
+        $gap = $this->dispatchFuel($truck, '5', 1000, '150', '155');          // Faltan 15 galones desde 135.
+        $long = $this->dispatchFuel($car, '10', 2401);                        // 1001 km sin medidor.
+        $voided = $this->dispatchFuel($truck, '5', 1100, '170', '180');       // Raro, pero anulado.
+        $this->void($voided);
+        $afterVoided = $this->dispatchFuel($truck, '5', 1200, '155', '160');  // Sigue al vigente, no al anulado.
+
+        $this->assertSame(3, $this->fuel()['this_month']['unusual_readings']);
+
+        $listed = $this->getJson('/api/fuel/dispatches?from=2026-12-01&to=2026-12-10&unusual_readings=1')
+            ->assertOk()
+            ->json('data');
+        $this->assertSame(
+            [$long => ['long_distance'], $gap => ['meter_gap'], $mismatch => ['meter_mismatch']],
+            array_column($listed, 'reading_issues', 'id'),
+        );
+
+        $this->getJson("/api/fuel/dispatches/{$fine}")->assertJsonPath('data.reading_issues', []);
+        $this->getJson("/api/fuel/dispatches/{$afterVoided}")->assertJsonPath('data.reading_issues', []);
+        $this->getJson("/api/fuel/dispatches/{$voided}")->assertJsonPath('data.reading_issues', []);
+        $this->getJson('/api/fuel/dispatches?unusual_readings=0')->assertJsonPath('meta.total', 7);
+    }
+
+    public function test_the_first_dispatch_is_checked_against_the_providers_odometer(): void
+    {
+        config(['fuel.max_distance' => 1000]);
+        $this->at('2026-12-10 09:00');
+        $jump = $this->vehicle(null);
+        $first = $this->dispatchFuel($jump, '10', 2001);                      // 1001 km sobre el proveedor.
+        $second = $this->dispatchFuel($jump, '10', 2100);                     // Se compara con el anterior, no con el proveedor.
+        $limit = $this->dispatchFuel($this->vehicle(null), '10', 2000);       // Justo 1000 km.
+        $unknown = $this->vehicle(null);
+        $unknown->forceFill(['odometer' => null])->save();
+        $noReading = $this->dispatchFuel($unknown, '10', 90000);              // El proveedor no daba kilometraje.
+        // Una sincronización posterior no cambia lo que se comparó.
+        $jump->forceFill(['odometer' => 2100])->save();
+
+        $this->assertSame(1, $this->fuel()['this_month']['unusual_readings']);
+        $listed = $this->getJson('/api/fuel/dispatches?unusual_readings=1')->assertOk()->json('data');
+        $this->assertSame([$first => ['long_distance']], array_column($listed, 'reading_issues', 'id'));
+        foreach ([$second, $limit, $noReading] as $id) {
+            $this->getJson("/api/fuel/dispatches/{$id}")->assertJsonPath('data.reading_issues', []);
+        }
+
+        // Anulado el primero, el segundo pasa a ser el primero: 1100 km.
+        $this->void($first);
+        $this->assertSame(1, $this->fuel()['this_month']['unusual_readings']);
+        $this->getJson("/api/fuel/dispatches/{$second}")->assertJsonPath('data.reading_issues', ['long_distance']);
     }
 
     public function test_vehicles_out_of_range_match_the_filtered_report(): void

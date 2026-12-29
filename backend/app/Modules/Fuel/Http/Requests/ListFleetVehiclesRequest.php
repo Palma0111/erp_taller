@@ -7,8 +7,8 @@ use App\Shared\Http\Requests\PaginatedRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Flota: paginación, búsqueda por placa, marca, modelo o identificador
- * externo, y los filtros fuel_type e include_inactive=1.
+ * Flota: paginación, búsqueda por placa, marca, modelo, identificador
+ * externo o conductor activo, y los filtros fuel_type e include_inactive=1.
  */
 class ListFleetVehiclesRequest extends PaginatedRequest
 {

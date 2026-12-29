@@ -8,6 +8,7 @@ use App\Modules\Fuel\Models\FuelMovement;
 use App\Modules\Fuel\Models\FuelTank;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Acceso a datos de los tanques y sus movimientos. No contiene reglas de negocio.
@@ -34,9 +35,14 @@ class FuelTankRepository
             ->paginate($perPage);
     }
 
-    public function countActiveLowStock(): int
+    /**
+     * Los activos, por nombre. Una empresa tiene pocos tanques: van todos.
+     *
+     * @return Collection<int, FuelTank>
+     */
+    public function allActive(): Collection
     {
-        return FuelTank::query()->where('is_active', true)->tap($this->whereLowStock(...))->count();
+        return FuelTank::query()->where('is_active', true)->orderBy('name')->orderBy('id')->get();
     }
 
     public function find(int $id): ?FuelTank

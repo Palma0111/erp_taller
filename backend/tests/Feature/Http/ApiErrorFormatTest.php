@@ -22,25 +22,25 @@ class ApiErrorFormatTest extends TestCase
             ]);
     }
 
-    public function test_non_numeric_client_id_returns_not_found_error(): void
+    public function test_non_numeric_work_order_id_returns_not_found_error(): void
     {
-        $this->getJson('/api/clients/abc')
+        $this->getJson('/api/work-orders/abc')
             ->assertNotFound()
             ->assertJsonPath('error.code', 'NOT_FOUND');
     }
 
     public function test_wrong_http_method_returns_method_not_allowed_error(): void
     {
-        $this->patchJson('/api/clients')
+        $this->patchJson('/api/work-orders')
             ->assertMethodNotAllowed()
             ->assertJsonPath('error.code', 'METHOD_NOT_ALLOWED')
             ->assertJsonPath('error.message', 'Método no permitido para esta ruta.')
             ->assertHeader('Allow');
     }
 
-    public function test_patch_is_not_allowed_on_a_client(): void
+    public function test_patch_is_not_allowed_on_a_work_order(): void
     {
-        $this->patchJson('/api/clients/1', ['name' => 'Nombre'])
+        $this->patchJson('/api/work-orders/1', ['notes' => 'Nota'])
             ->assertMethodNotAllowed()
             ->assertJsonPath('error.code', 'METHOD_NOT_ALLOWED');
     }
@@ -75,7 +75,7 @@ class ApiErrorFormatTest extends TestCase
     {
         Route::post('/api/_domain-details', fn () => throw new MileageBelowVehicleException(80_000));
 
-        $message = 'El kilometraje de entrada no puede ser menor que el registrado en el vehículo (80,000 km).';
+        $message = 'El kilometraje de entrada no puede ser menor que el último registrado del vehículo (80,000 km).';
 
         $this->postJson('/api/_domain-details')
             ->assertUnprocessable()

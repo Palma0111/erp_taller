@@ -44,6 +44,9 @@ export function loginLocation(redirect: string): RouteLocationRaw {
 /** Página que explica que el rol no permite entrar a una ruta. */
 export const FORBIDDEN_ROUTE = 'forbidden'
 
+/** Página de una dirección que no existe. */
+export const NOT_FOUND_ROUTE = 'not-found'
+
 /**
  * Sin sesión, ninguna vista del ERP se muestra: se va al login. Con sesión,
  * el login no tiene sentido: se va a la ruta pedida o al inicio. Una ruta con

@@ -26,7 +26,7 @@ describe('usePermissions', () => {
   it('sin sesión no permite nada', async () => {
     const { permissions } = await load()
 
-    expect(permissions.can('clients.manage')).toBe(false)
+    expect(permissions.can('work_orders.manage')).toBe(false)
   })
 
   it('consulta los permisos que manda la API, no el nombre del rol', async () => {
@@ -36,7 +36,7 @@ describe('usePermissions', () => {
     await auth.login({ email: 'ana@taller.test', password: 'clave-segura-1' })
 
     expect(permissions.can('stock.manage')).toBe(true)
-    expect(permissions.can('clients.manage')).toBe(false)
+    expect(permissions.can('work_orders.manage')).toBe(false)
   })
 
   it('se actualiza al recargar la sesión', async () => {
@@ -47,7 +47,7 @@ describe('usePermissions', () => {
 
     await auth.refreshSession()
 
-    expect(permissions.can('clients.manage')).toBe(false)
+    expect(permissions.can('work_orders.manage')).toBe(false)
     expect(auth.user.value?.role).toBe('mechanic')
   })
 })

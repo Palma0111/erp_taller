@@ -130,7 +130,8 @@ class WorkOrderItemStockApiTest extends TestCase
     {
         $this->postJson($this->itemsUrl(), ['type' => 'labor', 'product_id' => $this->product->id, 'quantity' => '1'])
             ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'LABOR_ITEM_WITH_PRODUCT');
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonFragment(['field' => 'type']);
 
         $this->assertDatabaseCount('work_order_items', 0);
         $this->assertStock('5.00');
