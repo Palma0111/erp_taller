@@ -243,6 +243,33 @@ class DashboardFuelTest extends TestCase
         $this->getJson('/api/fuel/dispatches?unusual_readings=0')->assertJsonPath('meta.total', 7);
     }
 
+    public function test_the_first_dispatch_is_checked_against_the_providers_odometer(): void
+    {
+        config(['fuel.max_distance' => 1000]);
+        $this->at('2026-12-10 09:00');
+        $jump = $this->vehicle(null);
+        $first = $this->dispatchFuel($jump, '10', 2001);                      // 1001 km sobre el proveedor.
+        $second = $this->dispatchFuel($jump, '10', 2100);                     // Se compara con el anterior, no con el proveedor.
+        $limit = $this->dispatchFuel($this->vehicle(null), '10', 2000);       // Justo 1000 km.
+        $unknown = $this->vehicle(null);
+        $unknown->forceFill(['odometer' => null])->save();
+        $noReading = $this->dispatchFuel($unknown, '10', 90000);              // El proveedor no daba kilometraje.
+        // Una sincronización posterior no cambia lo que se comparó.
+        $jump->forceFill(['odometer' => 2100])->save();
+
+        $this->assertSame(1, $this->fuel()['this_month']['unusual_readings']);
+        $listed = $this->getJson('/api/fuel/dispatches?unusual_readings=1')->assertOk()->json('data');
+        $this->assertSame([$first => ['long_distance']], array_column($listed, 'reading_issues', 'id'));
+        foreach ([$second, $limit, $noReading] as $id) {
+            $this->getJson("/api/fuel/dispatches/{$id}")->assertJsonPath('data.reading_issues', []);
+        }
+
+        // Anulado el primero, el segundo pasa a ser el primero: 1100 km.
+        $this->void($first);
+        $this->assertSame(1, $this->fuel()['this_month']['unusual_readings']);
+        $this->getJson("/api/fuel/dispatches/{$second}")->assertJsonPath('data.reading_issues', ['long_distance']);
+    }
+
     public function test_vehicles_out_of_range_match_the_filtered_report(): void
     {
         $this->at('2026-12-10 09:00');

@@ -25,7 +25,7 @@ return [
     |   lectura inicial no sigue a la final del despacho anterior del mismo
     |   tanque, por más de meter_tolerance galones;
     | - el vehículo recorrió más de max_distance km desde su despacho
-    |   anterior: casi siempre, un kilometraje mal escrito.
+    |   anterior (o desde el del proveedor, en el primero): casi siempre, un kilometraje mal escrito.
     | Para corregirlo, se anula el mismo día y se vuelve a registrar.
     |
     | max_distance también se revisa al despachar: si el kilometraje sube más

@@ -224,7 +224,7 @@ describe('DashboardView', () => {
     expect(rows.map((row) => row.attributes('data-dispatch'))).toEqual(['3', '2', '1'])
     expect(rows[0]!.get('a').attributes('href')).toBe('/combustible/despachos/3')
     expect(rows[0]!.text()).toContain(
-      'Revisar: El medidor no sigue al despacho anterior. Demasiados km desde la carga anterior',
+      'Revisar: El medidor no sigue al despacho anterior. Demasiados km desde el último registro',
     )
     expect(rows[1]!.text()).toContain('Anulado')
     expect(rows[2]!.text()).toContain('15.500 gal')

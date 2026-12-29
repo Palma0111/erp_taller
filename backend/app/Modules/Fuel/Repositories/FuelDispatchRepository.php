@@ -188,7 +188,7 @@ class FuelDispatchRepository
         $query->whereNull('fuel_dispatches.voided_at')->where(function (Builder $query) use ($tolerance, $maxDistance): void {
             $query->whereRaw('ABS(fuel_dispatches.meter_end - fuel_dispatches.meter_start - fuel_dispatches.gallons) > ?', [$tolerance])
                 ->orWhereRaw('ABS(fuel_dispatches.meter_start - readings.previous_meter_end) > ?', [$tolerance])
-                ->orWhereRaw('fuel_dispatches.odometer - readings.previous_odometer > ?', [$maxDistance]);
+                ->orWhereRaw('fuel_dispatches.odometer - COALESCE(readings.previous_odometer, fuel_dispatches.provider_odometer) > ?', [$maxDistance]);
         });
     }
 

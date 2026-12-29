@@ -30,6 +30,7 @@ class MigrationsRollbackTest extends TestCase
         'database/migrations/2026_12_15_150001_create_fleet_vehicles_table.php',
         'database/migrations/2026_12_15_170000_create_fuel_dispatches_table.php',
         'database/migrations/2026_12_15_170001_add_fuel_dispatch_id_to_fuel_movements_table.php',
+        'database/migrations/2026_12_28_100000_add_provider_odometer_to_fuel_dispatches_table.php',
     ];
 
     private const TABLES = ['work_orders', 'work_order_items', 'products', 'stock_movements', 'fleet_vehicles', 'fuel_dispatches'];
@@ -56,6 +57,7 @@ class MigrationsRollbackTest extends TestCase
         $this->assertTrue(Schema::hasColumn('work_orders', 'started_at'));
         $this->assertTrue(Schema::hasColumn('work_order_items', 'product_id'));
         $this->assertTrue(Schema::hasColumn('fuel_movements', 'fuel_dispatch_id'));
+        $this->assertTrue(Schema::hasColumn('fuel_dispatches', 'provider_odometer'));
     }
 
     /** Las órdenes apuntan a la flota y ya no hay clientes ni vehículos del taller. */

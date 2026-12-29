@@ -14,14 +14,14 @@ export const FUEL_TYPE_LABELS: Record<FuelType, string> = {
 /**
  * Lectura de un despacho que conviene revisar: el medidor no da los galones,
  * no sigue al despacho anterior del tanque, o el vehículo recorrió demasiados
- * km desde su carga anterior. Un anulado no tiene.
+ * km desde su carga anterior (o desde el dato del proveedor, en la primera). Un anulado no tiene.
  */
 export type FuelReadingIssue = 'meter_mismatch' | 'meter_gap' | 'long_distance'
 
 export const READING_ISSUE_LABELS: Record<FuelReadingIssue, string> = {
   meter_mismatch: 'El medidor no da los galones',
   meter_gap: 'El medidor no sigue al despacho anterior',
-  long_distance: 'Demasiados km desde la carga anterior',
+  long_distance: 'Demasiados km desde el último registro',
 }
 
 /** Conductor del proveedor de la flota (DriverResource). */

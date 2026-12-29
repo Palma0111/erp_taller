@@ -111,6 +111,7 @@ class FuelDispatchService
                 'driver_id' => $driver->id,
                 'gallons' => $gallons,
                 'odometer' => $odometer,
+                'provider_odometer' => $vehicle->odometer,
                 'distance' => $distance,
                 'km_per_gallon' => $kmPerGallon,
                 'meter_start' => isset($data['meter_start']) ? FuelDecimal::gallons($data['meter_start']) : null,
