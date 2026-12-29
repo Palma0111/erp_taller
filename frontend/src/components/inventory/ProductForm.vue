@@ -2,8 +2,10 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { Product, ProductPayload } from '@/types/product'
+import { productCodeMask, twoDecimalsMask } from '@/utils/inputMasks'
 
 /**
  * Producto del catálogo para crearlo o editarlo. La existencia y el costo no
@@ -66,15 +68,14 @@ function onSubmit(): void {
       hint="Se guarda en mayúsculas."
       :error="fieldErrors.code"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.code"
-        type="text"
+        :mask="productCodeMask"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="30"
         autocomplete="off"
         required
         autofocus
@@ -127,10 +128,10 @@ function onSubmit(): void {
     >
       <div class="input-group" :class="{ 'has-validation': field.invalid }">
         <span class="input-group-text">$</span>
-        <input
+        <MaskedInput
           :id="field.id"
           v-model="values.price"
-          type="text"
+          :mask="twoDecimalsMask"
           inputmode="decimal"
           class="form-control text-data"
           :class="{ 'is-invalid': field.invalid }"
@@ -149,10 +150,10 @@ function onSubmit(): void {
       hint="Por debajo, se avisa."
       :error="fieldErrors.min_stock"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.minStock"
-        type="text"
+        :mask="twoDecimalsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"

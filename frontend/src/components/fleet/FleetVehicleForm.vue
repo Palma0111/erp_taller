@@ -2,8 +2,10 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { FleetVehicle, FleetVehiclePayload } from '@/types/fuel'
+import { gallonsMask } from '@/utils/inputMasks'
 
 /**
  * Datos propios del ERP de un vehículo de la flota: la capacidad del tanque
@@ -64,10 +66,10 @@ function onSubmit(): void {
       :hint="capacityHint"
       :error="fieldErrors.local_tank_capacity"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.localTankCapacity"
-        type="text"
+        :mask="gallonsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"

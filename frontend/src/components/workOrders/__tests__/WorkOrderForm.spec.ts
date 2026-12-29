@@ -11,7 +11,7 @@ function setup(error: ApiError | null = null, vehicle: { id: number; mileage: nu
 
 function inputs(wrapper: ReturnType<typeof setup>) {
   return {
-    mileage: wrapper.get('input[type="number"]'),
+    mileage: wrapper.get('input[inputmode="numeric"]'),
     promised: wrapper.get('input[type="datetime-local"]'),
     issue: wrapper.get('textarea'),
   }
@@ -22,8 +22,7 @@ describe('WorkOrderForm', () => {
     const wrapper = setup()
     const { mileage } = inputs(wrapper)
 
-    expect((mileage.element as HTMLInputElement).value).toBe('80000')
-    expect(mileage.attributes('min')).toBe('80000')
+    expect((mileage.element as HTMLInputElement).value).toBe('80,000')
     expect(wrapper.text()).toContain('Último registrado: 80,000 km')
     expect(wrapper.text()).toContain('Lo que cuenta el conductor')
   })
@@ -33,7 +32,6 @@ describe('WorkOrderForm', () => {
     const { mileage } = inputs(wrapper)
 
     expect((mileage.element as HTMLInputElement).value).toBe('')
-    expect(mileage.attributes('min')).toBe('0')
     expect(wrapper.text()).toContain('todavía no tiene kilometraje registrado')
   })
 

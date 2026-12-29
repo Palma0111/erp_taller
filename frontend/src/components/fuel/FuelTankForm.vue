@@ -2,8 +2,10 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import { FUEL_TYPE_LABELS, type FuelTank, type FuelTankPayload, type FuelType } from '@/types/fuel'
+import { gallonsMask } from '@/utils/inputMasks'
 
 /**
  * Tanque para crearlo o editarlo. La existencia y el costo promedio no se
@@ -100,10 +102,10 @@ function onSubmit(): void {
       hint="Hasta 3 decimales."
       :error="fieldErrors.capacity"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.capacity"
-        type="text"
+        :mask="gallonsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
@@ -121,10 +123,10 @@ function onSubmit(): void {
       hint="Al llegar a ella, se avisa."
       :error="fieldErrors.min_stock"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.minStock"
-        type="text"
+        :mask="gallonsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"

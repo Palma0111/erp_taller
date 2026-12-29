@@ -2,9 +2,11 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { FuelEntryPayload, FuelTank } from '@/types/fuel'
 import { formatGallons } from '@/utils/format'
+import { fuelMoneyMask, gallonsMask } from '@/utils/inputMasks'
 
 /**
  * Llegada de combustible: galones, costo por galón y, opcionales, el
@@ -70,10 +72,10 @@ function onSubmit(): void {
       hint="Hasta 3 decimales."
       :error="fieldErrors.gallons"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.gallons"
-        type="text"
+        :mask="gallonsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
@@ -95,10 +97,10 @@ function onSubmit(): void {
     >
       <div class="input-group" :class="{ 'has-validation': field.invalid }">
         <span class="input-group-text">$</span>
-        <input
+        <MaskedInput
           :id="field.id"
           v-model="values.unitCost"
-          type="text"
+          :mask="fuelMoneyMask"
           inputmode="decimal"
           class="form-control text-data"
           :class="{ 'is-invalid': field.invalid }"

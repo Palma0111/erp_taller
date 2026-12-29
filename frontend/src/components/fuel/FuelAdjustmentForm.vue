@@ -2,10 +2,12 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { FuelAdjustmentPayload, FuelTank } from '@/types/fuel'
 import { subtractGallons } from '@/utils/decimal'
 import { formatGallons } from '@/utils/format'
+import { gallonsMask } from '@/utils/inputMasks'
 
 /**
  * Medición del tanque: lo medido y el motivo. Antes de guardar dice qué
@@ -77,10 +79,10 @@ function onSubmit(): void {
       hint="Hasta 3 decimales."
       :error="fieldErrors.measured_stock"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.measuredStock"
-        type="text"
+        :mask="gallonsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"

@@ -2,14 +2,15 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { WorkshopSettings, WorkshopSettingsPayload } from '@/types/settings'
-import { formatNit, formatNrc } from '@/utils/taxId'
+import { nitMask, nrcMask, phoneMask } from '@/utils/inputMasks'
 
 /**
  * Datos del taller. Emite todos los campos, porque el PUT los reemplaza; lo
- * vacío va como null. NIT y NRC se pueden escribir con guiones: la API los
- * guarda solo con dígitos.
+ * vacío va como null. NIT y NRC se ven con guiones y se envían solo
+ * con dígitos, como los guarda la API.
  */
 const props = withDefaults(
   defineProps<{
@@ -38,8 +39,8 @@ const FIELDS = [
 const values = reactive({
   tradeName: props.settings.trade_name ?? '',
   legalName: props.settings.legal_name ?? '',
-  nit: formatNit(props.settings.nit) ?? '',
-  nrc: formatNrc(props.settings.nrc) ?? '',
+  nit: props.settings.nit ?? '',
+  nrc: props.settings.nrc ?? '',
   economicActivity: props.settings.economic_activity ?? '',
   address: props.settings.address ?? '',
   phone: props.settings.phone ?? '',
@@ -119,19 +120,18 @@ function onSubmit(): void {
       v-slot="field"
       class="col-sm-6"
       label="NIT"
-      hint="14 dígitos, o los 9 del DUI. Puede llevar guiones."
+      hint="14 dígitos, o los 9 del DUI. Los guiones se ponen solos."
       :error="fieldErrors.nit"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.nit"
-        type="text"
+        :mask="nitMask"
         inputmode="numeric"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="20"
         placeholder="0614-123456-102-3"
       />
     </FormField>
@@ -140,19 +140,18 @@ function onSubmit(): void {
       v-slot="field"
       class="col-sm-6"
       label="NRC"
-      hint="Número de registro de contribuyente. Puede llevar guion."
+      hint="Número de registro de contribuyente. El guion se pone solo."
       :error="fieldErrors.nrc"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.nrc"
-        type="text"
+        :mask="nrcMask"
         inputmode="numeric"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="12"
         placeholder="123456-7"
       />
     </FormField>
@@ -197,16 +196,16 @@ function onSubmit(): void {
       hint="Solo dígitos; puede empezar con +."
       :error="fieldErrors.phone"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.phone"
+        :mask="phoneMask"
         type="tel"
         inputmode="tel"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
         :aria-invalid="field.invalid"
         :aria-describedby="field.describedBy"
-        maxlength="20"
         autocomplete="tel"
         placeholder="+50322223333"
       />

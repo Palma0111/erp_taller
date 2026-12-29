@@ -54,7 +54,7 @@ describe('FuelAdjustmentForm', () => {
     expect(wrapper.get('[data-testid="difference"]').text()).toBe(message)
   })
 
-  it.each(['', '-1', '1.0005', 'diez'])('no avisa nada con "%s"', async (measured) => {
+  it.each(['', '-', '-1', 'diez'])('no avisa nada con "%s"', async (measured) => {
     const wrapper = setup()
 
     await wrapper.findAll('input')[0]!.setValue(measured)

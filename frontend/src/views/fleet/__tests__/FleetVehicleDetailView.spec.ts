@@ -156,8 +156,8 @@ describe('FleetVehicleDetailView', () => {
     workshopMock.mockResolvedValue(workshop({ open_work_order: { id: 13, folio: 'OT-000013', status: 'received' } }))
 
     await openOrderButton(wrapper)!.trigger('click')
-    const mileage = wrapper.get<HTMLInputElement>('.modal-stub input[type="number"]')
-    expect(mileage.element.value).toBe('184250')
+    const mileage = wrapper.get<HTMLInputElement>('.modal-stub input[inputmode="numeric"]')
+    expect(mileage.element.value).toBe('184,250')
     expect(wrapper.get('.modal-stub').text()).toContain('Último registrado: 184,250 km')
     await wrapper.get('.modal-stub textarea').setValue('Revisión de frenos.')
     await wrapper.get('.modal-stub form').trigger('submit')

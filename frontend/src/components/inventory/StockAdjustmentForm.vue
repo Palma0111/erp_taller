@@ -2,10 +2,12 @@
 import { computed, reactive } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import type { ApiError } from '@/services/apiError'
 import type { Product, StockAdjustmentPayload } from '@/types/product'
 import { subtractDecimals, toCents } from '@/utils/decimal'
 import { formatQuantity } from '@/utils/format'
+import { twoDecimalsMask } from '@/utils/inputMasks'
 
 /**
  * Conteo físico: lo contado y el motivo. Antes de guardar dice qué diferencia
@@ -79,10 +81,10 @@ function onSubmit(): void {
       required
       :error="fieldErrors.counted_stock"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.countedStock"
-        type="text"
+        :mask="twoDecimalsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"

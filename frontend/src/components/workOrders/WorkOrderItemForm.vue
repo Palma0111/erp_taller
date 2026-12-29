@@ -2,12 +2,14 @@
 import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import FormErrorAlert from '@/components/ui/FormErrorAlert.vue'
 import FormField from '@/components/ui/FormField.vue'
+import MaskedInput from '@/components/ui/MaskedInput.vue'
 import { useRequest } from '@/composables/useRequest'
 import type { ApiError } from '@/services/apiError'
 import { listProducts } from '@/services/products'
 import type { Product } from '@/types/product'
 import type { WorkOrderItem, WorkOrderItemPayload } from '@/types/workOrder'
 import { formatMoney, formatQuantity } from '@/utils/format'
+import { twoDecimalsMask } from '@/utils/inputMasks'
 
 /**
  * Repuesto de una orden: descripción, cantidad y precio unitario.
@@ -232,10 +234,10 @@ function onSubmit(): void {
       :hint="selected ? `En ${selected.unit}; hasta 2 decimales.` : 'Hasta 2 decimales.'"
       :error="fieldErrors.quantity"
     >
-      <input
+      <MaskedInput
         :id="field.id"
         v-model="values.quantity"
-        type="text"
+        :mask="twoDecimalsMask"
         inputmode="decimal"
         class="form-control text-data"
         :class="{ 'is-invalid': field.invalid }"
@@ -256,10 +258,10 @@ function onSubmit(): void {
     >
       <div class="input-group" :class="{ 'has-validation': field.invalid }">
         <span class="input-group-text">$</span>
-        <input
+        <MaskedInput
           :id="field.id"
           v-model="values.unitPrice"
-          type="text"
+          :mask="twoDecimalsMask"
           inputmode="decimal"
           class="form-control text-data"
           :class="{ 'is-invalid': field.invalid }"
