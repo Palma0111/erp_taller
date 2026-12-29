@@ -280,7 +280,7 @@ onMounted(() => platePicker.value?.focus())
       <div class="form-check">
         <input :id="confirmId" v-model="odometerConfirmed" type="checkbox" class="form-check-input" />
         <label class="form-check-label" :for="confirmId">
-          El kilometraje <strong class="text-data">{{ values.odometer.trim() }}</strong> es correcto
+          El kilometraje <strong class="text-data">{{ integerMask.format(values.odometer) }}</strong> es correcto
         </label>
       </div>
     </div>
