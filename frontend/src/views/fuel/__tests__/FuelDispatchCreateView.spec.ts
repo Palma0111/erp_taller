@@ -215,6 +215,7 @@ describe('FuelDispatchCreateView', () => {
     await submit(wrapper)
     expect(createMock.mock.lastCall![0]).not.toHaveProperty('odometer_confirmed')
     expect(fields(wrapper).odometer.classes()).toContain('is-invalid')
+    expect(wrapper.get('.form-check').text()).toBe('El kilometraje 505,000 es correcto')
     await wrapper.get('input[type="checkbox"]').setValue(true)
 
     // Otro error no quita la confirmación.
